@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cibo: aggiusta la giornata</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Figtree:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a09; --surface: #141311; --surface-2: #1c1b18; --surface-3: #24221e;
+    --line: #2a2824; --line-soft: #201f1c; --text: #f3f1ec; --muted: #8f8a80; --faint: #5d5951;
+    --gold: #d4af37; --gold-hi: #ead27a; --gold-bg: #231e0e; --good: #5bc27a; --amber: #e0a030; --azzurro: #8e9be0; --red: #e06060;
+    --f-testo: 'Figtree', system-ui, sans-serif; --f-num: 'Barlow Condensed', sans-serif; --f-tit: 'Playfair Display', Georgia, serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #050505; color: var(--text); font-family: var(--f-testo); -webkit-font-smoothing: antialiased; padding: 26px 14px 50px; }
+  h1 { font-family: var(--f-tit); font-weight: 700; margin: 0; }
+  .intro { max-width: 1272px; margin: 0 auto 22px; }
+  .intro .ey { color: var(--gold); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; font-weight: 600; }
+  .intro h1 { font-size: 28px; margin: 6px 0 8px; }
+  .intro p { color: var(--muted); font-size: 14.5px; line-height: 1.55; margin: 0; max-width: 74ch; }
+  .telefoni { max-width: 1272px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 30px; justify-content: center; }
+  .blocco { width: 404px; max-width: 100%; }
+  .blocco .nome { font-size: 11.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); margin: 0 0 10px 4px; }
+  .note { list-style: none; padding: 0; margin: 14px 4px 0; display: grid; gap: 7px; }
+  .note li { font-size: 13.5px; color: #c9c4b9; line-height: 1.45; padding-left: 15px; position: relative; }
+  .note li::before { content: ''; position: absolute; left: 0; top: .55em; width: 6px; height: 6px; border-radius: 50%; background: var(--gold); }
+  .regole { max-width: 1272px; margin: 30px auto 0; }
+  .regole h2 { font-family: var(--f-tit); font-size: 20px; margin: 0 0 10px 4px; }
+  .regole .note { grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); column-gap: 30px; }
+
+  /* 384×740 reali: S26 Ultra */
+  .tel { width: 404px; max-width: 100%; border-radius: 40px; border: 10px solid #000; box-shadow: 0 0 0 1px #2e2c28, 0 26px 70px #000c; background: var(--bg); overflow: hidden; }
+  .stato { height: 36px; display: flex; justify-content: space-between; align-items: center; padding: 0 22px; font-size: 13px; font-weight: 600; }
+  .utile { height: 704px; position: relative; overflow: hidden; }
+  .contenuto { position: absolute; inset: 0 0 64px; overflow-y: auto; padding: 6px 16px 10px; display: flex; flex-direction: column; gap: 8px; }
+  .eyebrow { font-size: 10px; letter-spacing: .13em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+  .num { font-family: var(--f-num); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .muted { color: var(--muted); }
+  .card { background: linear-gradient(180deg, #181714, var(--surface) 42%); border: 1px solid var(--line); border-radius: 16px; box-shadow: inset 0 1px 0 #ffffff08; padding: 10px 12px; }
+  .riga { display: flex; align-items: center; gap: 8px; }
+  .spazia { justify-content: space-between; }
+  button { font: inherit; color: inherit; background: none; border: none; padding: 0; cursor: pointer; }
+  .nav { position: absolute; left: 0; right: 0; bottom: 0; height: 64px; border-top: 1px solid var(--line); background: #0d0c0b; display: flex; justify-content: space-around; align-items: center; font-size: 11px; color: var(--muted); }
+  .nav .on { color: var(--gold); font-weight: 600; }
+
+  /* Cibo */
+  .giorno { display: flex; justify-content: space-between; align-items: center; }
+  .giorno .tit { font-family: var(--f-tit); font-size: 22px; font-weight: 700; }
+  .pill { font-size: 11px; padding: 4px 9px; border-radius: 999px; background: var(--gold-bg); color: var(--gold); font-weight: 600; }
+  .macro { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .macro > div { background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; padding: 7px 9px; }
+  .macro .v { font-family: var(--f-num); font-size: 19px; font-weight: 600; }
+  .macro .v small { font-size: 13px; color: var(--muted); font-weight: 500; }
+  .pasto { display: flex; align-items: center; justify-content: space-between; padding: 9px 12px; }
+  .pasto .n { font-weight: 600; font-size: 14.5px; }
+  .pasto .m { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .ora { font-size: 12px; font-weight: 600; padding: 4px 9px; border-radius: 8px; border: 1px solid var(--line); color: var(--muted); }
+  .saltato { opacity: .5; }
+  .saltato .ora { border-style: dashed; }
+  .peri { font-size: 10px; color: var(--azzurro); letter-spacing: .08em; text-transform: uppercase; font-weight: 700; margin-left: 6px; }
+  .avviso { border-color: #4a3d14; background: linear-gradient(180deg, #221d0e, #17150f); }
+  .avviso .t { font-weight: 600; font-size: 14px; }
+  .avviso .s { font-size: 12.5px; color: #c9c4b9; margin-top: 3px; }
+  .btn-oro { display: block; width: 100%; margin-top: 9px; padding: 10px; border-radius: 12px; background: var(--gold); color: #17140a; font-weight: 700; font-size: 14px; text-align: center; }
+  .btn-sec { display: block; width: 100%; padding: 10px; border-radius: 12px; border: 1px solid var(--line); color: var(--muted); font-weight: 600; font-size: 14px; text-align: center; }
+
+  /* Anteprima (foglio dal basso) */
+  .velo { position: absolute; inset: 0; background: #000a; }
+  .foglio { position: absolute; left: 0; right: 0; bottom: 0; top: 34px; background: var(--surface); border-top: 1px solid var(--line); border-radius: 22px 22px 0 0; display: flex; flex-direction: column; }
+  .foglio .maniglia { width: 40px; height: 4px; border-radius: 4px; background: var(--faint); margin: 8px auto 4px; }
+  .foglio .testa { padding: 4px 16px 8px; }
+  .foglio .testa h3 { font-family: var(--f-tit); font-size: 20px; margin: 2px 0 3px; }
+  .foglio .testa .s { font-size: 12.5px; color: var(--muted); }
+  .scorre { flex: 1; overflow-y: auto; padding: 0 16px 8px; display: flex; flex-direction: column; gap: 7px; }
+  .pv { background: var(--surface-2); border: 1px solid var(--line); border-radius: 13px; padding: 8px 11px; }
+  .pv .h { display: flex; justify-content: space-between; align-items: baseline; }
+  .pv .h .n { font-weight: 600; font-size: 13.5px; }
+  .pv .h .m { font-size: 11.5px; color: var(--muted); font-family: var(--f-num); letter-spacing: .02em; font-size: 13px; }
+  .pv .h .m b { color: var(--gold); font-weight: 600; }
+  .pv ul { list-style: none; margin: 5px 0 0; padding: 0; display: grid; gap: 2px; }
+  .pv li { display: flex; justify-content: space-between; font-size: 12.5px; color: #c9c4b9; }
+  .pv li .g { font-family: var(--f-num); font-size: 14px; color: var(--muted); }
+  .pv li.cambia { color: var(--text); }
+  .pv li.cambia .g { color: var(--gold); }
+  .pv li.cambia .g s { color: var(--faint); margin-right: 4px; }
+  .pv.fermo { background: transparent; border-style: dashed; padding: 7px 11px; }
+  .pv.fermo .h .n { color: var(--muted); font-weight: 500; }
+  .pv.via { background: transparent; border-style: dashed; opacity: .55; padding: 7px 11px; }
+  .pv.nuovo { border-color: #4a3d14; background: #1d1a10; }
+  .perche { font-size: 11.5px; color: var(--muted); margin-top: 4px; font-style: italic; }
+  .totale { display: grid; grid-template-columns: auto 1fr 1fr 1fr; gap: 3px 10px; font-size: 12.5px; align-items: baseline; padding: 8px 11px; border-radius: 13px; border: 1px solid var(--line); }
+  .totale .k { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .08em; font-weight: 600; }
+  .totale .v { font-family: var(--f-num); font-size: 15px; text-align: right; }
+  .totale .ok { color: var(--good); }
+  .piede { padding: 8px 16px 14px; border-top: 1px solid var(--line); display: grid; grid-template-columns: 1fr 1.6fr; gap: 8px; }
+  .piede .btn-oro { margin: 0; }
+  .interr { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; font-size: 12.5px; }
+  .tg { width: 36px; height: 20px; border-radius: 20px; background: var(--gold); position: relative; flex: none; }
+  .tg::after { content: ''; position: absolute; right: 2px; top: 2px; width: 16px; height: 16px; border-radius: 50%; background: #17140a; }
+</style>
+</head>
+<body>
+<div class="intro">
+  <div class="ey">Mockup · Cibo</div>
+  <h1>Pasto saltato → Aggiusta la giornata</h1>
+  <p>Esempio con il piano di fabbrica 🦠 LOW ON (C 300, P 201, G 49). I numeri sono calcolati davvero sugli alimenti del piano. Si cambiano solo i grammi degli alimenti che ci sono già: niente alimenti nuovi.</p>
+</div>
+
+<div class="telefoni">
+
+  <!-- 1. Cibo: pasto 1 saltato -->
+  <div class="blocco">
+    <div class="nome">1 · Segni «saltato»</div>
+    <div class="tel"><div class="stato"><span>08:40</span><span>5G ▮▮▮</span></div>
+      <div class="utile">
+        <div class="contenuto">
+          <div class="giorno"><span class="tit">Oggi</span><span class="pill">🦠 LOW ON</span></div>
+          <div class="macro">
+            <div><div class="eyebrow">C</div><div class="v">0 <small>/ 300</small></div></div>
+            <div><div class="eyebrow">P</div><div class="v">0 <small>/ 201</small></div></div>
+            <div><div class="eyebrow">G</div><div class="v">0 <small>/ 49</small></div></div>
+          </div>
+          <div class="card avviso">
+            <div class="t">Pasto 1 saltato</div>
+            <div class="s">Restano fuori <b class="num">C 37 · P 42 · G 13</b>. Si possono spostare sui pasti che mancano.</div>
+            <button class="btn-oro">Aggiusta la giornata</button>
+          </div>
+          <div class="card pasto saltato"><div><div class="n">Pasto 1</div><div class="m">C 37 · P 42 · G 13</div></div><span class="ora">saltato</span></div>
+          <div class="card pasto"><div><div class="n">Pasto 2</div><div class="m">C 45 · P 41 · G 12</div></div><span class="ora">~10:30</span></div>
+          <div class="card pasto"><div><div class="n">Pasto 3</div><div class="m">C 41 · P 39 · G 12</div></div><span class="ora">~13:00</span></div>
+          <div class="card pasto"><div><div class="n">Pre-workout<span class="peri">peri</span></div><div class="m">C 73 · P 33 · G 1</div></div><span class="ora">~17:00</span></div>
+          <div class="card pasto"><div><div class="n">Intra-workout<span class="peri">peri</span></div><div class="m">C 29 · P 0 · G 0</div></div><span class="ora">—:—</span></div>
+          <div class="card pasto"><div><div class="n">Post-workout<span class="peri">peri</span></div><div class="m">C 73 · P 41 · G 8</div></div><span class="ora">~22:00</span></div>
+        </div>
+        <div class="nav"><span>Oggi</span><span class="on">Cibo</span><span>Allena</span><span>Corpo</span><span>Altro</span></div>
+      </div>
+    </div>
+    <ul class="note">
+      <li>Il riquadro compare solo quando segni «saltato» un pasto del piano che ha righe non spuntate.</li>
+      <li>Se poi salti anche il Pasto 2, il riquadro somma i due pasti.</li>
+    </ul>
+  </div>
+
+  <!-- 2. Anteprima: salto pasto 1 -->
+  <div class="blocco">
+    <div class="nome">2 · Anteprima (saltato il Pasto 1)</div>
+    <div class="tel"><div class="stato"><span>08:41</span><span>5G ▮▮▮</span></div>
+      <div class="utile">
+        <div class="velo"></div>
+        <div class="foglio">
+          <div class="maniglia"></div>
+          <div class="testa">
+            <div class="eyebrow">Anteprima · niente è ancora cambiato</div>
+            <h3>La giornata senza Pasto 1</h3>
+            <div class="s">C 37 · P 42 · G 13 spostati sui pasti che restano.</div>
+          </div>
+          <div class="scorre">
+            <div class="pv">
+              <div class="h"><span class="n">Pasto 2</span><span class="m">C 46 · P <b>56</b> · G <b>19</b></span></div>
+              <ul>
+                <li><span>Gallette di riso</span><span class="g">50 g</span></li>
+                <li class="cambia"><span>Petto di pollo</span><span class="g"><s>150</s>210 g</span></li>
+                <li class="cambia"><span>Avocado</span><span class="g"><s>50</s>80 g</span></li>
+                <li><span>Pomodori</span><span class="g">100 g</span></li>
+              </ul>
+            </div>
+            <div class="pv">
+              <div class="h"><span class="n">Pasto 3</span><span class="m">C 41 · P <b>53</b> · G <b>18</b></span></div>
+              <ul>
+                <li><span>Patate dolci</span><span class="g">200 g</span></li>
+                <li class="cambia"><span>Petto di pollo</span><span class="g"><s>150</s>210 g</span></li>
+                <li class="cambia"><span>Olio EVO</span><span class="g"><s>10</s>15 g</span></li>
+                <li><span>Zucchine</span><span class="g">100 g</span></li>
+              </ul>
+            </div>
+            <div class="pv">
+              <div class="h"><span class="n">Pre-workout</span><span class="m">C <b>81</b> · P 33 · G 1</span></div>
+              <ul>
+                <li class="cambia"><span>Rice Meal Tsunami</span><span class="g"><s>80</s>90 g</span></li>
+                <li><span>Proteine Isopure</span><span class="g">30 g</span></li>
+                <li><span>Ananas</span><span class="g">100 g</span></li>
+              </ul>
+            </div>
+            <div class="pv fermo"><div class="h"><span class="n">Intra-workout</span><span class="m">come da piano</span></div></div>
+            <div class="pv">
+              <div class="h"><span class="n">Post-workout</span><span class="m">C <b>101</b> · P <b>58</b> · G 9</span></div>
+              <ul>
+                <li class="cambia"><span>Riso basmati (crudo)</span><span class="g"><s>80</s>115 g</span></li>
+                <li class="cambia"><span>Manzo</span><span class="g"><s>150</s>215 g</span></li>
+                <li><span>Olio EVO</span><span class="g">5 g</span></li>
+                <li><span>Fagiolini</span><span class="g">120 g</span></li>
+              </ul>
+              <div class="perche">Carbo in più prima nel peri-workout, la parte grossa nel Post: dopo l'allenamento se ne gestiscono di più. Niente grassi in più.</div>
+            </div>
+            <div class="totale">
+              <span></span><span class="k" style="text-align:right">C</span><span class="k" style="text-align:right">P</span><span class="k" style="text-align:right">G</span>
+              <span class="k">Giornata</span><span class="v">298</span><span class="v">199</span><span class="v">47</span>
+              <span class="k">Piano</span><span class="v muted">300</span><span class="v muted">201</span><span class="v muted">49</span>
+            </div>
+          </div>
+          <div class="piede"><button class="btn-sec">Annulla</button><button class="btn-oro">Conferma</button></div>
+        </div>
+      </div>
+    </div>
+    <ul class="note">
+      <li>In oro i grammi che cambiano; verdure e sale restano uguali.</li>
+      <li>Con «Conferma» cambiano solo questi grammi. Si può annullare dalla barra in basso, come gli altri cambi del diario.</li>
+    </ul>
+  </div>
+
+  <!-- 3. Anteprima: salto pasti 1 e 2 -->
+  <div class="blocco">
+    <div class="nome">3 · Anteprima (saltati Pasto 1 e 2)</div>
+    <div class="tel"><div class="stato"><span>12:15</span><span>5G ▮▮▮</span></div>
+      <div class="utile">
+        <div class="velo"></div>
+        <div class="foglio">
+          <div class="maniglia"></div>
+          <div class="testa">
+            <div class="eyebrow">Anteprima · niente è ancora cambiato</div>
+            <h3>La giornata da Pasto 3</h3>
+            <div class="s">C 82 · P 84 · G 26 da spostare: troppi per i soli pasti che restano.</div>
+          </div>
+          <div class="scorre">
+            <div class="pv via"><div class="h"><span class="n">Pasto 1 · Pasto 2</span><span class="m">saltati</span></div></div>
+            <div class="pv">
+              <div class="h"><span class="n">Pasto 3</span><span class="m">C <b>47</b> · P <b>66</b> · G <b>23</b></span></div>
+              <ul>
+                <li class="cambia"><span>Patate dolci</span><span class="g"><s>200</s>230 g</span></li>
+                <li class="cambia"><span>Petto di pollo</span><span class="g"><s>150</s>265 g</span></li>
+                <li class="cambia"><span>Olio EVO</span><span class="g"><s>10</s>20 g</span></li>
+                <li><span>Zucchine</span><span class="g">100 g</span></li>
+              </ul>
+              <div class="perche">Il Pre e il Post sono già pieni: i carbo che avanzano aiutano qui.</div>
+            </div>
+            <div class="pv">
+              <div class="h"><span class="n">Pre-workout</span><span class="m">C <b>97</b> · P <b>48</b> · G 2</span></div>
+              <ul>
+                <li class="cambia"><span>Rice Meal Tsunami</span><span class="g"><s>80</s>110 g</span></li>
+                <li class="cambia"><span>Proteine Isopure</span><span class="g"><s>30</s>45 g</span></li>
+                <li><span>Ananas</span><span class="g">100 g</span></li>
+              </ul>
+              <div class="perche">Solo carbo veloci e proteine in polvere: niente grassi né fibre prima di allenarti.</div>
+            </div>
+            <div class="pv fermo"><div class="h"><span class="n">Intra-workout</span><span class="m">come da piano</span></div></div>
+            <div class="pv">
+              <div class="h"><span class="n">Post-workout</span><span class="m">C <b>125</b> · P <b>71</b> · G 9</span></div>
+              <ul>
+                <li class="cambia"><span>Riso basmati (crudo)</span><span class="g"><s>80</s>145 g</span></li>
+                <li class="cambia"><span>Manzo</span><span class="g"><s>150</s>265 g</span></li>
+                <li><span>Olio EVO</span><span class="g">5 g</span></li>
+                <li><span>Fagiolini</span><span class="g">120 g</span></li>
+              </ul>
+            </div>
+            <div class="pv nuovo">
+              <div class="h"><span class="n">Pasto in più · prima di dormire</span><span class="m">C 1 · P 18 · G 11</span></div>
+              <ul>
+                <li class="cambia"><span>Proteine Isopure</span><span class="g">15 g</span></li>
+                <li class="cambia"><span>Burro di mandorle</span><span class="g">20 g</span></li>
+              </ul>
+              <div class="interr"><span class="muted">Senza: restano fuori P 17 · G 12</span><span class="tg"></span></div>
+            </div>
+            <div class="totale">
+              <span></span><span class="k" style="text-align:right">C</span><span class="k" style="text-align:right">P</span><span class="k" style="text-align:right">G</span>
+              <span class="k">Giornata</span><span class="v">300</span><span class="v">202</span><span class="v">46</span>
+              <span class="k">Piano</span><span class="v muted">300</span><span class="v muted">201</span><span class="v muted">49</span>
+            </div>
+          </div>
+          <div class="piede"><button class="btn-sec">Annulla</button><button class="btn-oro">Conferma</button></div>
+        </div>
+      </div>
+    </div>
+    <ul class="note">
+      <li>Un pasto non supera ~65-70 g di proteine e ~25 g di grassi: quello che avanza va nel «pasto in più», con alimenti che sono già nel tuo piano.</li>
+      <li>Il pasto in più si spegne con l'interruttore: allora la giornata resta un po' sotto, ed è scritto quanto.</li>
+    </ul>
+  </div>
+</div>
+
+<div class="regole">
+  <h2>Le regole dell'aggiusta</h2>
+  <ul class="note">
+    <li><b>Pre-workout:</b> prende carbo veloci e, se serve, proteine in polvere; mai grassi o fibre. L'Intra resta com'è.</li>
+    <li><b>Grassi:</b> mai nel peri-workout, rallentano la digestione. Vanno nei pasti lontani dall'allenamento.</li>
+    <li><b>Carboidrati in più:</b> la priorità è il peri-workout (lavoro da seduto). Il Post ne prende di più (fino a circa +70%), il Pre meno (circa +30%). Solo se avanza, gli altri pasti aiutano a spartire.</li>
+    <li><b>Proteine:</b> divise sui pasti che restano, Post compreso.</li>
+    <li><b>Grammi:</b> stessi alimenti del piano, arrotondati a 5 g; verdure e sale uguali.</li>
+    <li><b>Giorni OFF:</b> stessa cosa, ma senza peri-workout: si divide sui pasti che restano.</li>
+    <li><b>Per il coach:</b> sulla riga resta scritto cosa prescriveva lui; la giornata è segnata «aggiustata per pasto saltato», così il check-in non la conta come fuori piano.</li>
+    <li><b>Mai da solo:</b> l'app propone, cambia il diario solo con «Conferma».</li>
+  </ul>
+</div>
+</body>
+</html>

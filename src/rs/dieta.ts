@@ -141,7 +141,8 @@ export async function statoDieta(date: string): Promise<StatoDieta> {
       }
       righe.push({
         log: e.log, nome: e.food.name, macros: e.macros,
-        dalPiano: !!piano,
+        // Le righe del «pasto in piu'» di Aggiusta la giornata sono piano anche loro.
+        dalPiano: !!piano || !!e.log.aggiusta,
         ...(piano ? { piano } : {}),
         riconosciuta,
         sostituita: !!piano && piano.nome !== '' && piano.nome !== e.food.name,

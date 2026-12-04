@@ -28,6 +28,7 @@ import { statoDieta, spunta, spuntaTutte } from '../rs/dieta'
 import { GiornataConsigliata } from './GiornataConsigliata'
 import { copiaPasto } from '../util/appuntiPasto'
 import { FoglioOra } from './FoglioOra'
+import { RiquadroAggiusta } from './AggiustaGiornata'
 import { programmaPromemoriaPasti } from '../util/promemoria'
 import { orariDi, fasceDeiPasti, oreDiSolito, propostaOra } from '../tempo/orari'
 import { pianoDi as pianoInUso, giornataDelPiano } from '../rs/piano'
@@ -624,6 +625,9 @@ export function DietScreen() {
           )}
         </div>
       )}
+
+      {/* Pasto saltato con righe dentro: «Aggiusta la giornata» (rs/aggiusta.ts). */}
+      <RiquadroAggiusta diary={diary} date={date} />
 
       {/* Pasti — anche le card si prendono con una pressione prolungata. */}
       {inDragOrder(MEALS, diary?.meals ?? [], (m) => m.meal.id).map((m) => {

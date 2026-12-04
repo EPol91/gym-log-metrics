@@ -1,0 +1,182 @@
+// «Aggiusta la giornata»: il riquadro che compare in Cibo quando segni saltato
+// un pasto con righe dentro, e il foglio con l'anteprima. Niente cambia finche'
+// non premi Conferma; dopo, «Annulla» rimette tutto com'era.
+// Le regole stanno in rs/aggiusta.ts; mockup public/mockup-aggiusta-giornata.html.
+
+import { useState } from 'react'
+import { createPortal } from 'react-dom'
+import { useBloccoScroll, useIndietro } from './useBloccoScroll'
+import { calcolaAggiusta, applicaAggiusta, annullaAggiusta, type Aggiusta, type Tre } from '../rs/aggiusta'
+import { todayDiet, type DiaryDay } from '../db/diet'
+import { pushUndo } from '../util/undo'
+
+const n0 = (v: number) => Math.round(v)
+const testoTre = (t: Tre) => `C ${n0(t.carbs)} · P ${n0(t.protein)} · G ${n0(t.fat)}`
+const elenco = (nomi: string[]) => nomi.length <= 1 ? (nomi[0] ?? '') : `${nomi.slice(0, -1).join(', ')} e ${nomi[nomi.length - 1]}`
+
+/** Il riquadro sopra i pasti. Solo da oggi in avanti: i giorni passati sono gia' andati. */
+export function RiquadroAggiusta({ diary, date }: { diary: DiaryDay | undefined; date: string }) {
+  const [aperto, setAperto] = useState(false)
+  if (!diary || date < todayDiet()) return null
+  const a = calcolaAggiusta(diary)
+  if (!a) return null
+  const nomi = a.saltati.map((s) => s.nome)
+  return (
+    <>
+      <div className="card" style={{ marginBottom: 0, padding: '11px 12px', borderColor: '#4a3d14', background: 'linear-gradient(180deg, #221d0e, #17150f)' }}>
+        <strong style={{ fontSize: 14.5 }}>{elenco(nomi)} {nomi.length > 1 ? 'saltati' : 'saltato'}</strong>
+        <div style={{ fontSize: 12.5, color: '#c9c4b9', marginTop: 3 }}>
+          Restano fuori <b className="num" style={{ fontFamily: 'var(--f-numeri)' }}>{testoTre(a.mancano)}</b>. Si possono spostare sui pasti che mancano.
+        </div>
+        <button className="primary" style={{ width: '100%', marginTop: 9, padding: 10, fontSize: 14 }} onClick={() => setAperto(true)}>
+          Aggiusta la giornata
+        </button>
+      </div>
+      {aperto && <FoglioAggiusta a={a} date={date} onClose={() => setAperto(false)} />}
+    </>
+  )
+}
+
+function FoglioAggiusta({ a, date, onClose }: { a: Aggiusta; date: string; onClose: () => void }) {
+  useBloccoScroll()
+  useIndietro(onClose)
+  const [conExtra, setConExtra] = useState(true)
+  const [lavoro, setLavoro] = useState(false)
+  const nomi = a.saltati.map((s) => s.nome)
+  const totale = conExtra ? a.dopoConExtra : a.dopo
+  const fuori = { protein: a.piano.protein - a.dopo.protein, fat: a.piano.fat - a.dopo.fat }
+
+  // I pasti fermi uno dopo l'altro si mostrano in una riga sola, come nel mockup.
+  const blocchi: ({ tipo: 'fermi'; nomi: string[]; gia: boolean } | { tipo: 'pasto'; i: number })[] = []
+  a.pasti.forEach((p, i) => {
+    const cambia = p.righe.some((r) => r.gDopo !== r.gPrima)
+    if (!p.fermo && cambia) { blocchi.push({ tipo: 'pasto', i }); return }
+    const gia = p.fermo && p.ruolo !== 'intra'
+    const ult = blocchi[blocchi.length - 1]
+    if (ult && ult.tipo === 'fermi' && ult.gia === gia) ult.nomi.push(p.nome)
+    else blocchi.push({ tipo: 'fermi', nomi: [p.nome], gia })
+  })
+
+  const conferma = async () => {
+    if (lavoro) return
+    setLavoro(true)
+    try {
+      const x = await applicaAggiusta(date, a, conExtra)
+      pushUndo('Giornata aggiustata', () => annullaAggiusta(x), 30000)
+      onClose()
+    } finally { setLavoro(false) }
+  }
+
+  const g = (v: number) => <span style={{ fontFamily: 'var(--f-numeri)', fontSize: 14 }}>{v} g</span>
+  const scatola = { background: 'var(--surface-2)', border: '1px solid var(--line)', borderRadius: 13, padding: '8px 11px' } as const
+  const tratteggio = { border: '1px dashed var(--line)', borderRadius: 13, padding: '7px 11px' } as const
+  const perche = { fontSize: 11.5, color: 'var(--muted)', marginTop: 4, fontStyle: 'italic' } as const
+
+  return createPortal(
+    <div onClick={onClose}
+      style={{ position: 'fixed', left: 0, right: 0, top: 'var(--vvtop, 0px)', height: 'var(--vvh, 100dvh)', zIndex: 1200, background: 'rgba(0,0,0,.6)', display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
+      <div onClick={(e) => e.stopPropagation()}
+        style={{
+          width: 'min(520px, 100%)', maxHeight: 'calc(100% - 34px)', display: 'flex', flexDirection: 'column',
+          background: 'var(--surface)', borderTop: '1px solid var(--line)', borderRadius: '22px 22px 0 0', boxShadow: '0 -18px 40px #000a',
+        }}>
+        <div style={{ width: 40, height: 4, borderRadius: 9, background: '#3a3730', margin: '8px auto 4px', flex: 'none' }} />
+        <div style={{ padding: '4px 16px 8px', flex: 'none' }}>
+          <div className="eyebrow">Anteprima · niente è ancora cambiato</div>
+          <div style={{ fontFamily: 'var(--f-titoli)', fontSize: 20, fontWeight: 700, margin: '2px 0 3px' }}>
+            {a.saltati.length > 1 ? `La giornata senza ${elenco(nomi)}` : `La giornata senza ${nomi[0]}`}
+          </div>
+          <div style={{ fontSize: 12.5, color: 'var(--muted)' }}>
+            {testoTre(a.mancano)} da spostare sui pasti che restano. Le righe di {elenco(nomi)} escono dal diario.
+          </div>
+        </div>
+
+        <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '0 16px 8px', display: 'flex', flexDirection: 'column', gap: 7 }}>
+          <div style={{ ...tratteggio, opacity: .55 }} className="row spread">
+            <span style={{ fontSize: 13.5, color: 'var(--muted)' }}>{elenco(nomi)}</span>
+            <span style={{ fontSize: 12, color: 'var(--muted)' }}>{a.saltati.length > 1 ? 'saltati' : 'saltato'}</span>
+          </div>
+
+          {blocchi.map((b, k) => {
+            if (b.tipo === 'fermi') return (
+              <div key={k} style={tratteggio} className="row spread">
+                <span style={{ fontSize: 13.5, color: 'var(--muted)' }}>{b.nomi.join(' · ')}</span>
+                <span style={{ fontSize: 12, color: 'var(--muted)' }}>{b.gia ? 'già mangiato' : 'come da piano'}</span>
+              </div>
+            )
+            const p = a.pasti[b.i]
+            const su = (k2: keyof Tre) => n0(p.dopo[k2]) !== n0(p.prima[k2])
+            const m = (k2: keyof Tre, l: string) => <>{l} {su(k2) ? <b style={{ color: 'var(--gold)', fontWeight: 600 }}>{n0(p.dopo[k2])}</b> : n0(p.dopo[k2])}</>
+            const nota = p.ruolo === 'pre' ? 'Solo carbo veloci e proteine in polvere: niente grassi né fibre prima di allenarti.'
+              : p.ruolo === 'post' && su('carbs') ? 'Carbo in più prima nel peri-workout, la parte grossa qui: dopo l\'allenamento se ne gestiscono di più.'
+              : null
+            return (
+              <div key={k} style={scatola}>
+                <div className="row spread" style={{ alignItems: 'baseline' }}>
+                  <strong style={{ fontSize: 13.5 }}>{p.nome}</strong>
+                  <span style={{ fontFamily: 'var(--f-numeri)', fontSize: 13, color: 'var(--muted)' }}>{m('carbs', 'C')} · {m('protein', 'P')} · {m('fat', 'G')}</span>
+                </div>
+                <div style={{ display: 'grid', gap: 2, marginTop: 5 }}>
+                  {p.righe.filter((r) => !/^sale(\s|$)/i.test(r.nome.trim())).map((r) => {
+                    const cambia = r.gDopo !== r.gPrima
+                    return (
+                      <div key={r.logId} className="row spread" style={{ fontSize: 12.5, color: cambia ? 'var(--text)' : '#c9c4b9' }}>
+                        <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.nome}</span>
+                        <span style={{ color: cambia ? 'var(--gold)' : 'var(--muted)', flex: 'none' }}>
+                          {cambia && <s style={{ color: 'var(--faint)', marginRight: 4, fontFamily: 'var(--f-numeri)', fontSize: 14 }}>{r.gPrima}</s>}
+                          {g(r.gDopo)}
+                        </span>
+                      </div>
+                    )
+                  })}
+                </div>
+                {nota && <div style={perche}>{nota}</div>}
+              </div>
+            )
+          })}
+
+          {a.extra && (
+            <div style={{ ...scatola, borderColor: conExtra ? '#4a3d14' : 'var(--line)', background: conExtra ? '#1d1a10' : 'transparent' }}>
+              <div className="row spread" style={{ alignItems: 'baseline' }}>
+                <strong style={{ fontSize: 13.5, color: conExtra ? undefined : 'var(--muted)' }}>Pasto in più · prima di dormire</strong>
+                <span style={{ fontFamily: 'var(--f-numeri)', fontSize: 13, color: 'var(--muted)' }}>{testoTre(a.extra.macros)}</span>
+              </div>
+              {conExtra && (
+                <div style={{ display: 'grid', gap: 2, marginTop: 5 }}>
+                  {a.extra.righe.map((r) => (
+                    <div key={r.foodId} className="row spread" style={{ fontSize: 12.5 }}>
+                      <span>{r.nome}</span><span style={{ color: 'var(--gold)' }}>{g(r.g)}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <button className="row spread" onClick={() => setConExtra((v) => !v)} aria-pressed={conExtra}
+                style={{ width: '100%', marginTop: 6, background: 'none', border: 0, padding: 0, fontSize: 12.5 }}>
+                <span style={{ color: 'var(--muted)', textAlign: 'left' }}>
+                  {`Senza: restano fuori P ${Math.max(0, n0(fuori.protein))} · G ${Math.max(0, n0(fuori.fat))}`}
+                </span>
+                <span style={{ width: 36, height: 20, borderRadius: 20, flex: 'none', position: 'relative', background: conExtra ? 'var(--gold)' : 'var(--surface-3)' }}>
+                  <span style={{ position: 'absolute', top: 2, [conExtra ? 'right' : 'left']: 2, width: 16, height: 16, borderRadius: '50%', background: conExtra ? '#17140a' : 'var(--muted)' }} />
+                </span>
+              </button>
+            </div>
+          )}
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr 1fr 1fr', gap: '3px 10px', alignItems: 'baseline', padding: '8px 11px', borderRadius: 13, border: '1px solid var(--line)' }}>
+            {(['', 'C', 'P', 'G'] as const).map((t) => <span key={t} className="eyebrow" style={{ textAlign: t ? 'right' : undefined }}>{t}</span>)}
+            <span className="eyebrow">Giornata</span>
+            {(['carbs', 'protein', 'fat'] as const).map((k2) => <span key={k2} style={{ fontFamily: 'var(--f-numeri)', fontSize: 15, textAlign: 'right' }}>{n0(totale[k2])}</span>)}
+            <span className="eyebrow">Piano</span>
+            {(['carbs', 'protein', 'fat'] as const).map((k2) => <span key={k2} style={{ fontFamily: 'var(--f-numeri)', fontSize: 15, textAlign: 'right', color: 'var(--muted)' }}>{n0(a.piano[k2])}</span>)}
+          </div>
+        </div>
+
+        <div style={{ padding: '8px 16px calc(14px + var(--sicuro-basso))', borderTop: '1px solid var(--line)', display: 'grid', gridTemplateColumns: '1fr 1.6fr', gap: 8, flex: 'none' }}>
+          <button className="ghost" style={{ padding: 10, fontSize: 14 }} onClick={onClose}>Annulla</button>
+          <button className="primary" style={{ padding: 10, fontSize: 14 }} disabled={lavoro} onClick={conferma}>Conferma</button>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  )
+}

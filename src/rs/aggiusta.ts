@@ -1,0 +1,288 @@
+// 🦠RS — «Aggiusta la giornata» dopo un pasto saltato.
+//
+// Un pasto saltato lascia fuori i suoi macro. Qui si rimettono sui pasti che
+// restano, cambiando SOLO i grammi degli alimenti che ci sono gia': niente
+// alimenti nuovi, verdure e sale uguali. Le regole (decise con Emanuel il
+// 04.12.2026, mockup public/mockup-aggiusta-giornata.html):
+//
+// - Carboidrati: la priorita' e' il peri-workout (lavoro da seduto: lontano
+//   dall'allenamento servono meno). Il Post ne regge di piu' (fino a circa
+//   +70%) del Pre (circa +30%). Solo quello che avanza va agli altri pasti.
+// - Proteine: divise sui pasti normali e sul Post, al massimo ~70 g a pasto;
+//   se avanza, il Pre prende proteine in polvere (fino a +15 g).
+// - Grassi: mai nel peri-workout (rallentano la digestione), al massimo ~25 g
+//   a pasto.
+// - L'Intra non si tocca. I pasti gia' mangiati (con l'ora o una spunta) nemmeno.
+// - Quello che non ci sta va in un «pasto in piu'» prima di dormire, con
+//   proteine in polvere e un grasso che sono gia' nella giornata. Si puo' spegnere.
+//
+// Il calcolo e' puro (prende il diario e restituisce l'anteprima): scrive solo
+// `applicaAggiusta`, e solo quando premi Conferma.
+
+import { db, newId, nowISO } from '../db/db'
+import { LOCAL_USER_ID } from '../db/seed'
+import { macrosFor, type DiaryDay } from '../db/diet'
+import type { FoodLog, Macros, Meal } from '../db/schema'
+
+const U = LOCAL_USER_ID
+
+export type Ruolo = 'pre' | 'intra' | 'post' | 'normale'
+type Chiave = 'carbs' | 'protein' | 'fat'
+export interface Tre { carbs: number; protein: number; fat: number }
+
+export function ruoloPasto(nome: string): Ruolo {
+  if (/intra/i.test(nome)) return 'intra'
+  if (/\bpre[\s-]?w/i.test(nome) || /pre[\s-]?allen/i.test(nome)) return 'pre'
+  if (/\bpost[\s-]?w/i.test(nome) || /post[\s-]?allen/i.test(nome)) return 'post'
+  return 'normale'
+}
+
+/** Quanto puo' crescere un pasto. */
+const TETTO = {
+  carboPost: 0.7, // +70% dei suoi carbo
+  carboPre: 0.3, // +30%
+  carboNormale: 1, // al massimo il doppio
+  protPasto: 70, // g di proteine in tutto, nel pasto
+  protPre: 15, // g di proteine in piu' nel Pre
+  grassiPasto: 25, // g di grassi in tutto, nel pasto
+}
+/** Sotto questi grammi quello che resta fuori non vale un pasto in piu'. */
+const SOGLIA_EXTRA = { protein: 8, fat: 5 }
+
+export interface RigaAggiustata {
+  logId: string; foodId: string; nome: string; per100: Macros; gPrima: number; gDopo: number
+  /** verdure, frutta leggera, sale, ricette: si mostrano ma non cambiano */
+  fissa: boolean
+}
+export interface PastoAggiustato {
+  mealId: string; nome: string; ruolo: Ruolo
+  /** gia' mangiato, o Intra: non si tocca */
+  fermo: boolean
+  prima: Tre; dopo: Tre
+  righe: RigaAggiustata[]
+}
+export interface RigaExtra { foodId: string; nome: string; per100: Macros; g: number }
+export interface Aggiusta {
+  saltati: { mealId: string; nome: string; logIds: string[] }[]
+  /** i macro dei pasti saltati */
+  mancano: Tre
+  pasti: PastoAggiustato[]
+  /** il pasto in piu', se serve e se ci sono gli alimenti per farlo */
+  extra: { righe: RigaExtra[]; macros: Tre } | null
+  /** la giornata come era scritta: e' il traguardo */
+  piano: Tre
+  /** i totali dopo, con e senza il pasto in piu' */
+  dopo: Tre
+  dopoConExtra: Tre
+}
+
+const zero = (): Tre => ({ carbs: 0, protein: 0, fat: 0 })
+const piu = (a: Tre, b: Tre): Tre => ({ carbs: a.carbs + b.carbs, protein: a.protein + b.protein, fat: a.fat + b.fat })
+const tre = (m: Macros): Tre => ({ carbs: m.carbs, protein: m.protein, fat: m.fat })
+const arrot5 = (g: number) => Math.max(0, Math.round(g / 5) * 5)
+
+/** Di che cosa e' fatto un alimento: il macro che porta piu' calorie. Verdure, frutta leggera e sale: niente. */
+function dominante(p: Macros): Chiave | null {
+  const c = p.carbs * 4, pr = p.protein * 4, f = p.fat * 9
+  const tot = c + pr + f
+  if (tot <= 0) return null
+  const k: Chiave = f >= c && f >= pr ? 'fat' : pr >= c ? 'protein' : 'carbs'
+  if (k !== 'fat' && tot < 45) return null // verdure, ananas, mirtilli: restano come sono
+  return k
+}
+
+function totaleRighe(righe: RigaAggiustata[], fisse: Tre): Tre {
+  return righe.filter((r) => !r.fissa).reduce((s, r) => piu(s, tre(macrosFor(r.per100, r.gDopo))), fisse)
+}
+
+/** Riempie fino ai tetti, a parti uguali (o in proporzione al peso): quello che un pasto non regge passa agli altri. */
+function dividi(quanto: number, posti: { tetto: number; peso: number }[]): number[] {
+  const dato = posti.map(() => 0)
+  let resto = quanto
+  for (let giro = 0; giro < 6 && resto > 0.5; giro++) {
+    const aperti = posti.map((_, i) => i).filter((i) => posti[i].tetto - dato[i] > 0.5)
+    if (!aperti.length) break
+    const pesi = aperti.reduce((s, i) => s + posti[i].peso, 0) || aperti.length
+    let usato = 0
+    for (const i of aperti) {
+      const parte = resto * ((posti[i].peso || 1) / pesi)
+      const d = Math.min(parte, posti[i].tetto - dato[i])
+      dato[i] += d; usato += d
+    }
+    resto -= usato
+  }
+  return dato
+}
+
+/**
+ * L'anteprima. `null` quando non c'e' niente da aggiustare: nessun pasto
+ * saltato con righe dentro, o nessun pasto rimasto da toccare.
+ */
+export function calcolaAggiusta(diario: DiaryDay): Aggiusta | null {
+  const saltati = diario.meals.filter((m) => m.meal.saltato && m.entries.length > 0)
+  if (!saltati.length) return null
+
+  const piano = diario.meals.reduce((s, m) => piu(s, tre(m.totals)), zero())
+  const mancano = saltati.reduce((s, m) => piu(s, tre(m.totals)), zero())
+
+  type Lav = PastoAggiustato & { fisse: Tre; fonte: Partial<Record<Chiave, RigaAggiustata>> }
+  const lav: Lav[] = diario.meals.filter((m) => !m.meal.saltato && m.entries.length > 0).map((m) => {
+    const ruolo = ruoloPasto(m.meal.name)
+    const mangiato = !!m.meal.ora || m.entries.some((e) => e.log.rsDone)
+    const fermo = mangiato || ruolo === 'intra'
+    const righe: RigaAggiustata[] = []
+    let fisse = zero()
+    const fonte: Lav['fonte'] = {}
+    for (const e of m.entries) {
+      const k = !fermo && !e.log.recipeId && e.log.portions == null ? dominante(e.food.per100) : null
+      const r: RigaAggiustata = { logId: e.log.id, foodId: e.log.foodId, nome: e.food.name, per100: e.food.per100, gPrima: e.log.grams, gDopo: e.log.grams, fissa: !k }
+      righe.push(r)
+      if (!k) { fisse = piu(fisse, tre(e.macros)); continue }
+      // La fonte di un macro e' la riga che ne porta di piu'.
+      const att = fonte[k]
+      if (!att || r.per100[k] * r.gPrima > att.per100[k] * att.gPrima) fonte[k] = r
+    }
+    return { mealId: m.meal.id, nome: m.meal.name, ruolo, fermo, prima: tre(m.totals), dopo: tre(m.totals), righe, fisse, fonte }
+  })
+  const vivi = lav.filter((p) => !p.fermo)
+  if (!vivi.length) return null
+
+  const ora = (p: Lav) => totaleRighe(p.righe, p.fisse)
+  const totale = () => lav.reduce((s, p) => piu(s, ora(p)), zero())
+  const aggiungi = (p: Lav, k: Chiave, g: number) => {
+    const f = p.fonte[k]
+    if (!f || g <= 0 || f.per100[k] <= 0) return
+    // Sotto i 5 g di differenza la riga resta com'e' (anche se non e' tonda).
+    const nuovo = arrot5(f.gDopo + g / (f.per100[k] / 100))
+    if (nuovo - f.gDopo >= 2.5) f.gDopo = nuovo
+  }
+
+  // 1) Proteine: pasti normali e Post, poi il Pre in polvere.
+  {
+    const posti = vivi.filter((p) => (p.ruolo === 'normale' || p.ruolo === 'post') && p.fonte.protein)
+    const quanto = piano.protein - totale().protein
+    const dato = dividi(quanto, posti.map((p) => ({ tetto: Math.max(0, TETTO.protPasto - ora(p).protein), peso: 1 })))
+    posti.forEach((p, i) => aggiungi(p, 'protein', dato[i]))
+    const resto = piano.protein - totale().protein
+    const pre = vivi.find((p) => p.ruolo === 'pre' && p.fonte.protein)
+    if (pre && resto > 3) aggiungi(pre, 'protein', Math.min(resto, TETTO.protPre))
+  }
+
+  // 2) Carboidrati: prima il peri-workout (Post piu' del Pre), poi gli altri pasti.
+  {
+    const peri = vivi.filter((p) => (p.ruolo === 'post' || p.ruolo === 'pre') && p.fonte.carbs)
+    let quanto = piano.carbs - totale().carbs
+    const dato = dividi(quanto, peri.map((p) => {
+      const t = p.prima.carbs * (p.ruolo === 'post' ? TETTO.carboPost : TETTO.carboPre)
+      return { tetto: t, peso: t }
+    }))
+    peri.forEach((p, i) => aggiungi(p, 'carbs', dato[i]))
+    quanto = piano.carbs - totale().carbs
+    // Pochi grammi che avanzano dal peri-workout non valgono un cambio negli altri pasti.
+    if (quanto < 5) quanto = 0
+    const altri = vivi.filter((p) => p.ruolo === 'normale' && p.fonte.carbs)
+    const dato2 = dividi(quanto, altri.map((p) => ({ tetto: p.prima.carbs * TETTO.carboNormale, peso: p.prima.carbs })))
+    altri.forEach((p, i) => aggiungi(p, 'carbs', dato2[i]))
+  }
+
+  // 3) Grassi: solo i pasti normali.
+  {
+    const posti = vivi.filter((p) => p.ruolo === 'normale' && p.fonte.fat)
+    const quanto = piano.fat - totale().fat
+    const dato = dividi(quanto, posti.map((p) => ({ tetto: Math.max(0, TETTO.grassiPasto - ora(p).fat), peso: 1 })))
+    posti.forEach((p, i) => aggiungi(p, 'fat', dato[i]))
+  }
+
+  for (const p of lav) p.dopo = ora(p)
+  const dopo = totale()
+
+  // 4) Quello che non ci sta: un pasto in piu', con alimenti gia' nella giornata.
+  let extra: Aggiusta['extra'] = null
+  const restaP = piano.protein - dopo.protein, restaG = piano.fat - dopo.fat
+  if (restaP >= SOGLIA_EXTRA.protein || restaG >= SOGLIA_EXTRA.fat) {
+    const cibi = diario.meals.flatMap((m) => m.entries).filter((e) => !e.log.recipeId)
+    const polvere = cibi.map((e) => e.food).filter((f) => f.per100.protein >= 60 && /prote|whey|isola|isopure|casein/i.test(f.name))
+      .sort((a, b) => b.per100.protein - a.per100.protein)[0]
+    const grasso = cibi.map((e) => e.food).filter((f) => dominante(f.per100) === 'fat' && !/olio|burro(?! d)/i.test(f.name) && f.per100.fat >= 30)
+      .sort((a, b) => b.per100.fat - a.per100.fat)[0]
+    const righe: RigaExtra[] = []
+    let gGrasso = 0
+    if (grasso && restaG >= SOGLIA_EXTRA.fat) {
+      gGrasso = arrot5(restaG / (grasso.per100.fat / 100))
+      if (gGrasso > 0) righe.push({ foodId: grasso.id, nome: grasso.name, per100: grasso.per100, g: gGrasso })
+    }
+    const pDalGrasso = grasso ? grasso.per100.protein * gGrasso / 100 : 0
+    if (polvere && restaP - pDalGrasso >= SOGLIA_EXTRA.protein / 2) {
+      const g = arrot5((restaP - pDalGrasso) / (polvere.per100.protein / 100))
+      if (g > 0) righe.unshift({ foodId: polvere.id, nome: polvere.name, per100: polvere.per100, g })
+    }
+    if (righe.length) extra = { righe, macros: righe.reduce((s, r) => piu(s, tre(macrosFor(r.per100, r.g))), zero()) }
+  }
+
+  return {
+    saltati: saltati.map((m) => ({ mealId: m.meal.id, nome: m.meal.name, logIds: m.entries.map((e) => e.log.id) })),
+    mancano, piano,
+    pasti: lav.map(({ fisse: _f, fonte: _o, ...p }) => p),
+    extra, dopo, dopoConExtra: extra ? piu(dopo, extra.macros) : dopo,
+  }
+}
+
+/** Per annullare: com'erano le righe e i pasti prima della conferma. */
+export interface AnnullaAggiusta { righePrima: FoodLog[]; tolte: FoodLog[]; pastiPrima: Meal[]; creati: string[]; pastoCreato?: string }
+
+/**
+ * Conferma: cambia i grammi, toglie dal diario le righe dei pasti saltati (non
+ * le hai mangiate) e, se acceso, aggiunge il pasto in piu'. Le righe toccate
+ * portano `aggiusta` con i grammi di prima; quelle del coach tengono la sua
+ * prescrizione (`rsPlanned`). I pasti saltati restano, vuoti e segnati.
+ */
+export async function applicaAggiusta(date: string, a: Aggiusta, conExtra: boolean): Promise<AnnullaAggiusta> {
+  const ts = nowISO()
+  const cambiate = a.pasti.flatMap((p) => p.righe).filter((r) => r.gDopo !== r.gPrima)
+  const idSaltati = a.saltati.flatMap((s) => s.logIds)
+  const out: AnnullaAggiusta = { righePrima: [], tolte: [], pastiPrima: [], creati: [] }
+
+  await db.transaction('rw', db.foodLogs, db.meals, async () => {
+    const vecchie = (await db.foodLogs.bulkGet(cambiate.map((r) => r.logId))).filter((l): l is FoodLog => !!l)
+    out.righePrima = vecchie.map((l) => ({ ...l }))
+    for (const l of vecchie) {
+      const r = cambiate.find((x) => x.logId === l.id)!
+      await db.foodLogs.update(l.id, { grams: r.gDopo, aggiusta: { daG: l.aggiusta?.daG ?? l.grams }, updatedAt: ts })
+    }
+
+    out.tolte = (await db.foodLogs.bulkGet(idSaltati)).filter((l): l is FoodLog => !!l)
+    await db.foodLogs.bulkDelete(idSaltati)
+
+    const pasti = (await db.meals.bulkGet(a.saltati.map((s) => s.mealId))).filter((m): m is Meal => !!m)
+    out.pastiPrima = pasti.map((m) => ({ ...m }))
+    for (const m of pasti) await db.meals.update(m.id, { aggiustato: true, updatedAt: ts })
+
+    if (conExtra && a.extra) {
+      const tutti = await db.meals.where('date').equals(date).filter((m) => m.userId === U).toArray()
+      const mealId = newId()
+      await db.meals.add({
+        id: mealId, userId: U, createdAt: ts, updatedAt: ts, date, name: 'Pasto in più',
+        order: Math.max(0, ...tutti.map((m) => m.order)) + 1,
+      })
+      const righe: FoodLog[] = a.extra.righe.map((r, i) => ({
+        id: newId(), userId: U, createdAt: ts, updatedAt: ts, date, mealId, foodId: r.foodId, grams: r.g, order: i,
+        aggiusta: { daG: 0 },
+      }))
+      await db.foodLogs.bulkAdd(righe)
+      out.pastoCreato = mealId
+      out.creati = righe.map((r) => r.id)
+    }
+  })
+  return out
+}
+
+/** Rimette la giornata com'era prima della conferma. */
+export async function annullaAggiusta(x: AnnullaAggiusta): Promise<void> {
+  await db.transaction('rw', db.foodLogs, db.meals, async () => {
+    if (x.creati.length) await db.foodLogs.bulkDelete(x.creati)
+    if (x.pastoCreato) await db.meals.delete(x.pastoCreato)
+    if (x.righePrima.length) await db.foodLogs.bulkPut(x.righePrima)
+    if (x.tolte.length) await db.foodLogs.bulkPut(x.tolte)
+    if (x.pastiPrima.length) await db.meals.bulkPut(x.pastiPrima)
+  })
+}

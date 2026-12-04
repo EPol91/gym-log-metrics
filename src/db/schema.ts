@@ -489,6 +489,8 @@ export interface Meal extends BaseRecord {
   ora?: string
   /** Pasto saltato: solo per l'analisi del tempo. Diario e RS restano come sono. */
   saltato?: boolean
+  /** Saltato e poi «Aggiusta la giornata» confermato: le sue righe sono passate sugli altri pasti (rs/aggiusta.ts). */
+  aggiustato?: boolean
 }
 
 /** Una fascia oraria in cui di solito mangi: «Pranzo 12:30 → 13:30». */
@@ -552,6 +554,11 @@ export interface FoodLog extends BaseRecord {
    * vanno al coach; nel TUO diario conta tutto, spuntato o no.
    */
   rsDone?: boolean
+  /**
+   * Toccata da «Aggiusta la giornata» dopo un pasto saltato: i grammi di prima
+   * (0 = riga del pasto in piu'). Conta come piano seguito, non come fuori piano.
+   */
+  aggiusta?: { daG: number }
 }
 
 /**
