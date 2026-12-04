@@ -8,8 +8,9 @@
 // - Carboidrati: la priorita' e' il peri-workout (lavoro da seduto: lontano
 //   dall'allenamento servono meno). Il Post ne regge di piu' (fino a circa
 //   +70%) del Pre (circa +30%). Solo quello che avanza va agli altri pasti.
-// - Proteine: divise sui pasti normali e sul Post, al massimo ~70 g a pasto;
-//   se avanza, il Pre prende proteine in polvere (fino a +15 g).
+// - Proteine: divise sui pasti normali e sul Post; carne, pollo o pesce al
+//   massimo 250 g a pasto. Se avanza, il Pre prende proteine in polvere fino a
+//   50 g di proteine nette nel pasto; il resto va nel pasto in piu'.
 // - Grassi: mai nel peri-workout (rallentano la digestione), al massimo ~25 g
 //   a pasto.
 // - L'Intra non si tocca. I pasti gia' mangiati (con l'ora o una spunta) nemmeno.
@@ -42,8 +43,8 @@ const TETTO = {
   carboPost: 0.7, // +70% dei suoi carbo
   carboPre: 0.3, // +30%
   carboNormale: 1, // al massimo il doppio
-  protPasto: 70, // g di proteine in tutto, nel pasto
-  protPre: 15, // g di proteine in piu' nel Pre
+  gFonteProteica: 250, // carne, pollo o pesce: al massimo 250 g a pasto (Emanuel, 04.12)
+  protPolverePasto: 50, // Pre-workout e pasti con proteine in polvere: al massimo 50 g di proteine nette
   grassiPasto: 25, // g di grassi in tutto, nel pasto
 }
 /** Sotto questi grammi quello che resta fuori non vale un pasto in piu'. */
@@ -149,23 +150,35 @@ export function calcolaAggiusta(diario: DiaryDay): Aggiusta | null {
 
   const ora = (p: Lav) => totaleRighe(p.righe, p.fisse)
   const totale = () => lav.reduce((s, p) => piu(s, ora(p)), zero())
-  const aggiungi = (p: Lav, k: Chiave, g: number) => {
+  /** `maxG`: i grammi oltre cui la riga non va; l'arrotondamento a 5 non lo supera. */
+  const aggiungi = (p: Lav, k: Chiave, g: number, maxG = Infinity) => {
     const f = p.fonte[k]
     if (!f || g <= 0 || f.per100[k] <= 0) return
     // Sotto i 5 g di differenza la riga resta com'e' (anche se non e' tonda).
-    const nuovo = arrot5(f.gDopo + g / (f.per100[k] / 100))
+    const nuovo = Math.min(arrot5(f.gDopo + g / (f.per100[k] / 100)), Math.floor(maxG / 5) * 5)
     if (nuovo - f.gDopo >= 2.5) f.gDopo = nuovo
+  }
+  const polvere = (r: RigaAggiustata) => r.per100.protein >= 60 && /prote|whey|isola|isopure|casein/i.test(r.nome)
+  /** Fin dove puo' arrivare la fonte proteica di un pasto, in grammi. */
+  const maxProt = (p: Lav): number => {
+    const f = p.fonte.protein!
+    // Polvere: conta il pasto (proteine nette); carne, pollo, pesce: la porzione.
+    if (polvere(f) || p.ruolo === 'pre') return f.gDopo + Math.max(0, TETTO.protPolverePasto - ora(p).protein) / (f.per100.protein / 100)
+    return Math.max(f.gDopo, TETTO.gFonteProteica)
   }
 
   // 1) Proteine: pasti normali e Post, poi il Pre in polvere.
   {
     const posti = vivi.filter((p) => (p.ruolo === 'normale' || p.ruolo === 'post') && p.fonte.protein)
     const quanto = piano.protein - totale().protein
-    const dato = dividi(quanto, posti.map((p) => ({ tetto: Math.max(0, TETTO.protPasto - ora(p).protein), peso: 1 })))
-    posti.forEach((p, i) => aggiungi(p, 'protein', dato[i]))
+    const dato = dividi(quanto, posti.map((p) => {
+      const f = p.fonte.protein!
+      return { tetto: Math.max(0, (maxProt(p) - f.gDopo) * f.per100.protein / 100), peso: 1 }
+    }))
+    posti.forEach((p, i) => aggiungi(p, 'protein', dato[i], maxProt(p)))
     const resto = piano.protein - totale().protein
     const pre = vivi.find((p) => p.ruolo === 'pre' && p.fonte.protein)
-    if (pre && resto > 3) aggiungi(pre, 'protein', Math.min(resto, TETTO.protPre))
+    if (pre && resto > 3) aggiungi(pre, 'protein', resto, maxProt(pre))
   }
 
   // 2) Carboidrati: prima il peri-workout (Post piu' del Pre), poi gli altri pasti.
