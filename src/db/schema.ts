@@ -491,6 +491,8 @@ export interface Meal extends BaseRecord {
   saltato?: boolean
   /** Saltato e poi «Aggiusta la giornata» confermato: le sue righe sono passate sugli altri pasti (rs/aggiusta.ts). */
   aggiustato?: boolean
+  /** I macro e gli alimenti che il pasto aveva, tolti dall'aggiusta: un secondo aggiusta riparte dal piano esatto. */
+  fuori?: { carbs: number; protein: number; fat: number; cibi: string[] }
 }
 
 /** Una fascia oraria in cui di solito mangi: «Pranzo 12:30 → 13:30». */
