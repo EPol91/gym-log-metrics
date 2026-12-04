@@ -4,10 +4,11 @@
 // Le regole stanno in rs/aggiusta.ts; mockup public/mockup-aggiusta-giornata.html.
 
 import { useState } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
 import { createPortal } from 'react-dom'
 import { useBloccoScroll, useIndietro } from './useBloccoScroll'
-import { calcolaAggiusta, applicaAggiusta, annullaAggiusta, type Aggiusta, type Tre } from '../rs/aggiusta'
-import { todayDiet, type DiaryDay } from '../db/diet'
+import { calcolaAggiusta, applicaAggiusta, annullaAggiusta, type Tre } from '../rs/aggiusta'
+import { todayDiet, listFoods, type DiaryDay } from '../db/diet'
 import { pushUndo } from '../util/undo'
 
 const n0 = (v: number) => Math.round(v)
@@ -32,19 +33,30 @@ export function RiquadroAggiusta({ diary, date }: { diary: DiaryDay | undefined;
           Aggiusta la giornata
         </button>
       </div>
-      {aperto && <FoglioAggiusta a={a} date={date} onClose={() => setAperto(false)} />}
+      {aperto && <FoglioAggiusta diary={diary} date={date} onClose={() => setAperto(false)} />}
     </>
   )
 }
 
-function FoglioAggiusta({ a, date, onClose }: { a: Aggiusta; date: string; onClose: () => void }) {
+function FoglioAggiusta({ diary, date, onClose }: { diary: DiaryDay; date: string; onClose: () => void }) {
   useBloccoScroll()
   useIndietro(onClose)
   const [conExtra, setConExtra] = useState(true)
   const [lavoro, setLavoro] = useState(false)
+  // Il grasso del pasto in piu': di base il burro di mandorle o di arachidi; «cambia» apre la scelta.
+  const [grassoId, setGrassoId] = useState<string | null>(null)
+  const [scegli, setScegli] = useState(false)
+  // La libreria serve a trovare isolate e burro anche se oggi non sono nel diario.
+  const libreria = useLiveQuery(listFoods, [])
+  // Due conti: col pasto in piu' (i grassi si dividono anche su di lui) e senza.
+  const conE = calcolaAggiusta(diary, { conExtra: true, libreria, grassoId })
+  const senza = calcolaAggiusta(diary, { conExtra: false, libreria })
+  const a = conExtra ? conE : senza
+  if (!a || !conE || !senza) return null
+  const ex = conE.extra
   const nomi = a.saltati.map((s) => s.nome)
-  const totale = conExtra ? a.dopoConExtra : a.dopo
-  const fuori = { protein: a.piano.protein - a.dopo.protein, fat: a.piano.fat - a.dopo.fat }
+  const totale = a.dopoConExtra
+  const fuori = { protein: senza.piano.protein - senza.dopo.protein, fat: senza.piano.fat - senza.dopo.fat }
 
   // I pasti fermi uno dopo l'altro si mostrano in una riga sola, come nel mockup.
   const blocchi: ({ tipo: 'fermi'; nomi: string[]; gia: boolean } | { tipo: 'pasto'; i: number })[] = []
@@ -135,19 +147,47 @@ function FoglioAggiusta({ a, date, onClose }: { a: Aggiusta; date: string; onClo
             )
           })}
 
-          {a.extra && (
+          {ex && (
             <div style={{ ...scatola, borderColor: conExtra ? '#4a3d14' : 'var(--line)', background: conExtra ? '#1d1a10' : 'transparent' }}>
               <div className="row spread" style={{ alignItems: 'baseline' }}>
                 <strong style={{ fontSize: 13.5, color: conExtra ? undefined : 'var(--muted)' }}>Pasto in più · prima di dormire</strong>
-                <span style={{ fontFamily: 'var(--f-numeri)', fontSize: 13, color: 'var(--muted)' }}>{testoTre(a.extra.macros)}</span>
+                <span style={{ fontFamily: 'var(--f-numeri)', fontSize: 13, color: 'var(--muted)' }}>{testoTre(ex.macros)}</span>
               </div>
               {conExtra && (
                 <div style={{ display: 'grid', gap: 2, marginTop: 5 }}>
-                  {a.extra.righe.map((r) => (
-                    <div key={r.foodId} className="row spread" style={{ fontSize: 12.5 }}>
-                      <span>{r.nome}</span><span style={{ color: 'var(--gold)' }}>{g(r.g)}</span>
+                  {ex.righe.map((r) => {
+                    const ilGrasso = r.foodId === conE.grassoId
+                    return (
+                      <div key={r.foodId} className="row spread" style={{ fontSize: 12.5, gap: 8 }}>
+                        <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {r.nome}
+                          {ilGrasso && conE.opzioniGrasso.length > 1 && (
+                            <button onClick={() => setScegli((v) => !v)}
+                              style={{ marginLeft: 8, background: 'none', border: 0, padding: 0, color: 'var(--gold)', fontSize: 12, textDecoration: 'underline' }}>
+                              cambia
+                            </button>
+                          )}
+                        </span>
+                        <span style={{ color: 'var(--gold)', flex: 'none' }}>{g(r.g)}</span>
+                      </div>
+                    )
+                  })}
+                  {ex.grassiDaScegliere != null && (
+                    <div style={{ fontSize: 12.5, color: 'var(--text)', marginTop: 2 }}>
+                      Ci sono <b style={{ color: 'var(--gold)' }}>{ex.grassiDaScegliere} g di grassi</b> da mettere qui: quale alimento vuoi usare?
                     </div>
-                  ))}
+                  )}
+                  {(scegli || ex.grassiDaScegliere != null) && (
+                    <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginTop: 5 }}>
+                      {conE.opzioniGrasso.map((o) => (
+                        <button key={o.id} className="chip" onClick={() => { setGrassoId(o.id); setScegli(false) }}
+                          style={o.id === conE.grassoId ? { borderColor: 'var(--gold)', color: 'var(--gold)' } : undefined}>
+                          {o.nome}
+                        </button>
+                      ))}
+                      {!conE.opzioniGrasso.length && <span className="muted" style={{ fontSize: 12 }}>Nessun alimento grasso nella libreria.</span>}
+                    </div>
+                  )}
                 </div>
               )}
               <button className="row spread" onClick={() => setConExtra((v) => !v)} aria-pressed={conExtra}

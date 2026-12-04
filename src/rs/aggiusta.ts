@@ -14,8 +14,10 @@
 // - Grassi: mai nel peri-workout (rallentano la digestione), al massimo ~25 g
 //   a pasto.
 // - L'Intra non si tocca. I pasti gia' mangiati (con l'ora o una spunta) nemmeno.
-// - Quello che non ci sta va in un «pasto in piu'» prima di dormire, con
-//   proteine in polvere e un grasso che sono gia' nella giornata. Si puo' spegnere.
+// - Quello che non ci sta va in un «pasto in piu'» prima di dormire: isolate +
+//   burro di mandorle o di arachidi. Quando c'e', i grassi si dividono anche su
+//   di lui (non si riempiono prima i pasti fino a 25 g). Il grasso si puo'
+//   cambiare; se non c'e' un burro, l'anteprima chiede quale usare. Si puo' spegnere.
 //
 // Il calcolo e' puro (prende il diario e restituisce l'anteprima): scrive solo
 // `applicaAggiusta`, e solo quando premi Conferma.
@@ -23,7 +25,7 @@
 import { db, newId, nowISO } from '../db/db'
 import { LOCAL_USER_ID } from '../db/seed'
 import { macrosFor, type DiaryDay } from '../db/diet'
-import type { FoodLog, Macros, Meal } from '../db/schema'
+import type { Food, FoodLog, Macros, Meal } from '../db/schema'
 
 const U = LOCAL_USER_ID
 
@@ -46,6 +48,7 @@ const TETTO = {
   gFonteProteica: 250, // carne, pollo o pesce: al massimo 250 g a pasto (Emanuel, 04.12)
   protPolverePasto: 50, // Pre-workout e pasti con proteine in polvere: al massimo 50 g di proteine nette
   grassiPasto: 25, // g di grassi in tutto, nel pasto
+  grassiExtra: 15, // g di grassi nel pasto in piu' (isolate + burro di mandorle/arachidi)
 }
 /** Sotto questi grammi quello che resta fuori non vale un pasto in piu'. */
 const SOGLIA_EXTRA = { protein: 8, fat: 5 }
@@ -69,7 +72,15 @@ export interface Aggiusta {
   mancano: Tre
   pasti: PastoAggiustato[]
   /** il pasto in piu', se serve e se ci sono gli alimenti per farlo */
-  extra: { righe: RigaExtra[]; macros: Tre } | null
+  extra: {
+    righe: RigaExtra[]; macros: Tre
+    /** g di grassi che andrebbero qui ma manca l'alimento: l'anteprima chiede quale usare */
+    grassiDaScegliere?: number
+  } | null
+  /** gli alimenti grassi fra cui scegliere per il pasto in piu' (burri prima) */
+  opzioniGrasso: { id: string; nome: string }[]
+  /** quello usato adesso, se c'e' */
+  grassoId: string | null
   /** la giornata come era scritta: e' il traguardo */
   piano: Tre
   /** i totali dopo, con e senza il pasto in piu' */
@@ -119,7 +130,20 @@ function dividi(quanto: number, posti: { tetto: number; peso: number }[]): numbe
  * L'anteprima. `null` quando non c'e' niente da aggiustare: nessun pasto
  * saltato con righe dentro, o nessun pasto rimasto da toccare.
  */
-export function calcolaAggiusta(diario: DiaryDay): Aggiusta | null {
+export interface OpzioniAggiusta {
+  /** il pasto in piu' acceso (di base si') */
+  conExtra?: boolean
+  /** gli alimenti della libreria: servono a trovare l'isolate e il burro anche se oggi non ci sono */
+  libreria?: Food[]
+  /** il grasso scelto per il pasto in piu' */
+  grassoId?: string | null
+}
+
+const BURRO = /burro (di|d')\s*(mandorle|arachidi)|crema (di|alle) (mandorle|arachidi)|peanut|almond butter/i
+const POLVERE = /prote|whey|isola|isopure|casein/i
+
+export function calcolaAggiusta(diario: DiaryDay, opz: OpzioniAggiusta = {}): Aggiusta | null {
+  const conExtra = opz.conExtra ?? true
   const saltati = diario.meals.filter((m) => m.meal.saltato && m.entries.length > 0)
   if (!saltati.length) return null
 
@@ -158,12 +182,12 @@ export function calcolaAggiusta(diario: DiaryDay): Aggiusta | null {
     const nuovo = Math.min(arrot5(f.gDopo + g / (f.per100[k] / 100)), Math.floor(maxG / 5) * 5)
     if (nuovo - f.gDopo >= 2.5) f.gDopo = nuovo
   }
-  const polvere = (r: RigaAggiustata) => r.per100.protein >= 60 && /prote|whey|isola|isopure|casein/i.test(r.nome)
+  const inPolvere = (r: RigaAggiustata) => r.per100.protein >= 60 && POLVERE.test(r.nome)
   /** Fin dove puo' arrivare la fonte proteica di un pasto, in grammi. */
   const maxProt = (p: Lav): number => {
     const f = p.fonte.protein!
     // Polvere: conta il pasto (proteine nette); carne, pollo, pesce: la porzione.
-    if (polvere(f) || p.ruolo === 'pre') return f.gDopo + Math.max(0, TETTO.protPolverePasto - ora(p).protein) / (f.per100.protein / 100)
+    if (inPolvere(f) || p.ruolo === 'pre') return f.gDopo + Math.max(0, TETTO.protPolverePasto - ora(p).protein) / (f.per100.protein / 100)
     return Math.max(f.gDopo, TETTO.gFonteProteica)
   }
 
@@ -198,38 +222,58 @@ export function calcolaAggiusta(diario: DiaryDay): Aggiusta | null {
     altri.forEach((p, i) => aggiungi(p, 'carbs', dato2[i]))
   }
 
-  // 3) Grassi: solo i pasti normali.
+  // Gli alimenti per il pasto in piu': prima quelli di oggi, poi la libreria.
+  const cibiOggi = diario.meals.flatMap((m) => m.entries).filter((e) => !e.log.recipeId).map((e) => e.food)
+  const tutti = [...new Map([...cibiOggi, ...(opz.libreria ?? [])].map((f) => [f.id, f])).values()]
+  const primaOggi = (a: Food, b: Food) => Number(cibiOggi.some((f) => f.id === b.id)) - Number(cibiOggi.some((f) => f.id === a.id))
+  const polvere = tutti.filter((f) => f.per100.protein >= 60 && POLVERE.test(f.name))
+    .sort((a, b) => primaOggi(a, b) || b.per100.protein - a.per100.protein)[0]
+  const grassi = tutti.filter((f) => dominante(f.per100) === 'fat' && f.per100.fat >= 30)
+    .sort((a, b) => Number(BURRO.test(b.name)) - Number(BURRO.test(a.name)) || primaOggi(a, b) || a.name.localeCompare(b.name))
+  const grasso = (opz.grassoId ? grassi.find((f) => f.id === opz.grassoId) : undefined) ?? grassi.find((f) => BURRO.test(f.name))
+
+  // Il pasto in piu' serve quando avanzano proteine che i pasti non reggono.
+  const restaP0 = piano.protein - totale().protein
+  const conIsolate = conExtra && !!polvere && restaP0 >= SOGLIA_EXTRA.protein
+
+  // 3) Grassi: pasti normali e, se c'e', il pasto in piu' — a parti uguali.
+  let grassiExtra = 0
   {
     const posti = vivi.filter((p) => p.ruolo === 'normale' && p.fonte.fat)
     const quanto = piano.fat - totale().fat
-    const dato = dividi(quanto, posti.map((p) => ({ tetto: Math.max(0, TETTO.grassiPasto - ora(p).fat), peso: 1 })))
+    const tetti = posti.map((p) => ({ tetto: Math.max(0, TETTO.grassiPasto - ora(p).fat), peso: 1 }))
+    if (conIsolate) tetti.push({ tetto: TETTO.grassiExtra, peso: 1 })
+    const dato = dividi(quanto, tetti)
     posti.forEach((p, i) => aggiungi(p, 'fat', dato[i]))
+    if (conIsolate) grassiExtra = dato[posti.length]
   }
 
   for (const p of lav) p.dopo = ora(p)
   const dopo = totale()
 
-  // 4) Quello che non ci sta: un pasto in piu', con alimenti gia' nella giornata.
+  // 4) Il pasto in piu': isolate + grasso, oppure solo il grasso che i pasti non reggono.
   let extra: Aggiusta['extra'] = null
-  const restaP = piano.protein - dopo.protein, restaG = piano.fat - dopo.fat
-  if (restaP >= SOGLIA_EXTRA.protein || restaG >= SOGLIA_EXTRA.fat) {
-    const cibi = diario.meals.flatMap((m) => m.entries).filter((e) => !e.log.recipeId)
-    const polvere = cibi.map((e) => e.food).filter((f) => f.per100.protein >= 60 && /prote|whey|isola|isopure|casein/i.test(f.name))
-      .sort((a, b) => b.per100.protein - a.per100.protein)[0]
-    const grasso = cibi.map((e) => e.food).filter((f) => dominante(f.per100) === 'fat' && !/olio|burro(?! d)/i.test(f.name) && f.per100.fat >= 30)
-      .sort((a, b) => b.per100.fat - a.per100.fat)[0]
+  if (conExtra) {
+    // Quello che resta dopo l'arrotondamento dei pasti: cosi' i 5 g tondi non si mangiano i grassi.
+    const restaG = Math.max(0, piano.fat - dopo.fat)
+    grassiExtra = conIsolate ? Math.min(restaG, TETTO.grassiExtra) : restaG
     const righe: RigaExtra[] = []
-    let gGrasso = 0
-    if (grasso && restaG >= SOGLIA_EXTRA.fat) {
-      gGrasso = arrot5(restaG / (grasso.per100.fat / 100))
-      if (gGrasso > 0) righe.push({ foodId: grasso.id, nome: grasso.name, per100: grasso.per100, g: gGrasso })
+    let grassiDaScegliere: number | undefined
+    let pDalGrasso = 0
+    if (grassiExtra >= SOGLIA_EXTRA.fat || (conIsolate && grassiExtra >= 2.5)) {
+      if (grasso) {
+        const g = arrot5(grassiExtra / (grasso.per100.fat / 100))
+        if (g > 0) { righe.push({ foodId: grasso.id, nome: grasso.name, per100: grasso.per100, g }); pDalGrasso = grasso.per100.protein * g / 100 }
+      } else grassiDaScegliere = Math.round(grassiExtra)
     }
-    const pDalGrasso = grasso ? grasso.per100.protein * gGrasso / 100 : 0
-    if (polvere && restaP - pDalGrasso >= SOGLIA_EXTRA.protein / 2) {
-      const g = arrot5((restaP - pDalGrasso) / (polvere.per100.protein / 100))
+    const restaP = piano.protein - dopo.protein - pDalGrasso
+    if (polvere && conIsolate && restaP >= SOGLIA_EXTRA.protein / 2) {
+      const g = arrot5(restaP / (polvere.per100.protein / 100))
       if (g > 0) righe.unshift({ foodId: polvere.id, nome: polvere.name, per100: polvere.per100, g })
     }
-    if (righe.length) extra = { righe, macros: righe.reduce((s, r) => piu(s, tre(macrosFor(r.per100, r.g))), zero()) }
+    if (righe.length || grassiDaScegliere) {
+      extra = { righe, macros: righe.reduce((s2, r2) => piu(s2, tre(macrosFor(r2.per100, r2.g))), zero()), ...(grassiDaScegliere ? { grassiDaScegliere } : {}) }
+    }
   }
 
   return {
@@ -237,6 +281,8 @@ export function calcolaAggiusta(diario: DiaryDay): Aggiusta | null {
     mancano, piano,
     pasti: lav.map(({ fisse: _f, fonte: _o, ...p }) => p),
     extra, dopo, dopoConExtra: extra ? piu(dopo, extra.macros) : dopo,
+    opzioniGrasso: grassi.slice(0, 12).map((f) => ({ id: f.id, nome: f.name })),
+    grassoId: extra?.righe.find((x) => x.foodId === grasso?.id) ? grasso!.id : null,
   }
 }
 
