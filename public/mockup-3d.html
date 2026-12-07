@@ -137,7 +137,7 @@
 <div class="intro">
   <div class="ey">Mockup · 07.12.2026</div>
   <h1>Scena 3D: 8 idee · 2ª versione</h1>
-  <p>Una scheda per idea. Trascina per girare, pizzica per avvicinarti, tocca per i dettagli. <b>Dati di esempio, non i tuoi.</b> Nuovi: corpo ologramma (1, 2), mappa nel Cockpit (2b), anno sul nastro (8).</p>
+  <p>Una scheda per idea. Trascina per girare, pizzica per avvicinarti, tocca per i dettagli. <b>Dati di esempio, non i tuoi.</b> Nuovi: corpo umano vero (1, 2, 2b), anno sul nastro (8).</p>
 </div>
 <div class="schede" id="schede"></div>
 <div class="palco">
@@ -432,234 +432,31 @@ function coloreSerie(m) {
 function coloreOre(o) { return C(o < 24 ? 0xe06060 : o < 48 ? 0xe0a030 : o < 72 ? 0xd4af37 : 0x5bc27a); }
 
 // ---------------------------------------------------------------- corpo ologramma
-/* Corpo maschile liscio generato dal codice: ellissoidi e capsule fusi con un'unione
-   morbida, superficie estratta da una griglia («surface nets»). Ogni pezzo sa a che
-   muscolo appartiene e quale misura lo fa crescere o calare: le misure del check
-   deformano il corpo punto per punto. */
+/* Corpo maschile realistico da MakeHuman (esportazioni CC0), posato in Blender con le braccia
+   lungo il corpo. Il file mockup-3d-corpo.bin contiene posizioni, triangoli, il muscolo di ogni
+   punto e come si sposta quando cambiano torace, vita, braccio, coscia e polpaccio (i target
+   «measure» di MakeHuman, riportati a +100 % di circonferenza). Dati di esempio, non i tuoi. */
 const REG = ['Base', ...Object.keys(MUSCOLI)];
 const MIS = ['torace', 'vita', 'braccio', 'coscia', 'polp'];
 const BLU = 0x3fa8ff, ORO = 0xf2c34e, VIOLA = 0xb07cff;
-const angZ = (a, b) => Math.atan2(b[0] - a[0], a[1] - b[1]);
-
-function pezziCorpo() {
-  const P = [];
-  const E = (c, r, o = {}) => P.push({ t: 'e', c, r, ...o, sim: o.sim ?? Math.abs(c[0]) > 1e-6 });
-  const K = (a, b, ra, rb, o = {}) => P.push({ t: 'c', a, b, ra, rb, ...o, sim: o.sim ?? (Math.abs(a[0]) + Math.abs(b[0]) > 1e-6) });
-  // articolazioni (lato destro), posa ad A
-  const S = [0.183, 1.445, -0.02], Gm = [0.27, 1.14, -0.035], W = [0.33, 0.89, -0.005];
-  const H = [0.088, 0.9, -0.005], Gi = [0.098, 0.5, 0.008], A = [0.104, 0.085, -0.03];
-  const br = { mis: 'braccio', nuc: { seg: [S, Gm] } }, co = { mis: 'coscia', nuc: { seg: [H, Gi] } }, po = { mis: 'polp', nuc: { seg: [Gi, A] } };
-  const to = { mis: 'torace', nuc: { asse: -0.01 } }, vi = { mis: 'vita', nuc: { asse: 0 } };
-  const aB = angZ(S, Gm), aA = angZ(Gm, W), aC = angZ(H, Gi), aG = angZ(Gi, A);
-  const dl = Math.hypot(W[0] - Gm[0], W[1] - Gm[1], W[2] - Gm[2]);
-  const lungo = (p, s) => [p[0] + (W[0] - Gm[0]) / dl * s, p[1] + (W[1] - Gm[1]) / dl * s, p[2] + (W[2] - Gm[2]) / dl * s];
-  // testa e collo (viso liscio)
-  E([0, 1.705, -0.008], [0.077, 0.097, 0.094], { k: 0.02 });
-  E([0, 1.64, 0.022], [0.06, 0.068, 0.068], { k: 0.035 });
-  E([0, 1.588, 0.056], [0.03, 0.024, 0.026], { k: 0.025 });
-  E([0.042, 1.6, 0.018], [0.03, 0.03, 0.05], { k: 0.03 });
-  E([0, 1.668, 0.094], [0.011, 0.022, 0.015], { rx: -0.35, k: 0.012 });
-  E([0, 1.712, 0.07], [0.052, 0.013, 0.022], { k: 0.018 });
-  E([0.077, 1.665, -0.004], [0.011, 0.028, 0.019], { k: 0.01 });
-  K([0, 1.5, -0.018], [0, 1.625, -0.005], 0.057, 0.052, { k: 0.03 });
-  K([0.02, 1.575, -0.035], [0.15, 1.468, -0.035], 0.033, 0.026, { k: 0.045, g: 'Dorso alto', mis: 'torace', gain: 0.5, nuc: { asse: -0.01 } });
-  // tronco
-  E([0, 1.33, -0.008], [0.158, 0.185, 0.118], { k: 0.06, ...to });
-  K([0, 1.455, -0.022], [0.17, 1.455, -0.022], 0.052, 0.05, { k: 0.05, ...to, gain: 0.6 });
-  E([0, 1.07, 0], [0.136, 0.13, 0.104], { k: 0.06, ...vi });
-  E([0, 0.935, -0.008], [0.15, 0.1, 0.11], { k: 0.06, ...vi, gain: 0.45 });
-  E([0.105, 1.29, -0.035], [0.065, 0.13, 0.075], { rz: -0.28, k: 0.05, g: 'Dorsali', ...to });
-  E([0.086, 1.385, 0.078], [0.086, 0.05, 0.03], { rz: 0.34, k: 0.065, g: 'Petto', ...to });
-  E([0, 1.135, 0.062], [0.068, 0.125, 0.038], { k: 0.045, g: 'Addome', ...vi });
-  for (const y of [1.215, 1.15, 1.085]) E([0.028, y, 0.092], [0.026, 0.028, 0.014], { k: 0.018, g: 'Addome', ...vi });
-  E([0.098, 1.06, 0.018], [0.032, 0.08, 0.065], { k: 0.04, g: 'Addome', ...vi });
-  // fianchi: linea dritta dal dorsale al bacino (niente vita strizzata a clessidra)
-  E([0.104, 1.18, -0.012], [0.044, 0.11, 0.072], { rz: -0.1, k: 0.05, ...vi });
-  E([0.1, 1.0, -0.01], [0.04, 0.075, 0.07], { k: 0.05, ...vi });
-  E([0.034, 1.11, -0.082], [0.028, 0.13, 0.028], { k: 0.035, g: 'Lombari', ...vi });
-  E([0.06, 1.395, -0.088], [0.072, 0.085, 0.038], { k: 0.04, g: 'Dorso alto', ...to });
-  E([0.075, 0.88, -0.072], [0.083, 0.092, 0.068], { k: 0.045, g: 'Glutei', ...vi, gain: 0.35 });
-  E([0, 0.855, 0.012], [0.055, 0.05, 0.055], { k: 0.045 });
-  // braccia
-  E(somma(S, [0.022, -0.03, 0.012]), [0.056, 0.088, 0.058], { rz: aB + 0.1, k: 0.03, g: 'Deltoidi', ...br, gain: 0.6 });
-  E(somma(S, [0.008, -0.04, -0.04]), [0.045, 0.07, 0.035], { rz: aB, k: 0.03, g: 'Deltoide posteriore', ...br, gain: 0.6 });
-  K(S, Gm, 0.047, 0.037, { k: 0.03, ...br });
-  E(somma(mezzo(S, Gm, 0.55), [0, 0, 0.024]), [0.036, 0.085, 0.038], { rz: aB, k: 0.03, g: 'Bicipiti', ...br });
-  E(somma(mezzo(S, Gm, 0.42), [0.004, 0, -0.026]), [0.038, 0.1, 0.037], { rz: aB, k: 0.03, g: 'Tricipiti', ...br });
-  K(Gm, W, 0.04, 0.026, { k: 0.03 });
-  E(somma(mezzo(Gm, W, 0.28), [0.004, 0, 0.008]), [0.042, 0.075, 0.038], { rz: aA, k: 0.03 });
-  E(lungo(W, 0.055), [0.016, 0.048, 0.04], { rz: aA, k: 0.015 });
-  E(lungo(W, 0.14), [0.012, 0.05, 0.036], { rz: aA + 0.08, k: 0.012 });
-  K(somma(W, [0, -0.02, 0.03]), somma(lungo(W, 0.075), [-0.008, 0, 0.05]), 0.012, 0.009, { k: 0.012 });
-  // gambe
-  K(H, Gi, 0.075, 0.052, { k: 0.04, ...co });
-  E(somma(mezzo(H, Gi, 0.45), [0.008, 0, 0.032]), [0.058, 0.17, 0.05], { rz: aC, k: 0.04, g: 'Quadricipiti', ...co });
-  E(somma(mezzo(H, Gi, 0.5), [0.025, 0, 0]), [0.035, 0.15, 0.052], { rz: aC, k: 0.035, g: 'Quadricipiti', ...co });
-  E(somma(mezzo(H, Gi, 0.82), [-0.024, 0, 0.026]), [0.034, 0.055, 0.034], { k: 0.025, g: 'Quadricipiti', ...co });
-  E(somma(mezzo(H, Gi, 0.5), [0, 0, -0.038]), [0.052, 0.16, 0.045], { rz: aC, k: 0.035, g: 'Femorali', ...co });
-  E(somma(mezzo(H, Gi, 0.22), [-0.038, 0, 0]), [0.045, 0.1, 0.05], { k: 0.04, ...co });
-  E(somma(Gi, [0, 0, 0.022]), [0.04, 0.042, 0.035], { k: 0.025, ...co, gain: 0.3 });
-  K(Gi, A, 0.047, 0.03, { k: 0.03, ...po });
-  E(somma(mezzo(Gi, A, 0.27), [0.006, 0, -0.034]), [0.046, 0.1, 0.044], { rz: aG, k: 0.03, g: 'Polpacci', ...po });
-  E(somma(mezzo(Gi, A, 0.3), [-0.016, 0, -0.03]), [0.036, 0.09, 0.036], { rz: aG, k: 0.028, g: 'Polpacci', ...po });
-  E(somma(A, [0.004, -0.047, 0.058]), [0.04, 0.028, 0.105], { k: 0.025 });
-  E(somma(A, [0, -0.048, -0.022]), [0.03, 0.034, 0.034], { k: 0.02 });
-  // lato sinistro a specchio + preparazione
-  const specchio = (p) => {
-    const q = { ...p };
-    if (p.t === 'e') { q.c = [-p.c[0], p.c[1], p.c[2]]; q.rz = -(p.rz || 0); } else { q.a = [-p.a[0], p.a[1], p.a[2]]; q.b = [-p.b[0], p.b[1], p.b[2]]; }
-    if (p.nuc?.seg) q.nuc = { seg: p.nuc.seg.map((v) => [-v[0], v[1], v[2]]) };
-    return q;
-  };
-  const out = [];
-  for (const p of P) { out.push(p); if (p.sim) out.push(specchio(p)); }
-  for (const p of out) {
-    p.g ??= 'Base'; p.k ??= 0.03; p.gain ??= 1;
-    p.reg = REG.indexOf(p.g); p.mi = p.mis ? MIS.indexOf(p.mis) : -1;
-    const m = p.k * 1.3 + 0.012;
-    if (p.t === 'e') {
-      const cz = Math.cos(p.rz || 0), sz = Math.sin(p.rz || 0), cx = Math.cos(p.rx || 0), sx = Math.sin(p.rx || 0);
-      p.m = [cz, sz, 0, -sz * cx, cz * cx, sx, sz * sx, -cz * sx, cx];
-      const R = Math.max(...p.r) + m;
-      p.lo = p.c.map((v) => v - R); p.hi = p.c.map((v) => v + R);
-    } else {
-      p.ba = [p.b[0] - p.a[0], p.b[1] - p.a[1], p.b[2] - p.a[2]]; p.bb = p.ba[0] ** 2 + p.ba[1] ** 2 + p.ba[2] ** 2;
-      const R = Math.max(p.ra, p.rb) + m;
-      p.lo = [0, 1, 2].map((i) => Math.min(p.a[i], p.b[i]) - R); p.hi = [0, 1, 2].map((i) => Math.max(p.a[i], p.b[i]) + R);
-    }
-    if (p.nuc?.seg) { const [a, b] = p.nuc.seg; p.na = a; p.nb = [b[0] - a[0], b[1] - a[1], b[2] - a[2]]; p.nbb = p.nb[0] ** 2 + p.nb[1] ** 2 + p.nb[2] ** 2; }
-  }
-  return out;
-}
-function dPezzo(q, x, y, z) {
-  if (q.t === 'e') {
-    const dx = x - q.c[0], dy = y - q.c[1], dz = z - q.c[2], m = q.m, r = q.r;
-    const ax = (m[0] * dx + m[1] * dy + m[2] * dz) / r[0], ay = (m[3] * dx + m[4] * dy + m[5] * dz) / r[1], az = (m[6] * dx + m[7] * dy + m[8] * dz) / r[2];
-    const k0 = Math.sqrt(ax * ax + ay * ay + az * az);
-    const bx = ax / r[0], by = ay / r[1], bz = az / r[2], k1 = Math.sqrt(bx * bx + by * by + bz * bz);
-    return k1 > 1e-9 ? k0 * (k0 - 1) / k1 : -Math.min(r[0], r[1], r[2]);
-  }
-  const px = x - q.a[0], py = y - q.a[1], pz = z - q.a[2];
-  const h = clamp((px * q.ba[0] + py * q.ba[1] + pz * q.ba[2]) / q.bb, 0, 1);
-  const ex = px - q.ba[0] * h, ey = py - q.ba[1] * h, ez = pz - q.ba[2] * h;
-  return Math.sqrt(ex * ex + ey * ey + ez * ez) - (q.ra + (q.rb - q.ra) * h);
-}
-/** Superficie da un campo a griglia (dentro < 0): un vertice per cella, un quadrilatero per spigolo che cambia segno. */
-function superficie(F, nx, ny, nz, h, o) {
-  const vid = new Int32Array(nx * ny * nz).fill(-1), pos = [];
-  const co = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => [i & 1, (i >> 1) & 1, (i >> 2) & 1]);
-  const ed = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
-  const g = new Float32Array(8), sxy = nx * ny;
-  for (let z = 0; z < nz - 1; z++) for (let y = 0; y < ny - 1; y++) for (let x = 0; x < nx - 1; x++) {
-    const q = x + nx * y + sxy * z;
-    let mask = 0;
-    for (let i = 0; i < 8; i++) { const v = F[q + co[i][0] + nx * co[i][1] + sxy * co[i][2]]; g[i] = v; if (v < 0) mask |= 1 << i; }
-    if (mask === 0 || mask === 255) continue;
-    let sx = 0, sy = 0, sz = 0, n = 0;
-    for (const [a, b] of ed) {
-      const ga = g[a], gb = g[b];
-      if ((ga < 0) === (gb < 0)) continue;
-      const t = ga / (ga - gb);
-      sx += co[a][0] + (co[b][0] - co[a][0]) * t; sy += co[a][1] + (co[b][1] - co[a][1]) * t; sz += co[a][2] + (co[b][2] - co[a][2]) * t; n++;
-    }
-    vid[q] = pos.length / 3;
-    pos.push(o[0] + (x + sx / n) * h, o[1] + (y + sy / n) * h, o[2] + (z + sz / n) * h);
-  }
-  const ind = [];
-  const V = (x, y, z) => vid[x + nx * y + sxy * z];
-  const quad = (a, b, c, d, dentro) => { if (a < 0 || b < 0 || c < 0 || d < 0) return; if (dentro) ind.push(a, b, c, a, c, d); else ind.push(a, c, b, a, d, c); };
-  for (let z = 1; z < nz - 1; z++) for (let y = 1; y < ny - 1; y++) for (let x = 1; x < nx - 1; x++) {
-    const q = x + nx * y + sxy * z, f0 = F[q] < 0;
-    if (f0 !== (F[q + 1] < 0)) quad(V(x, y - 1, z - 1), V(x, y, z - 1), V(x, y, z), V(x, y - 1, z), f0);
-    if (f0 !== (F[q + nx] < 0)) quad(V(x - 1, y, z - 1), V(x - 1, y, z), V(x, y, z), V(x, y, z - 1), f0);
-    if (f0 !== (F[q + sxy] < 0)) quad(V(x - 1, y - 1, z), V(x, y - 1, z), V(x, y, z), V(x - 1, y, z), f0);
-  }
-  return { pos: new Float32Array(pos), ind: new Uint32Array(ind) };
-}
-/** Levigatura senza restringere (Taubin). */
-function liscia(pos, ind, giri = 2) {
-  const n = pos.length / 3, acc = new Float32Array(n * 3), cnt = new Float32Array(n);
-  for (let g = 0; g < giri * 2; g++) {
-    const l = g % 2 ? -0.53 : 0.5;
-    acc.fill(0); cnt.fill(0);
-    for (let t = 0; t < ind.length; t += 3) {
-      const a = ind[t], b = ind[t + 1], c = ind[t + 2];
-      for (let k = 0; k < 3; k++) {
-        const pa = pos[a * 3 + k], pb = pos[b * 3 + k], pc = pos[c * 3 + k];
-        acc[a * 3 + k] += pb + pc; acc[b * 3 + k] += pa + pc; acc[c * 3 + k] += pa + pb;
-      }
-      cnt[a] += 2; cnt[b] += 2; cnt[c] += 2;
-    }
-    for (let v = 0; v < n; v++) if (cnt[v]) for (let k = 0; k < 3; k++) pos[v * 3 + k] += l * (acc[v * 3 + k] / cnt[v] - pos[v * 3 + k]);
-  }
-}
+let CORPO_BIN = null;
+async function caricaCorpo() { CORPO_BIN = await (await fetch('mockup-3d-corpo.bin')).arrayBuffer(); }
 let BASE_OLO = null;
 function baseOlo() {
   if (BASE_OLO) return BASE_OLO;
   const t0 = performance.now();
-  const P = pezziCorpo();
-  const h = 0.0085, o = [-0.48, -0.012, -0.23];
-  const nx = Math.ceil(0.96 / h) + 1, ny = Math.ceil(1.85 / h) + 1, nz = Math.ceil(0.48 / h) + 1, sxy = nx * ny;
-  const F = new Float32Array(nx * ny * nz).fill(1);
-  for (const p of P) {
-    const i0 = Math.max(0, Math.floor((p.lo[0] - o[0]) / h)), i1 = Math.min(nx - 1, Math.ceil((p.hi[0] - o[0]) / h));
-    const j0 = Math.max(0, Math.floor((p.lo[1] - o[1]) / h)), j1 = Math.min(ny - 1, Math.ceil((p.hi[1] - o[1]) / h));
-    const k0 = Math.max(0, Math.floor((p.lo[2] - o[2]) / h)), k1 = Math.min(nz - 1, Math.ceil((p.hi[2] - o[2]) / h));
-    const k = p.k;
-    for (let z = k0; z <= k1; z++) {
-      const wz = o[2] + z * h;
-      for (let y = j0; y <= j1; y++) {
-        const wy = o[1] + y * h;
-        let q = i0 + nx * y + sxy * z;
-        for (let x = i0; x <= i1; x++, q++) {
-          const d = dPezzo(p, o[0] + x * h, wy, wz), a = F[q];
-          const hh = Math.max(k - Math.abs(a - d), 0) / k;
-          F[q] = Math.min(a, d) - hh * hh * k * 0.25;
-        }
-      }
-    }
-  }
-  const { pos, ind } = superficie(F, nx, ny, nz, h, o);
-  liscia(pos, ind, 2);
+  const bin = CORPO_BIN, dv = new DataView(bin);
+  const n = dv.getUint32(4, true), ni = dv.getUint32(8, true), q = dv.getUint32(12, true);
+  let o = 16;
+  const pos = new Float32Array(bin.slice(o, o + n * 12)); o += n * 12;
+  const mq = new Int16Array(bin.slice(o, o + n * 30)); o += n * 30;
+  const ind = new Uint16Array(bin.slice(o, o + ni * 2)); o += (ni * 2 + 3) & ~3;
+  const reg = Float32Array.from(new Uint8Array(bin, o, n));
+  const mor = new Float32Array(n * 15); for (let i = 0; i < mor.length; i++) mor[i] = mq[i] / q;
   const tmp = new THREE.BufferGeometry();
   tmp.setAttribute('position', new THREE.BufferAttribute(pos, 3)); tmp.setIndex(new THREE.BufferAttribute(ind, 1));
   tmp.computeVertexNormals();
   const nor = tmp.attributes.normal.array; tmp.dispose();
-  const n = pos.length / 3;
-  // a che muscolo appartiene ogni punto, e come si sposta quando cambiano le misure
-  const reg = new Float32Array(n), mor = new Float32Array(n * 15), dd = new Float32Array(P.length);
-  const REG_PET = REG.indexOf('Petto'), REG_DEL = REG.indexOf('Deltoidi'), REG_BIC = REG.indexOf('Bicipiti');
-  for (let v = 0; v < n; v++) {
-    const x = pos[v * 3], y = pos[v * 3 + 1], z = pos[v * 3 + 2];
-    let best = Infinity, bm = Infinity, bmi = -1;
-    for (let i = 0; i < P.length; i++) {
-      const d = dPezzo(P[i], x, y, z); dd[i] = d;
-      if (d < best) best = d;
-      if (P[i].reg > 0 && d < bm) { bm = d; bmi = i; }
-    }
-    reg[v] = bmi >= 0 && bm - best < 0.02 ? P[bmi].reg : 0;
-    // pettorale con la forma vera, non tondo: sopra la clavicola, al centro lo sterno,
-    // sotto un bordo dritto che sale verso l'ascella
-    const ax = Math.abs(x), davanti = z > 0.02 && nor[v * 3 + 2] > 0.05;
-    const petto = davanti && ax > 0.01 && ax < 0.178 && y < 1.452 && y > 1.302 + (ax - 0.01) * 0.45;
-    if (petto && reg[v] !== REG_DEL && reg[v] !== REG_BIC) reg[v] = REG_PET;
-    else if (!petto && reg[v] === REG_PET) reg[v] = 0;
-    let ws = 0; const b = v * 15;
-    for (let i = 0; i < P.length; i++) {
-      const e = dd[i] - best; if (e > 0.06) continue;
-      const w = Math.exp(-e / 0.012); ws += w;
-      const p = P[i]; if (p.mi < 0) continue;
-      let ox, oy, oz;
-      if (p.nuc.asse != null) { ox = x; oy = 0; oz = z - p.nuc.asse; } else {
-        const qx = x - p.na[0], qy = y - p.na[1], qz = z - p.na[2];
-        const t = clamp((qx * p.nb[0] + qy * p.nb[1] + qz * p.nb[2]) / p.nbb, 0, 1);
-        ox = qx - p.nb[0] * t; oy = qy - p.nb[1] * t; oz = qz - p.nb[2] * t;
-      }
-      const f = w * p.gain;
-      mor[b + p.mi * 3] += ox * f; mor[b + p.mi * 3 + 1] += oy * f; mor[b + p.mi * 3 + 2] += oz * f;
-    }
-    for (let k = 0; k < 15; k++) mor[b + k] /= ws;
-  }
   // rete di punti e linee sulla superficie (stile ologramma)
   const r = rnd(7), ord = Array.from({ length: n }, (_, i) => i);
   for (let i = n - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [ord[i], ord[j]] = [ord[j], ord[i]]; }
@@ -1545,7 +1342,7 @@ function annoNastro(S) {
 // ---------------------------------------------------------------- schede
 const SCENE = [
   { num: '1', n: 'Il tuo corpo', f: scenaCorpo, note: [
-    '<b>Nuovo:</b> corpo maschile liscio, in stile ologramma azzurro, con punti e linee sulla superficie. Il viso resta liscio.',
+    '<b>Nuovo:</b> corpo umano vero, fatto con MakeHuman (programma gratis, corpo libero da usare), in stile ologramma azzurro con punti e linee.',
     '<b>Cosa:</b> le tue proporzioni dal primo check a oggi: vita, torace, braccio, coscia e polpaccio deformano il corpo punto per punto.',
     '<b>La linea del tempo</b> lo fa cambiare; oltre «oggi» c\'è la tendenza delle ultime 10 settimane, che rallenta. Il corpo diventa oro: è una tendenza, non una promessa.',
     '<b>Confronta</b> mette sopra il corpo del 03.08 in viola: si vede solo dove era più grande (qui la vita).',
@@ -1626,7 +1423,7 @@ function apri(i) {
 window.addEventListener('resize', () => { if (SCENE[corrente]?.pc) scalaPC(); });
 $('#schede').innerHTML = SCENE.map((s) => `<button>${s.num}. ${s.n}</button>`).join('');
 document.querySelectorAll('#schede button').forEach((b, i) => b.addEventListener('click', () => apri(i)));
-await document.fonts.ready;
+await Promise.all([document.fonts.ready, caricaCorpo()]);
 apri(Math.max(0, SCENE.findIndex((s) => s.num === location.hash.slice(1))));
 ciclo();
 </script>
