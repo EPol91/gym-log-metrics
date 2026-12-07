@@ -900,8 +900,19 @@ export async function getOrCreateExercise(name: string, muscle: MuscleGroup = 'a
  * tenere anche le pause vecchie darebbe un totale che non torna con gli orari
  * scritti sopra.
  */
-export async function setSessionTimes(sessionId: string, startedAt: string, finishedAt: string | null): Promise<void> {
-  await db.sessions.update(sessionId, { startedAt, finishedAt, pausedSec: 0, updatedAt: nowISO() })
+export async function setSessionTimes(sessionId: string, startedAt: string, finishedAt: string | null, date?: string): Promise<void> {
+  const s = await db.sessions.get(sessionId)
+  if (!s) return
+  const cambi: Partial<WorkoutSession> = { startedAt, finishedAt, pausedSec: 0, updatedAt: nowISO() }
+  if (date && date !== s.date) {
+    cambi.date = date
+    // Le letture della fascia seguono la seduta: stesso spostamento dell'inizio.
+    if (s.hr) {
+      const dt = new Date(startedAt).getTime() - new Date(s.startedAt).getTime()
+      cambi.hr = { ...s.hr, t0: new Date(new Date(s.hr.t0).getTime() + dt).toISOString() }
+    }
+  }
+  await db.sessions.update(sessionId, cambi)
 }
 
 /** Scrive le letture della fascia dentro la seduta. Chiamata dal registratore. */

@@ -185,7 +185,7 @@ export function SessionDetail({ sessionId, onBack, onReopen }: {
 
       {pannello === 'orario' && (
         <div className="card" style={{ margin: 0 }}>
-          <OrarioSeduta sessionId={d.session.id} startedAt={d.session.startedAt} finishedAt={d.session.finishedAt} />
+          <OrarioSeduta sessionId={d.session.id} date={d.session.date} startedAt={d.session.startedAt} finishedAt={d.session.finishedAt} />
         </div>
       )}
       {/* Da quale scheda viene. Le sedute nuove se lo scrivono da sole, le
