@@ -14,6 +14,8 @@ import { fmtData } from '../util/format'
 import { AiInsight } from './AiInsight'
 import { ScoreRing } from './anim'
 import { PiedeFisso } from './PiedeFisso'
+import { usaBilanciere } from './Dischi'
+import { BilanciereScena } from './BilanciereScena'
 
 const TYPE_LABEL: Record<string, string> = {
   push: 'Push', pull: 'Pull', legs: 'Legs', upper: 'Upper',
@@ -68,6 +70,8 @@ export function FinishScreen({ sessionId, onHome }: { sessionId: string; onHome:
   const c: ConfrontoSeduta | null = d.confronto
   const titolo = c?.scheda ? nomeScheda(c.scheda) : TYPE_LABEL[d.session?.type ?? ''] ?? 'Seduta'
   const v = d.score.value
+  // Il primo record col bilanciere (i record vengono prima): si festeggia coi dischi.
+  const rec = c ? ordinaRighe(c.righe).find((r) => r.pr && usaBilanciere(r.nome)) : undefined
 
   return (
     <div className="col" style={{ gap: 10 }}>
@@ -99,6 +103,8 @@ export function FinishScreen({ sessionId, onHome }: { sessionId: string; onHome:
           ))}
         </div>
       )}
+
+      {rec && <BilanciereScena kg={Math.round(rec.e1rm)} primaKg={Math.round(rec.e1rmPrima)} nome={rec.nome} altezza={210} />}
 
       {c && c.righe.length > 0 && (
         <div className="lista-p">

@@ -52,6 +52,16 @@ export function perLato(peso: number, barra: number, disponibili: number[]): { d
   return { dischi, resto: Math.round(lato * 100) / 100 }
 }
 
+/**
+ * Se l'esercizio si fa con un bilanciere (o al multipower): solo li' ha senso
+ * mostrare il massimale coi dischi. Il nome e' l'unica cosa che lo dice.
+ */
+export function usaBilanciere(nome: string): boolean {
+  const s = nome.toLowerCase()
+  if (/manubri|dumbbell|\bdb\b|\bcav[oi]\b|cable|macchina|machine|hack|pressa|pendulum|belt|croci|\bfly\b|goblet|bulgar|kettlebell/.test(s)) return false
+  return /bilanciere|barbell|\bez\b|squat|stacco|deadlift|\brdl\b|military|lento avanti|overhead press|smith|multipower|hip thrust|bench|^panca( piana| inclinata| declinata)?$|panca (piana|inclinata|declinata) (bilanciere|multipower|smith)/.test(s)
+}
+
 const n = (v: number) => String(Math.round(v * 100) / 100).replace('.', ',')
 
 export function Dischi({ peso, onClose }: { peso: number; onClose: () => void }) {

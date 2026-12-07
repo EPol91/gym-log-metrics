@@ -10,6 +10,8 @@ import type { MuscleGroup } from '../db/schema'
 import { LineChart } from './LineChart'
 import { AiInsight } from './AiInsight'
 import { Info } from './anim'
+import { usaBilanciere } from './Dischi'
+import { BilanciereScena } from './BilanciereScena'
 
 const TYPE_LABEL: Record<string, string> = {
   push: 'Push', pull: 'Pull', legs: 'Legs', upper: 'Upper',
@@ -90,6 +92,9 @@ export function ExerciseDetail({ exerciseId, onBack, startEditing = false }: {
           <span className="chip" style={{ alignSelf: 'flex-start' }}>{d.muscle}</span>
         </>
       )}
+
+      {/* Il record fatto coi dischi veri: solo per gli esercizi col bilanciere. */}
+      {!editing && d.prE1rm > 0 && usaBilanciere(d.name) && <BilanciereScena kg={d.prE1rm} />}
 
       <div className="grid2">
         <div className="card" style={{ margin: 0 }}>

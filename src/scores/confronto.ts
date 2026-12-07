@@ -102,6 +102,8 @@ export const nomeScheda = (nome: string) => nome.replace(/^\s*🦠\s*/, '')
 export interface RigaConfronto {
   entryId: string; exerciseId: string; nome: string
   sets: SetEntry[]; delta: Delta; pr: boolean
+  /** il miglior e1RM di oggi e il record di prima (0 = prima volta) */
+  e1rm: number; e1rmPrima: number
 }
 
 export interface ConfrontoSeduta {
@@ -150,6 +152,7 @@ export async function confrontoSeduta(sessionId: string): Promise<ConfrontoSedut
     righe.push({
       entryId: r.entryId, exerciseId: r.exerciseId, nome: nomi.get(r.exerciseId) ?? '—',
       sets: r.sets, delta: deltaSerie(r.sets, p?.sets ?? null), pr: record > 0 && oggi > record,
+      e1rm: oggi, e1rmPrima: record,
     })
   }
 
