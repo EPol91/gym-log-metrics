@@ -183,6 +183,54 @@ export function prossimaDomanda(rev: Revisione, scelte: Scelta[]): Domanda | nul
   return null
 }
 
+// --- Le coppie --------------------------------------------------------------------
+
+/**
+ * I superset come li scrive lui (2A+2B), sui tuoi esercizi abbinati. Il segno
+ * «coppia» sta sull'esercizio della scheda: se un abbinamento cambia, il segno
+ * deve seguirlo, altrimenti resta sull'esercizio vecchio (Vulken in coppia col
+ * curl al cavo, al posto della overhead rope). Una coppia vale solo se entrambi
+ * i suoi esercizi hanno un tuo abbinato.
+ */
+function conCoppie(items: TemplateItem[], s: SedutaDaRivedere, risolti: (string | null)[]): TemplateItem[] {
+  const gruppi = new Map<string, string[]>()
+  s.coach.forEach((c, i) => {
+    const id = risolti[i]
+    if (!c.coppia || !id || !items.some((x) => x.exerciseId === id)) return
+    gruppi.set(c.coppia, [...(gruppi.get(c.coppia) ?? []), id])
+  })
+  const segno = new Map<string, string>()
+  for (const [num, ids] of gruppi) if (ids.length > 1) for (const id of ids) segno.set(id, `${s.codice}-${num}`)
+  return items.map((x) => {
+    const { coppia: _via, ...resto } = x
+    const c = segno.get(x.exerciseId)
+    return c ? { ...resto, coppia: c } : resto
+  })
+}
+
+const stesseCoppie = (a: TemplateItem[], b: TemplateItem[]) =>
+  a.length === b.length && a.every((x, i) => x.exerciseId === b[i].exerciseId && (x.coppia ?? '') === (b[i].coppia ?? ''))
+
+/**
+ * Quando non c'e' niente da chiedere: rimette solo i superset dove li vuole lui.
+ * Dice quante sedute ha sistemato.
+ */
+export async function allineaCoppie(rev: Revisione): Promise<number> {
+  let n = 0
+  await db.transaction('rw', db.templates, async () => {
+    for (const s of rev.sedute) {
+      const t = await db.templates.get(s.templateId)
+      if (!t) continue
+      const prima = [...t.items].sort((a, b) => a.order - b.order)
+      const dopo = conCoppie(prima, s, s.auto)
+      if (stesseCoppie(prima, dopo)) continue
+      await db.templates.update(t.id, { items: dopo, updatedAt: nowISO() })
+      n++
+    }
+  })
+  return n
+}
+
 // --- Salvare ---------------------------------------------------------------------
 
 /** Il muscolo di un esercizio nuovo: quello della scheda scritta, se c'e'. */
@@ -216,7 +264,13 @@ export async function applicaRevisione(rev: Revisione, scelte: Scelta[]): Promis
       const t = await db.templates.get(s.templateId)
       if (!t) continue
       const tocca = scelte.some((c) => c.codice === s.codice)
-      if (!tocca) continue
+      if (!tocca) {
+        // Niente da decidere qui, ma i superset seguono comunque i suoi.
+        const prima = [...t.items].sort((a, b) => a.order - b.order)
+        const dopo = conCoppie(prima, s, s.auto)
+        if (!stesseCoppie(prima, dopo)) await db.templates.update(t.id, { items: dopo, updatedAt: ts })
+        continue
+      }
 
       // Il tuo esercizio per ogni suo, creando quelli che hai chiesto di creare.
       const risolti: (string | null)[] = []
@@ -260,7 +314,7 @@ export async function applicaRevisione(rev: Revisione, scelte: Scelta[]): Promis
         for (let k = i - 1; k >= 0 && dopo < 0; k--) dopo = items.findIndex((x) => x.exerciseId === risolti[k])
         items = [...items.slice(0, dopo + 1), { exerciseId: id, order: 0 }, ...items.slice(dopo + 1)]
       })
-      items = items.map((x, k) => ({ ...x, order: k }))
+      items = conCoppie(items.map((x, k) => ({ ...x, order: k })), s, risolti)
       await db.templates.update(t.id, { items, updatedAt: ts })
 
       for (const q of scelte) {

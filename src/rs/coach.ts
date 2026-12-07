@@ -141,6 +141,8 @@ export interface EsercizioCoach {
   sr: string
   /** il nome dell'esercizio nel suo catalogo, quando c'e' */
   catalogo?: string
+  /** il numero della sua coppia («2» per 2A e 2B): stesso numero = superset */
+  coppia?: string
 }
 export interface SedutaCoach { titolo: string; esercizi: EsercizioCoach[] }
 
@@ -155,6 +157,7 @@ export function traduciSchede(contenuto: unknown): SedutaCoach[] {
       nome: e.n!.replace(/^\d+[A-Z]\s*·\s*/, '').trim(),
       sr: (e.sr ?? '').trim(),
       ...(e.lib_nome?.trim() ? { catalogo: e.lib_nome.trim() } : {}),
+      ...(e.n!.match(/^(\d+)[A-Z]\s*·/) ? { coppia: e.n!.match(/^(\d+)[A-Z]\s*·/)![1] } : {}),
     })),
   }))
 }

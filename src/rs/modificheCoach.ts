@@ -298,3 +298,45 @@ export async function portaModifiche16_11(): Promise<boolean> {
   try { localStorage.setItem(CAMBIO_16_11, nowISO()) } catch { /* riprova alla prossima */ }
   return cambiato
 }
+
+/**
+ * 07.12.2026, D5. Dal 01.12 il 1B e' Vulken (fuori la French press) e il 2B e'
+ * la tua Unilateral Overhead: la revisione li ha abbinati giusti, ma il segno
+ * del superset e' rimasto su Vulken, che prima faceva da 2B. La seduta partiva
+ * con Cable Curl + Vulken in coppia e Vulken al quarto posto.
+ * Come la scrive lui: Curl EZ, Vulken da solo, poi Cable Curl + Unilateral in
+ * superset, il resto com'e'. Solo se i quattro esercizi sono tutti nella D5.
+ */
+const CAMBIO_07_12 = 'etp.coach.scheda.07-12-2026'
+const D5_07_12 = ['Curl Bilanciere EZ', 'Vulken Overhead Extensions', 'Cable Curl - Braccio dietro il tronco', 'Unilateral Overhead Triceps Extensions']
+
+export async function portaModifiche07_12(): Promise<boolean> {
+  try {
+    if (localStorage.getItem(CAMBIO_07_12)) return false
+  } catch { /* senza localStorage si riprova */ }
+
+  let cambiato = false
+  await db.transaction('rw', db.templates, db.exercises, async () => {
+    const esercizi = await db.exercises.toArray()
+    const scheda = (await db.templates.where('userId').equals(LOCAL_USER_ID).toArray())
+      .find((t) => /^🦠\s*D5\b/.test(t.name.trim()))
+    if (!scheda) return
+    const items = [...scheda.items].sort((a, b) => a.order - b.order)
+    const nome = (id: string) => esercizi.find((e) => e.id === id)?.name ?? ''
+    const quattro = D5_07_12.map((n) => items.find((x) => stesso(nome(x.exerciseId), n)))
+    if (quattro.some((x) => !x)) return
+    const [curl, vulken, cavo, unilaterale] = quattro as typeof items
+    const resto = items.filter((x) => !quattro.includes(x))
+    const senza = ({ coppia: _via, ...x }: (typeof items)[number]) => x
+    const nuovi = [
+      senza(curl), senza(vulken),
+      { ...senza(cavo), coppia: 'D5-2' }, { ...senza(unilaterale), coppia: 'D5-2' },
+      ...resto.map(senza),
+    ].map((x, k) => ({ ...x, order: k }))
+    await db.templates.update(scheda.id, { items: nuovi, updatedAt: nowISO() })
+    cambiato = true
+  })
+
+  try { localStorage.setItem(CAMBIO_07_12, nowISO()) } catch { /* riprova alla prossima */ }
+  return cambiato
+}

@@ -15,7 +15,7 @@ import {
   statoCollegamento, chiediMailDiAccesso, collegaConLink, scollega, pianoDalCoach, type Collegamento,
 } from '../rs/coach'
 import type { GiornataPianoRs } from '../db/schema'
-import { preparaRevisione, prossimaDomanda, type Revisione } from '../rs/schede'
+import { preparaRevisione, prossimaDomanda, allineaCoppie, type Revisione } from '../rs/schede'
 import { RevisioneSchede } from './RevisioneSchede'
 
 type Tot = ConfrontoGiornata['dopo']
@@ -65,6 +65,9 @@ export function AggiornaPiano() {
     const r = await preparaRevisione(p.schede)
     setRev(r)
     const daDecidere = !!r && !!prossimaDomanda(r, [])
+    // Niente da chiedere: i superset si rimettono comunque sui suoi (la finestra
+    // di revisione, se si apre, lo fa quando salvi).
+    if (r && !daDecidere) await allineaCoppie(r)
     setSedute(r ? (daDecidere ? 'da-rivedere' : 'uguali') : null)
     setRevAperta(daDecidere)
   })
