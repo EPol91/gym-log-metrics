@@ -137,7 +137,7 @@
 <div class="intro">
   <div class="ey">Mockup · 07.12.2026</div>
   <h1>Scena 3D: 8 idee · 2ª versione</h1>
-  <p>Una scheda per idea. Trascina per girare, pizzica per avvicinarti, tocca per i dettagli. <b>Dati di esempio, non i tuoi.</b> Nuovi: organi veri (3, 6), muscoli veri (2), corpo vero anche nel riepilogo (7), luce da studio (5). <span style="opacity:.7;font-size:12px;display:block;margin-top:4px">Crediti: organi e muscoli da <a href="https://www.z-anatomy.com" style="color:inherit">Z-Anatomy</a> (CC BY-SA 4.0), basato su BodyParts3D © The Database Center for Life Science (CC BY-SA 2.1 JP), alleggeriti e spostati nel corpo; corpo da MakeHuman (CC0); luce e pavimento da Poly Haven (CC0).</span></p>
+  <p>Una scheda per idea. Trascina per girare, pizzica per avvicinarti, tocca per i dettagli. <b>Dati di esempio, non i tuoi.</b> Nuovi: organi veri (3), muscoli veri (2 e 2b), dischi da gara (5), luce da studio e ombre vere (3, 4, 5, 7, 8). <span style="opacity:.7;font-size:12px;display:block;margin-top:4px">Crediti: organi e muscoli da <a href="https://www.z-anatomy.com" style="color:inherit">Z-Anatomy</a> (CC BY-SA 4.0), basato su BodyParts3D © The Database Center for Life Science (CC BY-SA 2.1 JP), alleggeriti e spostati nel corpo; corpo da MakeHuman (CC0); luce e pavimento da Poly Haven (CC0).</span></p>
 </div>
 <div class="schede" id="schede"></div>
 <div class="palco">
@@ -157,6 +157,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -199,7 +200,7 @@ function monta(el, o = {}) {
   scene.add(new THREE.HemisphereLight(0xfff2dd, 0x1a1712, 0.55));
   const key = new THREE.DirectionalLight(0xffffff, 1.5); key.position.set(2.5, 4, 3); scene.add(key);
   const rim = new THREE.DirectionalLight(0xd4af37, 2.4); rim.position.set(-3, 2.5, -3); scene.add(rim);
-  const ctx = { renderer, scene, camera, controls, el, pmrem, env, ticks: [], pick: [], onPick: null, t: 0, extra: [] };
+  const ctx = { renderer, scene, camera, controls, el, pmrem, env, key, ticks: [], pick: [], onPick: null, t: 0, extra: [] };
   if (o.bloom) {
     // ologramma: fondo blu notte e bagliore
     const c = document.createElement('canvas'); c.width = 256; c.height = 512; const g = c.getContext('2d');
@@ -263,6 +264,24 @@ window.addEventListener('resize', () => {
   if (att.composer) att.composer.setSize(w, h);
 });
 
+/** Luce da studio vera (HDRI Poly Haven, CC0) come ambiente della scena: riflessi credibili su metallo, oro e organi. */
+let promStudio = null;
+function luceStudio(ctx) {
+  (promStudio ??= new Promise((ok) => new RGBELoader().load('mockup-3d-studio.hdr', (t) => { t.mapping = THREE.EquirectangularReflectionMapping; ok(t); })))
+    .then((t) => {
+      if (att !== ctx) return; // scheda già chiusa
+      const e = ctx.pmrem.fromEquirectangular(t).texture;
+      ctx.scene.environment = e; ctx.extra.push(() => e.dispose());
+    });
+}
+/** Ombre vere e morbide: la luce principale proietta (chi ha castShadow), il pavimento le riceve (receiveShadow). */
+function ombre(ctx, lato = 3, pos = null) {
+  const r = ctx.renderer; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
+  const l = ctx.key; if (pos) l.position.set(...pos);
+  l.castShadow = true; l.shadow.mapSize.set(2048, 2048); l.shadow.radius = 5; l.shadow.bias = -0.0004; l.shadow.normalBias = 0.015;
+  const c = l.shadow.camera; c.left = c.bottom = -lato; c.right = c.top = lato; c.near = 0.5; c.far = 25; c.updateProjectionMatrix();
+  return l;
+}
 /** Ombra finta sotto i soggetti + anello d'oro. */
 function pedana(scene, r = 0.62, anello = true) {
   const c = document.createElement('canvas'); c.width = c.height = 128;
@@ -750,10 +769,12 @@ function scenaMuscoli(u) {
 function scenaMuscoliPC(u) {
   u.innerHTML = `
     <div class="pc-testa"><div><div class="pc-ey">ALLENAMENTO · SETTIMANA 49 · 01.12 – 07.12</div><div class="pc-tit">Mappa dei muscoli</div></div>
-      <div class="pc-sw"><button class="on" data-m="serie">Serie</button><button data-m="ore">Recupero</button></div></div>
+      <div class="riga" style="gap:10px"><div class="pc-sw"><button id="vero">Muscoli veri</button></div>
+      <div class="pc-sw"><button class="on" data-m="serie">Serie</button><button data-m="ore">Recupero</button></div></div></div>
     <div class="pc-corpo">
       <div class="pc-card" id="lista"></div>
-      <div class="pc-vista vista"><span class="pc-lab" style="left:28%">FRONTE</span><span class="pc-lab" style="left:72%">RETRO</span><div class="pc-leg" id="leg"></div></div>
+      <div class="pc-vista vista"><span class="pc-lab" style="left:28%">FRONTE</span><span class="pc-lab" style="left:72%">RETRO</span><div class="pc-leg" id="leg"></div>
+        <span class="pc-lab" id="cred" style="display:none;top:auto;bottom:34px;left:50%;letter-spacing:.05em;color:#8a857d">Z-Anatomy / BodyParts3D · CC BY-SA</span></div>
       <div class="pc-card" id="dett"></div>
     </div>`;
   const ctx = monta($('.pc-vista', u), { cam: [0, 0.98, 3.55], target: [0, 0.9, 0], fov: 34, polare: [1.0, 1.85], azimut: [-0.6, 0.6], minD: 2.2, maxD: 5.5, bloom: { forza: 0.5, soglia: 0.28 } });
@@ -765,7 +786,27 @@ function scenaMuscoliPC(u) {
   let modo = 'serie', scelto = null;
   const hex = (c) => '#' + c.getHexString();
   const colMus = (m) => modo === 'serie' ? coloreSerie(m) : coloreOre(m.ore);
+  // come nella scheda 2: tasto per i muscoli veri (Z-Anatomy) davanti e dietro, stessi colori e clic
+  let veri = null, conVeri = false;
+  const bagliore = ctx.composer.passes.find((p) => p instanceof UnrealBloomPass);
+  const coloraVeri = () => { if (veri) for (const v of veri) for (const [z, ms] of Object.entries(v.zone)) for (const m of ms) m.material.color.copy(z === 'Base' ? C(0x6e3833) : colMus(MUSCOLI[z]).multiplyScalar(0.6)); };
+  $('#vero', u).addEventListener('click', async (e) => {
+    conVeri = !conVeri; e.target.classList.toggle('on', conVeri);
+    if (conVeri && !veri) {
+      e.target.textContent = 'Carico…'; await caricaMuscoli(); if (att !== ctx) return;
+      veri = [creaScuoiato(), creaScuoiato()];
+      veri[0].g.position.x = -0.47; veri[1].g.position.x = 0.47; veri[1].g.rotation.y = Math.PI;
+      ctx.scene.add(veri[0].g, veri[1].g); e.target.textContent = 'Muscoli veri'; coloraVeri();
+    }
+    if (veri) for (const v of veri) v.g.visible = conVeri;
+    fronte.g.visible = retro.g.visible = !conVeri;
+    ctx.pick = conVeri ? veri.flatMap((v) => v.g.children.filter((m) => m.userData.zona)) : [fronte.mesh, retro.mesh];
+    bagliore.strength = conVeri ? 0.16 : 0.5;
+    u.querySelectorAll('.pc-lab:not(#cred)').forEach((l) => { l.style.color = conVeri ? '#c9c4b9' : ''; });
+    $('#cred', u).style.display = conVeri ? '' : 'none';
+  });
   const disegna = () => {
+    coloraVeri();
     for (const c of [fronte, retro]) { c.colora((g) => g === 'Base' ? C(BLU).multiplyScalar(0.32) : colMus(MUSCOLI[g])); c.mat.uniforms.uSel.value = scelto ? REG.indexOf(scelto) : -1; }
     $('#lista', u).innerHTML = `<div class="pc-ey" style="margin-bottom:8px">${modo === 'serie' ? 'SERIE · MEDIA 8 SETT.' : 'ORE DALL\'ULTIMA VOLTA'}</div>` + Object.entries(MUSCOLI).map(([n, m]) => {
       const sotto = modo === 'serie' && m.serie < m.media * 0.7;
@@ -793,11 +834,16 @@ function scenaMuscoliPC(u) {
       + `<button class="pc-x" id="chiudi">Chiudi</button>`;
     $('#chiudi', u).addEventListener('click', () => { scelto = null; disegna(); });
   };
-  ctx.onPick = (h) => { const g = h ? REG[baseOlo().reg[h.face.a]] : null; scelto = g && g !== 'Base' ? g : null; disegna(); };
+  ctx.onPick = (h) => { const g = !h ? null : h.object.userData.zona !== undefined ? h.object.userData.zona : REG[baseOlo().reg[h.face.a]]; scelto = g && g !== 'Base' ? g : null; disegna(); };
   u.querySelectorAll('[data-m]').forEach((b) => b.addEventListener('click', () => {
     modo = b.dataset.m; u.querySelectorAll('[data-m]').forEach((x) => x.classList.toggle('on', x === b)); disegna();
   }));
-  ctx.ticks.push((t) => { fronte.tick(t); retro.tick(t); });
+  ctx.ticks.push((t) => {
+    fronte.tick(t); retro.tick(t);
+    if (veri && conVeri) for (const v of veri) for (const [z, ms] of Object.entries(v.zone)) for (const m of ms) {
+      if (z === scelto) m.material.emissive.copy(m.material.color).multiplyScalar(0.45 + 0.3 * Math.sin(t * 5)); else m.material.emissive.setRGB(0, 0, 0);
+    }
+  });
   disegna();
   return ctx;
 }
@@ -831,9 +877,9 @@ function scenaEsami(u) {
     </div>`;
   const ctx = monta($('.vista', u), { cam: [0, 1.15, 3.6], target: [0, 1.15, 0], gira: true, giraVel: 0.7, fermaGiro: true, polare: [0.6, 1.75] });
   pedana(ctx.scene);
-  ctx.scene.add(creaVetro());
+  ctx.scene.add(creaVetro()); luceStudio(ctx);
   const mOrgDi = {};
-  const mOrg = (n) => (mOrgDi[n] ??= new THREE.MeshStandardMaterial({ color: fuoriOrg(n) ? 0xe06060 : 0x5bc27a, emissive: fuoriOrg(n) ? 0x601010 : 0x0d3018, roughness: 0.35, metalness: 0.1 }));
+  const mOrg = (n) => (mOrgDi[n] ??= new THREE.MeshPhysicalMaterial({ color: fuoriOrg(n) ? 0xd9524f : 0x4fb070, emissive: fuoriOrg(n) ? 0x601010 : 0x0d3018, roughness: 0.42, metalness: 0.02, clearcoat: 0.7, clearcoatRoughness: 0.25 }));
   const org = {};
   const aggiungi = (n, obj) => {
     ctx.scene.add(obj); (org[n] ??= []).push(obj);
@@ -843,15 +889,34 @@ function scenaEsami(u) {
   const mC = mOrg('Cuore'), cuore = creaCuoreVero(mC, mC, mC); cuore.position.copy(cuore.userData.centro); aggiungi('Cuore', cuore);
   const fegato = new THREE.Mesh(organo('fegato'), mOrg('Fegato')); aggiungi('Fegato', fegato);
   const mR = mOrg('Reni');
-  for (const [l, x, y] of [[1, 0.06, 1.155], [-1, -0.057, 1.138]]) { const r = new THREE.Mesh(geomRene(), mR); r.position.set(x, y, 0.003); r.rotation.z = 0.2 * l; r.scale.x = l; aggiungi('Reni', r); }
-  const tir = new THREE.Mesh(organo('tiroide'), mOrg('Tiroide')); aggiungi('Tiroide', tir);
+  // reni con arteria e vena renale (dall'aorta e dalla cava vere) e uretere che scende
+  const aortaA = vaso('Abdominal aorta')[0], cavaA = vaso('Inferior vena cava (abdominal part)')[0];
+  const vicino = (pp, y) => pp.reduce((a, b) => (Math.abs(b.y - y) < Math.abs(a.y - y) ? b : a));
+  const tubo = (pp, rr) => new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pp.map((p) => (p.isVector3 ? p : v3(p)))), 24, rr, 10, false), mR);
+  for (const [l, x, y] of [[1, 0.06, 1.155], [-1, -0.057, 1.138]]) {
+    const g = new THREE.Group(), r = new THREE.Mesh(geomRene(), mR);
+    r.position.set(x, y, 0.003); r.rotation.z = 0.2 * l; r.scale.x = l; g.add(r);
+    const ilo = [x - 0.014 * l, y - 0.002, 0.006];
+    const a = vicino(aortaA, y + 0.012), v = vicino(cavaA, y + 0.004);
+    g.add(tubo([a, [(a.x + ilo[0]) / 2, y + 0.008, 0.01], ilo], 0.0028));
+    g.add(tubo([v, [(v.x + ilo[0]) / 2, y + 0.001, 0.014], [ilo[0], ilo[1] - 0.006, ilo[2] + 0.004]], 0.0034));
+    g.add(tubo([[ilo[0], ilo[1] - 0.01, ilo[2]], [x - 0.012 * l, y - 0.07, 0.01], [0.045 * l, 1.0, 0.02], [0.03 * l, 0.93, 0.045]], 0.0018));
+    aggiungi('Reni', g);
+  }
+  // tiroide: forma vera, ingrandita di una volta e mezza perché si veda nel corpo intero
+  const tirG = organo('tiroide'), cT = tirG.boundingBox.getCenter(new THREE.Vector3()); tirG.translate(-cT.x, -cT.y, -cT.z);
+  // nel file c'è solo il lobo destro (in Z-Anatomy l'altro è uno specchio): lo specchio lo rifacciamo qui
+  const mTir = mOrg('Tiroide'), tir = new THREE.Group();
+  for (const s of [1, -1]) { const t = new THREE.Mesh(tirG, mTir); t.position.set(cT.x * s, cT.y, cT.z); t.scale.set(1.4 * s, 1.4, 1.4); tir.add(t); }
+  aggiungi('Tiroide', tir); cT.x = 0;
   // il sangue: puntini che scorrono dal cuore lungo l'aorta vera, poi a testa, mani e piedi
   const H0 = cuore.userData.centro.toArray(), G = (k, l, dz = 0) => [GIU[k][0] * l, GIU[k][1], GIU[k][2] + dz];
   const pt = (pp, passo = 4) => pp.filter((_, i) => i % passo === 0).map((v) => v.toArray());
   const arco = ARCO, giu = [...pt(vaso('Thoracic aorta')[0]), ...pt(vaso('Abdominal aorta')[0], 8)];
   const vie = [
-    [H0, ...arco.slice(0, 2), [0.03, 1.534, 0.02], [0.035, 1.63, 0.04], [0.01, 1.73, 0.035]],
     ...[1, -1].flatMap((l) => [
+      // alla testa lungo le carotidi: ai lati del collo, poi dietro la mandibola sotto l'orecchio (non sulla faccia)
+      [H0, ...arco.slice(0, 2), [0.03 * l, 1.534, 0.02], [0.038 * l, 1.59, 0.02], [0.045 * l, 1.635, 0.0], [0.05 * l, 1.675, -0.03]],
       [H0, ...arco.slice(0, 2), [0.077 * l, 1.463, 0.017], [0.19 * l, 1.42, 0.02], G('E', l, 0.015), G('W', l)],
       [H0, ...arco, ...giu, [0.06 * l, 1.02, 0.05], G('H', l, 0.035), G('K', l, -0.02), G('A', l, 0.01)],
     ]),
@@ -867,7 +932,7 @@ function scenaEsami(u) {
   sfSangue.position.set(0.25, 1.15, 0); sfSangue.scale.set(1.5, 6, 1.5); sfSangue.userData.organo = 'Sangue'; ctx.scene.add(sfSangue); ctx.pick.push(sfSangue);
   let scelto = null, focus = null;
   const centro = (m) => m.geometry.boundingBox.getCenter(new THREE.Vector3()).toArray();
-  const DOVE = { Sangue: [0, 1.1, 0], Cuore: H0, Fegato: centro(fegato), Reni: [0, 1.145, 0.0], Tiroide: centro(tir) };
+  const DOVE = { Sangue: [0, 1.1, 0], Cuore: H0, Fegato: centro(fegato), Reni: [0, 1.145, 0.0], Tiroide: cT.toArray() };
   const scegli = (n) => {
     scelto = n; focus = n ? { t: v3(DOVE[n]), d: n === 'Sangue' ? 3.4 : 1.5 } : { t: v3([0, 1.15, 0]), d: 3.6 };
     ctx.controls.autoRotate = false;
@@ -936,22 +1001,26 @@ function scenaAggiusta(u) {
       <div class="cifre" id="tot" style="grid-template-columns:repeat(3,1fr)"></div>
     </div>`;
   const ctx = monta($('.vista', u), { cam: [0.2, 2.9, 6.4], target: [0, 0.42, 0], fov: 36, polare: [0.3, 1.45], minD: 3, maxD: 9 });
-  const K = 0.0072, DX = 0.5, x0 = -(PASTI.length - 1) * DX / 2;
-  const box = new THREE.BoxGeometry(1, 1, 1); box.translate(0, 0.5, 0);
-  const pav = new THREE.Mesh(new THREE.PlaneGeometry(PASTI.length * DX + 0.6, 1.2), new THREE.MeshStandardMaterial({ color: 0x141311, roughness: 0.9 }));
-  pav.rotation.x = -Math.PI / 2; ctx.scene.add(pav);
-  const mats = COL_M.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.4, metalness: 0.1 }));
+  const K = 0.0072, DX = 0.5, x0 = -(PASTI.length - 1) * DX / 2, STACCO = 0.012;
+  luceStudio(ctx); ombre(ctx, 3, [3.2, 4.4, 1.4]).intensity = 2.6;
+  // blocchi con gli spigoli arrotondati (lucidi, come caramelle)
+  const box = new RoundedBoxGeometry(1, 1, 1, 4, 0.09); box.translate(0, 0.5, 0);
+  const pav = new THREE.Mesh(new THREE.PlaneGeometry(PASTI.length * DX + 0.6, 1.2), new THREE.MeshStandardMaterial({ color: 0x161512, roughness: 0.9, envMapIntensity: 0.5 }));
+  pav.rotation.x = -Math.PI / 2; pav.receiveShadow = true; ctx.scene.add(pav);
+  const mats = COL_M.map((c) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.32, metalness: 0.05, clearcoat: 0.8, clearcoatRoughness: 0.2, envMapIntensity: 0.6 }));
+  const tileG = new RoundedBoxGeometry(0.42, 0.02, 0.42, 2, 0.008);
   const col = PASTI.map((p, i) => {
     const x = x0 + i * DX;
-    const tile = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.02, 0.42), new THREE.MeshStandardMaterial({ color: 0x24221e, roughness: 0.7, emissive: 0x000000 }));
-    tile.position.set(x, 0.01, 0); ctx.scene.add(tile);
-    const blocchi = mats.map((m) => { const b = new THREE.Mesh(box, m); b.position.x = x; b.scale.set(0.32, 0.0001, 0.32); ctx.scene.add(b); return b; });
+    const tile = new THREE.Mesh(tileG, new THREE.MeshStandardMaterial({ color: 0x2a2823, roughness: 0.7, emissive: 0x000000 }));
+    tile.position.set(x, 0.01, 0); tile.receiveShadow = true; ctx.scene.add(tile);
+    const blocchi = mats.map((m) => { const b = new THREE.Mesh(box, m); b.position.x = x; b.scale.set(0.32, 0.0001, 0.32); b.castShadow = b.receiveShadow = true; ctx.scene.add(b); return b; });
     const nome = scritta(p.n, { colore: p.salta ? '#e06060' : p.n === 'In più' ? '#d4af37' : '#c9c4b9', alt: 0.17 });
     nome.position.set(x, -0.1, 0.5); ctx.scene.add(nome);
     return { x, tile, blocchi, v: [...p.v] };
   });
   let voli = [], t0 = 0;
   const avvia = () => {
+    for (const v of voli) if (v.stato === 1) ctx.scene.remove(v.mesh, ...v.scia); // «Rivedi» a metà volo
     t0 = ctx.t; voli = [];
     PASTI.forEach((p, i) => { col[i].v = [...p.v]; col[i].tile.material.emissive.setHex(0); });
     const inizio = [2.6, 7.0, 11.6];
@@ -961,7 +1030,7 @@ function scenaAggiusta(u) {
     });
     $('#tot', u).innerHTML = '';
   };
-  const altezze = (c) => { let y = 0; c.blocchi.forEach((b, k) => { const h = Math.max(0.0001, c.v[k] * K); b.scale.y = h; b.visible = c.v[k] > 0.5; b.position.y = 0.02 + y; y += h; }); return y; };
+  const altezze = (c) => { let y = 0; c.blocchi.forEach((b, k) => { const h = Math.max(0.0001, c.v[k] * K); b.scale.y = Math.max(0.0001, h - STACCO); b.visible = c.v[k] > 0.5; b.position.y = 0.02 + y; y += h; }); return y; };
   const cima = (i) => 0.02 + col[i].v.reduce((s, x) => s + x * K, 0);
   $('#rivedi', u).addEventListener('click', avvia);
   ctx.ticks.push((t) => {
@@ -976,7 +1045,12 @@ function scenaAggiusta(u) {
         v.stato = 1; col[v.da].v[v.m] -= v.g;
         v.p0 = new THREE.Vector3(col[v.da].x, cima(v.da) + 0.05, 0);
         v.mesh = new THREE.Mesh(box, mats[v.m].clone()); v.mesh.material.emissive.setHex(COL_M[v.m]); v.mesh.material.emissiveIntensity = 0.35;
-        v.mesh.scale.set(0.26, v.g * K, 0.26); ctx.scene.add(v.mesh);
+        v.mesh.scale.set(0.26, v.g * K, 0.26); v.mesh.castShadow = true; ctx.scene.add(v.mesh);
+        // la scia: copie trasparenti che inseguono il blocco, sempre più tenui
+        v.storia = []; v.scia = [0.7, 0.5, 0.32, 0.16].map((op) => {
+          const s = new THREE.Mesh(box, new THREE.MeshBasicMaterial({ color: COL_M[v.m], transparent: true, opacity: op, depthWrite: false, blending: THREE.AdditiveBlending }));
+          s.scale.copy(v.mesh.scale); s.visible = false; ctx.scene.add(s); return s;
+        });
       }
       if (v.stato === 1) {
         const e = easeIO(Math.min(1, k));
@@ -984,7 +1058,9 @@ function scenaAggiusta(u) {
         const mid = v.p0.clone().lerp(p1, 0.5); mid.y = Math.max(v.p0.y, p1.y) + 0.9;
         const a = v.p0.clone().lerp(mid, e), b = mid.clone().lerp(p1, e);
         v.mesh.position.copy(a.lerp(b, e)); v.mesh.rotation.y = e * Math.PI;
-        if (k >= 1) { v.stato = 2; ctx.scene.remove(v.mesh); v.mesh.material.dispose(); col[v.a].v[v.m] += v.g; }
+        v.storia.unshift([v.mesh.position.clone(), v.mesh.rotation.y]); v.storia.length = Math.min(v.storia.length, 13);
+        v.scia.forEach((s, j) => { const h = v.storia[(j + 1) * 3]; s.visible = !!h && k < 1; if (h) { s.position.copy(h[0]); s.rotation.y = h[1]; s.scale.setScalar(1 - (j + 1) * 0.12).multiply(v.mesh.scale); } });
+        if (k >= 1) { v.stato = 2; ctx.scene.remove(v.mesh, ...v.scia); v.mesh.material.dispose(); v.scia.forEach((s) => s.material.dispose()); col[v.a].v[v.m] += v.g; }
       }
     }
     col.forEach(altezze);
@@ -1006,6 +1082,19 @@ const ES = {
 };
 const DISCHI = { 25: [0xc0392b, 0.225, 0.03], 20: [0x2f5fb3, 0.225, 0.026], 15: [0xe2b928, 0.2, 0.024], 10: [0x2f8f4e, 0.165, 0.02], 5: [0xe8e6e0, 0.115, 0.018], 2.5: [0xc0392b, 0.095, 0.016], 1.25: [0xb8b8b8, 0.08, 0.013] };
 function perLato(kg) { let r = (kg - 20) / 2; const out = []; for (const d of [25, 20, 15, 10, 5, 2.5, 1.25]) while (r >= d - 1e-6) { out.push(d); r -= d; } return out; }
+/** Faccia del disco da gara: colore pieno, filo chiaro sul bordo, «25 KG» in alto e «ETP» in basso. */
+function facciaDisco(d) {
+  const [col] = DISCHI[d], c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d');
+  const hex = '#' + col.toString(16).padStart(6, '0'), chiaro = d === 5 || d === 15, scritta = chiaro ? '#1b1a17' : '#f3f1ec';
+  g.fillStyle = hex; g.fillRect(0, 0, 512, 512);
+  g.strokeStyle = chiaro ? '#0003' : '#fff5'; g.lineWidth = 6; g.beginPath(); g.arc(256, 256, 236, 0, Math.PI * 2); g.stroke();
+  g.lineWidth = 3; g.beginPath(); g.arc(256, 256, 120, 0, Math.PI * 2); g.stroke();
+  g.fillStyle = scritta; g.textAlign = 'center'; g.textBaseline = 'middle';
+  const kg = String(d).replace('.', ',');
+  g.font = `700 ${d < 5 ? 70 : 84}px 'Space Grotesk', Figtree, sans-serif`; g.fillText(kg + ' KG', 256, 76 + (d < 5 ? 0 : 6));
+  g.font = `600 46px 'Space Grotesk', Figtree, sans-serif`; g.globalAlpha = 0.75; g.fillText('ETP', 256, 436);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
 function scenaBilanciere(u) {
   u.innerHTML = `
     <div class="testa"><div><div class="eyebrow">Forza · massimale stimato</div><div class="tit">Il bilanciere</div></div></div>
@@ -1021,26 +1110,46 @@ function scenaBilanciere(u) {
   const ctx = monta($('.vista', u), { cam: [2.05, 0.7, 2.95], target: [0, 0, 0], fov: 36, gira: true, giraVel: 0.6, fermaGiro: true, minD: 1.2, maxD: 5 });
   const cromo = new THREE.MeshStandardMaterial({ color: 0xd8d8d8, metalness: 1, roughness: 0.22 });
   const bar = new THREE.Group(); ctx.scene.add(bar);
-  const cil = (r, l, x, m = cromo) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, l, 40), m); c.rotation.z = Math.PI / 2; c.position.x = x; bar.add(c); return c; };
+  const cil = (r, l, x, m = cromo) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, l, 40), m); c.rotation.z = Math.PI / 2; c.position.x = x; c.castShadow = true; bar.add(c); return c; };
   cil(0.014, 1.3, 0);
   for (const l of [1, -1]) { cil(0.026, 0.44, l * 0.88); cil(0.04, 0.03, l * 0.655); }
   const dischi = new THREE.Group(); bar.add(dischi);
-  // luce da studio vera (Poly Haven, CC0): si riflette nel cromo
-  new RGBELoader().load('mockup-3d-studio.hdr', (t) => {
-    if (att !== ctx) { t.dispose(); return; }
-    t.mapping = THREE.EquirectangularReflectionMapping;
-    const e = ctx.pmrem.fromEquirectangular(t).texture; t.dispose();
-    ctx.scene.environment = e; ctx.extra.push(() => e.dispose());
-  });
+  luceStudio(ctx); // si riflette nel cromo
+  ombre(ctx, 1.6, [0.7, 3.4, 1.1]).intensity = 2;
+  const FACCE = {}; ctx.extra.push(() => Object.values(FACCE).forEach((t) => t.dispose()));
+  /** Disco da gara: corpo con il labbro sul bordo, facce con «kg» scritti, mozzo in acciaio. Asse lungo x. */
+  const disco = (d) => {
+    const [col, r, sp] = DISCHI[d], h = sp / 2, f = h * 0.72, rf = r * 0.9, rh = Math.min(0.05, r * 0.5);
+    const mCorpo = new THREE.MeshStandardMaterial({ color: col, roughness: 0.5, metalness: 0.05, emissive: 0x000000, side: THREE.DoubleSide });
+    const mFaccia = new THREE.MeshStandardMaterial({ map: (FACCE[d] ??= facciaDisco(d)), roughness: 0.55, metalness: 0.05, emissive: 0x000000 });
+    const prof = [[rh, -f], [rf, -f], [rf, -h], [r - 0.003, -h], [r, -h + 0.003], [r, h - 0.003], [r - 0.003, h], [rf, h], [rf, f], [rh, f]].map(([a, b]) => new THREE.Vector2(a, b));
+    const gCorpo = new THREE.LatheGeometry(prof, 64); gCorpo.rotateZ(-Math.PI / 2);
+    const g = new THREE.Group(), corpo = new THREE.Mesh(gCorpo, mCorpo); corpo.castShadow = corpo.receiveShadow = true; g.add(corpo);
+    for (const s of [1, -1]) {
+      const fg = new THREE.RingGeometry(rh, rf, 64, 1); fg.rotateY(s * Math.PI / 2);
+      const fm = new THREE.Mesh(fg, mFaccia); fm.position.x = s * (f + 0.0005); g.add(fm);
+    }
+    const mozzo = new THREE.Mesh(new THREE.CylinderGeometry(rh, rh, sp + 0.008, 40, 1, true), cromo); mozzo.rotation.z = Math.PI / 2; g.add(mozzo);
+    const bordo = new THREE.Mesh(new THREE.TorusGeometry(rh, 0.004, 8, 40), cromo);
+    for (const s of [1, -1]) { const b = bordo.clone(); b.rotation.y = Math.PI / 2; b.position.x = s * (h + 0.004); g.add(b); }
+    g.userData.mats = [mCorpo, mFaccia];
+    return g;
+  };
   // pavimento in gomma da palestra (Poly Haven, CC0) che sfuma nel buio
   const tl = new THREE.TextureLoader(), tex = (f, srgb) => { const t = tl.load(f); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 3); t.anisotropy = 4; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
   const sfuma = document.createElement('canvas'); sfuma.width = sfuma.height = 128;
   { const g = sfuma.getContext('2d'), gr = g.createRadialGradient(64, 64, 10, 64, 64, 64); gr.addColorStop(0, '#fff'); gr.addColorStop(0.55, '#bbb'); gr.addColorStop(1, '#000'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); }
   const pav = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), new THREE.MeshStandardMaterial({
     map: tex('mockup-3d-gomma-diff.jpg', true), normalMap: tex('mockup-3d-gomma-nor_gl.jpg'), normalScale: new THREE.Vector2(0.6, 0.6),
-    color: 0x6a6660, roughness: 0.95, envMapIntensity: 0.3, alphaMap: new THREE.CanvasTexture(sfuma), transparent: true,
+    color: 0xffffff, roughness: 0.9, envMapIntensity: 0.7, alphaMap: new THREE.CanvasTexture(sfuma), transparent: true,
   }));
-  pav.rotation.x = -Math.PI / 2; pav.position.y = -0.226; ctx.scene.add(pav);
+  pav.rotation.x = -Math.PI / 2; pav.position.y = -0.226; pav.receiveShadow = true; ctx.scene.add(pav);
+  // ombra di contatto morbida sotto il bilanciere
+  const oc = document.createElement('canvas'); oc.width = oc.height = 128;
+  { const g = oc.getContext('2d'), gr = g.createRadialGradient(64, 64, 6, 64, 64, 64); gr.addColorStop(0, 'rgba(0,0,0,.6)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); }
+  const ombraBar = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 0.75), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(oc), transparent: true, depthWrite: false }));
+  ombraBar.rotation.x = -Math.PI / 2; ombraBar.position.y = -0.224; ctx.scene.add(ombraBar);
+  ctx.extra.push(() => ombraBar.material.map.dispose());
   ctx.extra.push(() => { const m = pav.material; [m.normalMap, m.alphaMap].forEach((t) => t.dispose()); });
   // scintille del record
   const NP = 160, ppos = new Float32Array(NP * 3), pvel = [];
@@ -1049,14 +1158,16 @@ function scenaBilanciere(u) {
   ctx.scene.add(sc);
   let es = 'Panca', kg = ES.Panca.kg, nuovi = [], tRec = -9;
   const metti = (animaDa) => {
-    while (dischi.children.length) { const c = dischi.children.pop(); c.geometry.dispose(); c.material.dispose(); }
+    while (dischi.children.length) {
+      const c = dischi.children.pop();
+      c.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); if (o.material !== cromo) o.material.dispose(); } });
+    }
     const lato = perLato(kg); nuovi = [];
     for (const l of [1, -1]) {
       let x = 0.675;
       lato.forEach((d, i) => {
-        const [col, r, sp] = DISCHI[d];
-        const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, sp, 56), new THREE.MeshStandardMaterial({ color: col, roughness: 0.45, metalness: 0.15, emissive: 0x000000 }));
-        m.rotation.z = Math.PI / 2; m.position.x = l * (x + sp / 2); m.userData.x = m.position.x; dischi.add(m); x += sp + 0.002;
+        const sp = DISCHI[d][2], m = disco(d);
+        m.position.x = l * (x + sp / 2); m.userData.x = m.position.x; dischi.add(m); x += sp + 0.002;
         if (animaDa && (animaDa[i] !== d)) nuovi.push(m);
       });
     }
@@ -1082,7 +1193,7 @@ function scenaBilanciere(u) {
     for (const m of nuovi) {
       const e = Math.min(1, k / 0.7), ee = 1 - Math.pow(1 - e, 3);
       m.position.x = m.userData.x + Math.sign(m.userData.x) * (1 - ee) * 0.7;
-      m.material.emissive.setHex(0xd4af37); m.material.emissiveIntensity = Math.max(0, 1.2 - k * 0.6);
+      for (const mm of m.userData.mats) { mm.emissive.setHex(0xd4af37); mm.emissiveIntensity = Math.max(0, 1.2 - k * 0.6); }
     }
     if (k < 2) {
       for (let i = 0; i < NP; i++) { ppos[i * 3] += pvel[i].x * dt; ppos[i * 3 + 1] += pvel[i].y * dt; ppos[i * 3 + 2] += pvel[i].z * dt; pvel[i].y -= dt * 0.9; }
@@ -1096,6 +1207,19 @@ function scenaBilanciere(u) {
 
 // ---------------------------------------------------------------- 6) cuore
 const FC_MAX = 185, SOGLIE = [0.6, 0.7, 0.8, 0.9].map((x) => x * FC_MAX);
+/** Cuore classico a forma di simbolo, estruso e smussato. */
+function geomCuore() {
+  const s = new THREE.Shape();
+  s.moveTo(0, -0.9);
+  s.bezierCurveTo(-0.15, -0.7, -1.0, -0.3, -1.0, 0.25);
+  s.bezierCurveTo(-1.0, 0.75, -0.55, 1.0, -0.25, 0.95);
+  s.bezierCurveTo(-0.08, 0.92, 0, 0.78, 0, 0.65);
+  s.bezierCurveTo(0, 0.78, 0.08, 0.92, 0.25, 0.95);
+  s.bezierCurveTo(0.55, 1.0, 1.0, 0.75, 1.0, 0.25);
+  s.bezierCurveTo(1.0, -0.3, 0.15, -0.7, 0, -0.9);
+  const geo = new THREE.ExtrudeGeometry(s, { depth: 0.45, bevelEnabled: true, bevelThickness: 0.28, bevelSize: 0.22, bevelSegments: 10, curveSegments: 40 });
+  geo.center(); return geo;
+}
 const ZONE = [['Z1', 'riscaldamento', 0x8e9be0], ['Z2', 'fondo', 0x5bc27a], ['Z3', 'medio', 0xd4af37], ['Z4', 'soglia', 0xe0a030], ['Z5', 'massimo', 0xe06060]];
 const zonaDi = (b) => SOGLIE.filter((s) => b >= s).length;
 function scenaCuore(u) {
@@ -1110,12 +1234,10 @@ function scenaCuore(u) {
       <div class="barre" id="barre"></div>
     </div>`;
   const ctx = monta($('.vista', u), { cam: [0, 0, 3.3], target: [0, 0, 0], fov: 36, minD: 2, maxD: 6 });
-  // cuore anatomico vero (Z-Anatomy): muscolo, arterie in rosso, vene e arterie polmonari in blu
-  const mCuore = new THREE.MeshPhysicalMaterial({ color: 0xa3262e, roughness: 0.32, metalness: 0.05, clearcoat: 1, clearcoatRoughness: 0.2, emissive: 0x400008 });
-  const cuore = creaCuoreVero(mCuore,
-    new THREE.MeshPhysicalMaterial({ color: 0xc93a3a, roughness: 0.3, clearcoat: 0.8, emissive: 0x300006 }),
-    new THREE.MeshPhysicalMaterial({ color: 0x3d5ea8, roughness: 0.3, clearcoat: 0.8, emissive: 0x060c20 }));
-  const SCALA_C = 6.2; cuore.scale.setScalar(SCALA_C); cuore.position.y = -0.08; ctx.scene.add(cuore);
+  // cuore classico (Emanuel preferisce questo a quello anatomico)
+  const mCuore = new THREE.MeshPhysicalMaterial({ color: 0xb3202a, roughness: 0.25, metalness: 0.05, clearcoat: 1, clearcoatRoughness: 0.15, emissive: 0x400008 });
+  const cuore = new THREE.Mesh(geomCuore(), mCuore);
+  const SCALA_C = 0.55; cuore.scale.setScalar(SCALA_C); ctx.scene.add(cuore);
   const segm = ZONE.map((z, i) => {
     const arco = Math.PI * 2 / 5 - 0.06;
     const m = new THREE.Mesh(new THREE.TorusGeometry(1.05, 0.025, 10, 60, arco), new THREE.MeshStandardMaterial({ color: z[2], emissive: z[2], emissiveIntensity: 0.15, roughness: 0.4 }));
@@ -1201,7 +1323,11 @@ function scenaRiepilogo(u) {
   const stelle = new THREE.Points(gs, new THREE.PointsMaterial({ color: 0xead27a, size: 0.02, transparent: true, opacity: 0.55, depthWrite: false })); ctx.scene.add(stelle);
   const oro = new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 0.8, roughness: 0.25 });
   { const g = nuovo('apertura'); const tk = new THREE.Mesh(new THREE.TorusKnotGeometry(0.5, 0.12, 200, 24, 2, 3), oro); tk.position.y = 0.75; g.add(tk); g.userData.gira = tk; }
-  { const g = nuovo('corpo'); const c = corpoPieno(bronzo()); c.scale.setScalar(0.9); c.position.y = -0.25; g.add(c); g.userData.gira = c; }
+  luceStudio(ctx); // riflessi da studio sull'oro e sul bronzo
+  // corpo grande e al centro (gira sul proprio asse, non attorno ai piedi spostati)
+  { const g = nuovo('corpo'); const c = corpoPieno(bronzo()); c.geometry.computeBoundingBox(); const bb = c.geometry.boundingBox;
+    c.position.set(-(bb.min.x + bb.max.x) / 2, 0, -(bb.min.z + bb.max.z) / 2);
+    const perno = new THREE.Group(); perno.add(c); perno.scale.setScalar(1.4); perno.position.y = -0.88; g.add(perno); g.userData.gira = perno; }
   { const g = nuovo('anello'); const fondo = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.05, 16, 100), new THREE.MeshStandardMaterial({ color: 0x2a2824, roughness: 0.6 })); fondo.position.y = 0.8; g.add(fondo);
     const arco = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.075, 20, 120, 0.01), oro); arco.position.y = 0.8; arco.rotation.z = Math.PI / 2; g.add(arco); g.userData.arco = arco; }
   { const g = nuovo('barre'); [0.55, 0.75, 0.5, 0.85, 0.66].forEach((h, i) => { const b = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1, 0.22).translate(0, 0.5, 0), oro); b.position.set(-0.6 + i * 0.3, 0.2, 0); b.userData.h = h; g.add(b); }); g.rotation.x = 0.2; }
@@ -1327,13 +1453,15 @@ function annoNastro(S) {
     if (s < SEG) { const a = s * 2; ri.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
   }
   const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.BufferAttribute(rp, 3)); rg.setAttribute('color', new THREE.BufferAttribute(rc, 3)); rg.setIndex(ri); rg.computeVertexNormals();
-  const nastro = new THREE.Mesh(rg, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0.1, side: THREE.DoubleSide })); sc0.add(nastro);
+  const nastro = new THREE.Mesh(rg, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0.1, side: THREE.DoubleSide })); nastro.receiveShadow = true; sc0.add(nastro);
   const bp = []; for (let s = 0; s <= (N - 1) * 2; s++) bp.push(P(s / 2, R + LARG / 2 + 0.004));
   sc0.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(bp), new THREE.LineBasicMaterial({ color: 0x8a6f30 })));
-  const asse = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, H + 0.3, 8), new THREE.MeshBasicMaterial({ color: 0x3a3833 })); asse.position.y = H / 2; sc0.add(asse);
+  // niente palo in mezzo; luce da studio e ombre vere (le barre fanno ombra sul nastro e sui giri di sotto)
+  luceStudio(ctx); ombre(ctx, 2, [2.2, 5, 2.4]);
   const geo = new THREE.BoxGeometry(1, 1, 1); geo.translate(0, 0.5, 0);
-  const inst = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ roughness: 0.4, metalness: 0.2 }), N); sc0.add(inst);
-  GIORNI.forEach((g, i) => { if (g.d.getDate() !== 1) return; const s = scritta(MESI[g.d.getMonth()], { colore: '#c9c4b9', alt: 0.11 }); P(i, R + LARG / 2 + 0.16, s.position); s.position.y += 0.03; sc0.add(s); });
+  const inst = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ roughness: 0.35, metalness: 0.2, envMapIntensity: 0.7 }), N); inst.castShadow = inst.receiveShadow = true; sc0.add(inst);
+  // i mesi fuori dal nastro, un filo più in basso: non coprono le barre
+  GIORNI.forEach((g, i) => { if (g.d.getDate() !== 1) return; const s = scritta(MESI[g.d.getMonth()], { colore: '#c9c4b9', alt: 0.1 }); P(i, R + LARG / 2 + 0.32, s.position); s.position.y -= 0.03; sc0.add(s); });
   const oggi = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.008, 8, 32), new THREE.MeshBasicMaterial({ color: 0xead27a })); P(N - 1, R, oggi.position); oggi.rotation.x = Math.PI / 2; sc0.add(oggi);
   const da = new Float32Array(N), a = new Float32Array(N).fill(0.004), verso = new Float32Array(N);
   const mx = new THREE.Matrix4(), q = new THREE.Quaternion(), ps = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color(), Y = new THREE.Vector3(0, 1, 0);
@@ -1411,33 +1539,34 @@ const SCENE = [
   ] },
   { num: '2b', n: 'Muscoli · Cockpit', f: scenaMuscoliPC, pc: true, note: [
     '<b>Cosa:</b> la mappa dei muscoli nel Cockpit, su schermo largo: corpo davanti e dietro insieme.',
+    '<b>Nuovo: Muscoli veri</b> (in alto a sinistra): anche qui il corpo scuoiato, davanti e dietro.',
     '<b>A sinistra</b> la lista dei muscoli con le barre (la tacca bianca = la tua media); <b>a destra</b> il dettaglio.',
     '<b>Clicca</b> un muscolo sul corpo o nella lista: si illumina su tutti e due i corpi.',
     '<b>Dove:</b> Cockpit, pagina Allenamento.',
   ] },
   { num: '3', n: 'Esami', f: scenaEsami, note: [
-    '<b>Nuovo:</b> corpo vero di vetro (MakeHuman) e organi veri dall\'atlante Z-Anatomy: cuore con i grandi vasi, fegato, tiroide. I reni sono disegnati a mano (quelli dell\'atlante non si possono usare).',
+    '<b>Nuovo:</b> corpo vero di vetro (MakeHuman) e organi veri dall\'atlante Z-Anatomy: cuore con i grandi vasi, fegato, tiroide (intera e più grande). I reni sono disegnati a mano con arterie, vene e ureteri (quelli dell\'atlante non si possono usare). Luce da studio.',
     '<b>Cosa:</b> si accendono in rosso gli organi con valori fuori range.',
-    '<b>Il sangue scorre</b> dal cuore lungo l\'aorta vera, poi a testa, mani e piedi: rosso acceso se ematocrito o emoglobina sono alti.',
+    '<b>Il sangue scorre</b> dal cuore lungo l\'aorta vera, poi su per il collo (carotidi), alle mani e ai piedi: rosso acceso se ematocrito o emoglobina sono alti.',
     '<b>Tocca un organo</b> (o un nome): valori, riferimento e gli ultimi 3 esami.',
     'Solo da guardare: nessun consiglio, i valori li valuta il medico.',
     '<b>Dove:</b> EMATIC nel Cockpit.',
   ] },
   { num: '4', n: 'Aggiusta animato', f: scenaAggiusta, note: [
+    '<b>Nuovo:</b> blocchi arrotondati e lucidi, luce da studio, ombre morbide e una scia quando volano.',
     '<b>Cosa:</b> «Aggiusta la giornata» fatto vedere: ogni pasto è una colonna di carbo, proteine e grassi.',
     '<b>I blocchi dei pasti saltati volano</b> sugli altri pasti con le regole vere: carbo prima al peri (Post più del Pre), proteine ai pasti e al pasto in più, grassi mai nel peri.',
     'Alla fine il totale torna uguale al piano.',
     '<b>Dove:</b> nell\'anteprima di «Aggiusta la giornata», sopra i numeri, prima di Conferma.',
   ] },
   { num: '5', n: 'Bilanciere', f: scenaBilanciere, note: [
-    '<b>Nuovo:</b> luce da studio fotografico vera (si specchia nel cromo) e pavimento in gomma da palestra, da Poly Haven.',
+    '<b>Nuovo:</b> dischi da gara veri (bordo, mozzo in acciaio, kg scritti), ombra sotto il bilanciere, pavimento più chiaro; luce da studio vera (si specchia nel cromo).',
     '<b>Cosa:</b> il massimale stimato di ogni esercizio chiave, fatto con i dischi veri (colori da gara).',
     '<b>Record:</b> il disco nuovo entra con scintille e la scritta RECORD. Prova «Simula un record».',
     'Sotto, la linea delle ultime 10 settimane.',
     '<b>Dove:</b> Allenamento (pagina esercizio) e a fine seduta quando c\'è un record.',
   ] },
   { num: '6', n: 'Cuore', f: scenaCuore, note: [
-    '<b>Nuovo:</b> cuore anatomico vero (Z-Anatomy) con aorta, vene cave e vasi dei polmoni: rosso le arterie, blu le vene.',
     '<b>Cosa:</b> il cuore batte al ritmo della fascia Bluetooth del Cardio (qui simulato).',
     '<b>L\'anello</b> ha le 5 zone: si accende quella in cui sei; le onde partono a ogni battito.',
     'Sotto: grafico degli ultimi minuti colorato per zona e tempo passato in ogni zona.',
@@ -1445,11 +1574,12 @@ const SCENE = [
   ] },
   { num: '7', n: 'Riepilogo check-in', f: scenaRiepilogo, note: [
     '<b>Cosa:</b> ogni domenica un riepilogo a storie di 25 secondi: peso, dieta, allenamento, sonno, reportino.',
-    '<b>Nuovo:</b> nella storia del peso c\'è il corpo vero (MakeHuman) in bronzo al posto del manichino.',
+    '<b>Nuovo:</b> nella storia del peso il corpo vero (MakeHuman) in bronzo, più grande e al centro; luce da studio sull\'oro.',
     'Tocca a destra per andare avanti, a sinistra per tornare.',
     '<b>Dove:</b> app (Oggi, la domenica) e Cockpit, dopo il check-in.',
   ] },
   { num: '8', n: 'Panorama anno', f: scenaAnno, note: [
+    '<b>Nuovo:</b> i mesi fuori dal nastro, niente palo in mezzo, luce da studio e ombre vere.',
     '<b>Cosa:</b> l\'anno su un nastro a spirale, un giorno per barretta (scelto tra le tre grafiche).',
     '<b>«Percorri»</b> ci vola sopra da gennaio a oggi, mese per mese, con le medie del mese.',
     '<b>Tocca un giorno</b>: dieta, sonno e seduta di quel giorno.',
