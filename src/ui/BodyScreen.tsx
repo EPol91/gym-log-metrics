@@ -8,6 +8,7 @@ import { computeFfmi } from '../metrics/body'
 import { parseNum } from '../util/validate'
 import { LineChart } from './LineChart'
 import { AnalisiPeso } from './AnalisiPeso'
+import { IlTuoCorpo } from './IlTuoCorpo'
 import { situazione, lunedi, piuGiorni } from '../metrics/analisiPeso'
 import { Info } from './anim'
 import { SceltaTag, ChipTags, ChipAuto, RigaAuto, GuidaMisure, AZZURRO } from './NotaCorpo'
@@ -343,6 +344,8 @@ export function BodyScreen() {
 
   return (
     <div className="col" style={{ gap: 14 }}>
+      <IlTuoCorpo rows={rows} />
+
       <AnalisiPeso rows={rows} obiettivo={user?.pesoObiettivo} chart={chart} onChart={setChart} bfPochi={bfRows.length < 2}>
         {chart === 'bf' && <LineChart points={bfRows.map((m) => ({ label: m.date, value: m.bodyFat as number }))} />}
         {chart === 'circ' && (
