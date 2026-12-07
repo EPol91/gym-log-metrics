@@ -3,13 +3,17 @@
 // non premi Conferma; dopo, «Annulla» rimette tutto com'era.
 // Le regole stanno in rs/aggiusta.ts; mockup public/mockup-aggiusta-giornata.html.
 
-import { useState } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { createPortal } from 'react-dom'
 import { useBloccoScroll, useIndietro } from './useBloccoScroll'
-import { calcolaAggiusta, applicaAggiusta, annullaAggiusta, type Tre } from '../rs/aggiusta'
+import { calcolaAggiusta, applicaAggiusta, annullaAggiusta, type Aggiusta, type Tre } from '../rs/aggiusta'
 import { todayDiet, listFoods, type DiaryDay } from '../db/diet'
 import { pushUndo } from '../util/undo'
+import { copione, type ColonnaAggiusta, type Tripla } from './3d/aggiustaCopione'
+
+/** La scena 3D si scarica solo quando serve; se il pezzo non arriva resta l'anteprima di sempre. */
+const Aggiusta3D = lazy(() => import('./3d/Aggiusta3D').catch(() => ({ default: () => null })))
 
 const n0 = (v: number) => Math.round(v)
 const testoTre = (t: Tre) => `C ${n0(t.carbs)} · P ${n0(t.protein)} · G ${n0(t.fat)}`
@@ -35,6 +39,51 @@ export function RiquadroAggiusta({ diary, date }: { diary: DiaryDay | undefined;
       </div>
       {aperto && <FoglioAggiusta diary={diary} date={date} onClose={() => setAperto(false)} />}
     </>
+  )
+}
+
+const t3 = (t: Tre): Tripla => [t.carbs, t.protein, t.fat]
+/** «Pre-workout» → «Pre»: sotto le colonne lo spazio e' poco. */
+const breve = (nome: string) => nome.replace(/[\s-]*(workout|allenamento)\b/i, '').trim() || nome
+
+/**
+ * L'anteprima fatta vedere (scena 4): una colonna per pasto, nell'ordine della
+ * giornata, e i blocchi dei pasti saltati che volano dove li mette la proposta.
+ */
+function ScenaAggiusta({ a, extra, diary, totale }: { a: Aggiusta; extra: Aggiusta['extra']; diary: DiaryDay; totale: Tre }) {
+  const [fase, setFase] = useState(0)
+  const [rivedi, setRivedi] = useState(0)
+  const colonne = useMemo(() => {
+    const ordine = new Map(diary.meals.map((m, i) => [m.meal.id, i]))
+    const c: { k: number; c: ColonnaAggiusta }[] = [
+      ...a.saltati.map((s) => ({ k: ordine.get(s.mealId) ?? 0, c: { nome: breve(s.nome), tipo: 'saltato' as const, prima: [s.fuori.carbs, s.fuori.protein, s.fuori.fat] as Tripla, dopo: [0, 0, 0] as Tripla } })),
+      ...a.pasti.map((p) => ({ k: ordine.get(p.mealId) ?? 0, c: { nome: breve(p.nome), tipo: p.fermo ? 'fermo' as const : 'pasto' as const, prima: t3(p.prima), dopo: t3(p.dopo) } })),
+    ]
+    const out = c.sort((x, y) => x.k - y.k).map((x) => x.c)
+    if (extra) out.push({ nome: 'In più', tipo: 'extra', prima: [0, 0, 0], dopo: t3(extra.macros) })
+    return out
+  }, [a, extra, diary])
+  const cop = useMemo(() => copione(colonne, t3(a.piano), t3(totale)), [colonne, a.piano, totale])
+  const f = cop.fasi[Math.min(fase, cop.fasi.length - 1)]
+  const quadratino = (c: string, l: string) => <span><b style={{ color: c }}>■</b> {l}</span>
+
+  return (
+    <div style={{ background: 'var(--surface-2)', border: '1px solid var(--line)', borderRadius: 13, overflow: 'hidden', flex: 'none' }}>
+      <div style={{ position: 'relative' }}>
+        <Suspense fallback={<div style={{ height: 230 }} />}>
+          <Aggiusta3D colonne={colonne} voli={cop.voli} fasi={cop.fasi} fine={cop.fine} altezza={230} rivedi={rivedi} onFase={setFase} />
+        </Suspense>
+        <button className="chip" onClick={() => setRivedi((r) => r + 1)}
+          style={{ position: 'absolute', top: 8, right: 8, padding: '4px 10px', fontSize: 12 }}>↺ Rivedi</button>
+      </div>
+      <div className="row" style={{ gap: 10, fontSize: 11.5, color: 'var(--muted)', padding: '0 11px' }}>
+        {quadratino('var(--carb)', 'Carbo')}{quadratino('var(--prot)', 'Proteine')}{quadratino('var(--fat)', 'Grassi')}
+        <span style={{ marginLeft: 'auto' }}>altezza = grammi</span>
+      </div>
+      <div style={{ fontSize: 12.5, lineHeight: 1.45, padding: '6px 11px 9px', minHeight: 44 }}>
+        <b>{f.grassetto}</b>{f.resto}
+      </div>
+    </div>
   )
 }
 
@@ -104,6 +153,8 @@ function FoglioAggiusta({ diary, date, onClose }: { diary: DiaryDay; date: strin
         </div>
 
         <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '0 16px 8px', display: 'flex', flexDirection: 'column', gap: 7 }}>
+          <ScenaAggiusta a={a} extra={conExtra ? ex : null} diary={diary} totale={totale} />
+
           <div style={{ ...tratteggio, opacity: .55 }} className="row spread">
             <span style={{ fontSize: 13.5, color: 'var(--muted)' }}>{elenco(nomi)}</span>
             <span style={{ fontSize: 12, color: 'var(--muted)' }}>{a.saltati.length > 1 ? 'saltati' : 'saltato'}</span>

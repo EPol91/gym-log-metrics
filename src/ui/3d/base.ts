@@ -135,6 +135,23 @@ export function luceStudio(s: Scena3D) {
   }).catch(() => { promStudio = null })
 }
 
+/** Scritta in 3D, sempre rivolta alla camera. `maxLargo` la rimpicciolisce se e' troppo lunga. */
+export function scritta(txt: string, { colore = '#f3f1ec', peso = 600, alt = 0.1, font = 'Figtree', maxLargo }: {
+  colore?: string; peso?: number; alt?: number; font?: string; maxLargo?: number
+} = {}) {
+  const c = document.createElement('canvas'), g = c.getContext('2d')!
+  const f = `${peso} 56px ${font}`
+  g.font = f
+  const w = Math.ceil(g.measureText(txt).width) + 20
+  c.width = w; c.height = 76
+  g.font = f; g.fillStyle = colore; g.textBaseline = 'middle'; g.fillText(txt, 10, 40)
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false }))
+  s.scale.set(alt * w / 76, alt, 1)
+  if (maxLargo && s.scale.x > maxLargo) s.scale.multiplyScalar(maxLargo / s.scale.x)
+  return s
+}
+
 /** Ombre vere e morbide: la luce principale proietta (chi ha castShadow), il pavimento le riceve (receiveShadow). */
 export function ombre(s: Scena3D, lato = 3, pos?: [number, number, number]) {
   const r = s.renderer

@@ -181,7 +181,7 @@ export default function Bilanciere3D({ dischi, prima, scritta, altezza }: {
         <div ref={ban} style={{ position: 'absolute', left: '50%', top: '40%', transform: 'translate(-50%, -50%) scale(.8)', opacity: 0, pointerEvents: 'none', textAlign: 'center', transition: 'opacity .35s, transform .35s', zIndex: 1, width: '88%' }}>
           <div style={{ fontSize: 11, letterSpacing: '.2em', color: 'var(--gold)', fontWeight: 700 }}>RECORD</div>
           {scritta?.map((r, i) => (
-            <div key={i} style={{ fontFamily: i ? 'var(--f-numeri)' : 'var(--f-tit, inherit)', fontSize: i ? 32 : 18, lineHeight: 1.1, fontWeight: 700, textShadow: '0 2px 20px #000' }}>{r}</div>
+            <div key={i} style={{ fontFamily: i ? 'var(--f-numeri)' : 'var(--f-titoli)', fontSize: i ? 32 : 18, lineHeight: 1.1, fontWeight: 700, textShadow: '0 2px 20px #000' }}>{r}</div>
           ))}
         </div>
       )}
