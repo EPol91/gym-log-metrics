@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { tick, goSound, restCue, finishCue } from '../util/sound'
 import { useWallTick } from '../util/useWallClock'
@@ -8,6 +8,9 @@ import { estimateCalories } from '../util/calories'
 type Mode = 'interval' | 'countdown' | 'chrono'
 interface Phase { type: 'prep' | 'work' | 'rest'; dur: number; round: number }
 const ZONE_COLORS = ['#3b82f6', '#06b6d4', '#22c55e', '#f59e0b', '#ef4444']
+
+/** Il cuore 3D si scarica solo qui; se il pezzo non arriva resta il cuoricino di prima. */
+const Cuore3D = lazy(() => import('./3d/Cuore3D').catch(() => ({ default: ({ riserva }: { riserva?: ReactNode }) => <>{riserva}</> })))
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
@@ -149,6 +152,7 @@ export function CardioRunner({ mode, rounds = 8, workSec = 20, restSec = 10, tar
   const liveCal = estimateCalories({ avgHr: avgBpm, weightKg, age, sex, durationMin: elapsed / 60 })
 
   function stopSave() { onComplete(+Math.max(0.1, elapsed / 60).toFixed(1)) }
+  const cuoricino = <span style={{ fontSize: 28, color: '#ef4444', animation: running ? `heartBeat ${(60 / (bpm || 60)).toFixed(2)}s ease-in-out infinite` : 'none' }}>♥</span>
 
   return createPortal(
     <div style={{
@@ -183,7 +187,9 @@ export function CardioRunner({ mode, rounds = 8, workSec = 20, restSec = 10, tar
           <div style={{ width: 'min(440px,100%)', textAlign: 'center' }}>
             <div className="muted small" style={{ letterSpacing: '.12em' }}>FREQUENZA CARDIACA</div>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, marginTop: 2 }}>
-              <span style={{ fontSize: 28, color: '#ef4444', animation: running ? `heartBeat ${(60 / (bpm || 60)).toFixed(2)}s ease-in-out infinite` : 'none' }}>♥</span>
+              <Suspense fallback={cuoricino}>
+                <Cuore3D bpm={bpm} zone={zone} attivo={running} size={112} riserva={cuoricino} />
+              </Suspense>
               <strong style={{ fontSize: 52, color: zoneColor, fontVariantNumeric: 'tabular-nums', lineHeight: 1 }}>{bpm}</strong>
               <span className="muted small">bpm{zone ? ` · Z${zone}` : ''}</span>
             </div>
