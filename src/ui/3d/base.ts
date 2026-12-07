@@ -1,6 +1,10 @@
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js'
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js'
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
 
 /**
  * La base di tutte le scene 3D dell'app (le stesse del mockup 3D).
@@ -24,6 +28,8 @@ export interface Scena3D {
   extra: (() => void)[]
   /** I secondi di scena passati finora. */
   ora: () => number
+  /** Il bagliore (solo con l'opzione bloom): si puo' cambiare la forza. */
+  bagliore: UnrealBloomPass | null
   vivo: boolean
   smonta: () => void
 }
@@ -35,6 +41,8 @@ export interface OpzioniScena {
   esposizione?: number
   /** La camera gira da sola attorno al bersaglio (radianti al secondo). Niente dita: la pagina sotto scorre. */
   giro?: number
+  /** Ologramma: fondo blu notte e bagliore (come la scena 2 del mockup). */
+  bloom?: { forza?: number; soglia?: number }
 }
 
 /** Monta una scena nel contenitore (renderer, camera, luci come nel mockup). Lancia un errore se il telefono non ha WebGL. */
@@ -63,10 +71,26 @@ export function montaScena(el: HTMLElement, o: OpzioniScena = {}): Scena3D {
   const key = new THREE.DirectionalLight(0xffffff, 1.5); key.position.set(2.5, 4, 3); scene.add(key)
   const rim = new THREE.DirectionalLight(0xd4af37, 2.4); rim.position.set(-3, 2.5, -3); scene.add(rim)
 
+  // Ologramma: fondo blu notte sfumato e bagliore sulle parti accese.
+  let comp: EffectComposer | null = null, bagliore: UnrealBloomPass | null = null, fondo: THREE.CanvasTexture | null = null
+  if (o.bloom) {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 512
+    const g = c.getContext('2d')!, gr = g.createRadialGradient(128, 230, 10, 128, 260, 330)
+    gr.addColorStop(0, '#0d2747'); gr.addColorStop(0.45, '#071426'); gr.addColorStop(1, '#02060c')
+    g.fillStyle = gr; g.fillRect(0, 0, 256, 512)
+    fondo = new THREE.CanvasTexture(c); fondo.colorSpace = THREE.SRGBColorSpace; scene.background = fondo
+    comp = new EffectComposer(renderer)
+    comp.addPass(new RenderPass(scene, camera))
+    bagliore = new UnrealBloomPass(new THREE.Vector2(256, 256), o.bloom.forza ?? 0.85, 0.5, o.bloom.soglia ?? 0.16)
+    comp.addPass(bagliore)
+    comp.addPass(new OutputPass())
+  }
+
   const misura = () => {
     const w = el.clientWidth, h = el.clientHeight
     if (!w || !h) return
     renderer.setSize(w, h, false)
+    comp?.setSize(w, h)
     camera.aspect = w / h; camera.updateProjectionMatrix()
   }
   const ro = new ResizeObserver(misura); ro.observe(el); misura()
@@ -87,7 +111,7 @@ export function montaScena(el: HTMLElement, o: OpzioniScena = {}): Scena3D {
       camera.lookAt(target)
     }
     for (const f of ticks) f(t, dt)
-    renderer.render(scene, camera)
+    if (comp) comp.render(dt); else renderer.render(scene, camera)
   }
   const ciclo = (adesso: number) => {
     raf = requestAnimationFrame(ciclo)
@@ -100,7 +124,7 @@ export function montaScena(el: HTMLElement, o: OpzioniScena = {}): Scena3D {
   if (import.meta.env.DEV) (window as unknown as { __scena3d?: unknown }).__scena3d = { passo: (s: number) => { for (let i = 0; i < s * 30; i++) passo(1 / 30) } }
 
   const s: Scena3D = {
-    renderer, scene, camera, pmrem, key, ticks, extra: [], ora: () => t, vivo: true,
+    renderer, scene, camera, pmrem, key, ticks, extra: [], ora: () => t, bagliore, vivo: true,
     smonta: () => {
       s.vivo = false
       cancelAnimationFrame(raf); ro.disconnect(); io.disconnect()
@@ -114,11 +138,13 @@ export function montaScena(el: HTMLElement, o: OpzioniScena = {}): Scena3D {
           x.dispose()
         })
       })
+      fondo?.dispose(); bagliore?.dispose(); comp?.dispose()
       env.dispose(); pmrem.dispose()
       renderer.dispose(); renderer.forceContextLoss()
       tela.remove()
     },
   }
+  if (import.meta.env.DEV) Object.assign((window as unknown as { __scena3d: object }).__scena3d, { s })
   return s
 }
 

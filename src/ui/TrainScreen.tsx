@@ -10,6 +10,7 @@ import { fmtData } from '../util/format'
 import { ExercisesScreen } from './ExercisesScreen'
 import { HistoryScreen } from './HistoryScreen'
 import { AnalisiAllenamenti } from './AnalisiAllenamenti'
+import { MappaMuscoli } from './MappaMuscoli'
 import { usePersistedState } from '../util/persist'
 
 type Sezione = 'esercizi' | 'storico' | 'analisi'
@@ -112,6 +113,8 @@ export function TrainScreen({ onStartWorkout, onStartScheda, onResumeWorkout, on
       ) : (
         <button className="primary" style={{ width: '100%', height: 52, fontSize: 16 }} onClick={onStartWorkout}>＋ Inizia allenamento</button>
       )}
+
+      <MappaMuscoli />
 
       <div className="seg-a" role="tablist">
         {SEZIONI.map((s) => (
