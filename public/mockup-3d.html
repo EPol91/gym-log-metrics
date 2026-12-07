@@ -6,7 +6,7 @@
 <title>Scena 3D: 8 idee</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Figtree:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Figtree:wght@400;500;600;700&family=Playfair+Display:wght@600;700&family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
   :root {
     --bg: #0a0a09; --surface: #141311; --surface-2: #1c1b18; --surface-3: #24221e;
@@ -23,7 +23,7 @@
   .schede { max-width: 900px; margin: 0 auto 18px; display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
   .schede button { font: inherit; font-size: 12.5px; padding: 7px 11px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); background: var(--surface); cursor: pointer; }
   .schede button.on { color: var(--gold); border-color: #8a6f30; background: var(--gold-bg); font-weight: 600; }
-  .palco { display: flex; gap: 30px; justify-content: center; flex-wrap: wrap; max-width: 1000px; margin: 0 auto; align-items: flex-start; }
+  .palco { display: flex; gap: 30px; justify-content: center; flex-wrap: wrap; max-width: 1040px; margin: 0 auto; align-items: flex-start; }
   .spiega { width: 404px; max-width: 100%; }
   .spiega h2 { font-family: var(--f-tit); font-size: 20px; margin: 4px 4px 10px; }
   .note { list-style: none; padding: 0; margin: 0 4px; display: grid; gap: 7px; }
@@ -92,6 +92,41 @@
   .storie .zone div { flex: 1; }
   .storie .basso { position: absolute; left: 0; right: 0; bottom: 14px; display: flex; justify-content: center; gap: 8px; z-index: 4; }
   .storie .vista { position: absolute; inset: 0; }
+  /* Cockpit (schermo PC, 1000×640) */
+  .pcout { width: 100%; max-width: 1000px; overflow: hidden; }
+  #pcwrap { width: 1000px; height: 640px; transform-origin: 0 0; }
+  .pcbox { width: 1000px; height: 640px; background: #000; border: 1px solid #262626; border-radius: 14px; overflow: hidden; box-shadow: 0 0 0 1px #111, 0 26px 70px #000c; font-family: 'Space Grotesk', system-ui, sans-serif; color: #fff; display: flex; flex-direction: column; }
+  .pcbar { height: 34px; flex: none; display: flex; align-items: center; gap: 7px; padding: 0 14px; background: #0d0d0d; border-bottom: 1px solid #262626; font-size: 12px; color: #a3a3a3; }
+  .pcbar i { width: 10px; height: 10px; border-radius: 50%; background: #262626; }
+  .pcbar b { color: #FFC63D; font-weight: 600; margin-left: 8px; }
+  #utilePC { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  #utilePC .num { font-family: 'JetBrains Mono', monospace; font-weight: 500; }
+  .pc-testa { display: flex; justify-content: space-between; align-items: flex-end; padding: 14px 20px 12px; flex: none; }
+  .pc-ey { font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: .16em; color: #a3a3a3; }
+  .pc-tit { font-size: 22px; font-weight: 600; line-height: 1.2; }
+  .pc-sw { display: flex; gap: 3px; background: #0d0d0d; border: 1px solid #262626; border-radius: 10px; padding: 3px; }
+  .pc-sw button { font-size: 12.5px; padding: 6px 14px; border-radius: 7px; color: #d4d4d4; }
+  .pc-sw button.on { background: rgba(255,198,61,.15); color: #FFC63D; }
+  .pc-corpo { flex: 1; min-height: 0; display: grid; grid-template-columns: 250px 1fr 260px; gap: 12px; padding: 0 20px 18px; }
+  .pc-card { background: #0d0d0d; border: 1px solid #262626; border-radius: 14px; padding: 14px; overflow: auto; min-height: 0; }
+  .pc-vista { border: 1px solid #262626; border-radius: 14px; overflow: hidden; height: 100%; }
+  .pc-lab { position: absolute; top: 12px; transform: translateX(-50%); font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: .2em; color: #8fc8ff; z-index: 2; pointer-events: none; }
+  .pc-leg { position: absolute; left: 12px; right: 12px; bottom: 10px; display: flex; gap: 10px; align-items: center; font-size: 11px; color: #d4d4d4; z-index: 2; pointer-events: none; }
+  .pc-sc { display: block; width: 90px; height: 7px; border-radius: 4px; }
+  .pc-r { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; width: 100%; text-align: left; padding: 6px 8px; border-radius: 9px; font-size: 13px; color: #f0f0f0; }
+  .pc-r:hover { background: #141414; }
+  .pc-r.on { background: rgba(255,198,61,.08); color: #FFC63D; }
+  .pc-r.sotto .num { color: #e0a030; }
+  .pc-r .num { font-size: 13px; }
+  .pc-r small { color: #a3a3a3; font-size: 11px; }
+  .pc-b { grid-column: 1 / -1; position: relative; height: 5px; border-radius: 3px; background: #1c1c1c; }
+  .pc-b i { display: block; height: 100%; border-radius: 3px; }
+  .pc-b em { position: absolute; top: -2px; width: 2px; height: 9px; background: #fff; border-radius: 1px; opacity: .85; }
+  .pc-big { font-size: 34px; line-height: 1.1; margin-top: 6px; }
+  .pc-big small { font-size: 14px; color: #a3a3a3; }
+  .pc-mut { color: #a3a3a3; font-size: 12.5px; }
+  .pc-riga { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; padding: 6px 0; border-bottom: 1px solid #1c1c1c; color: #f0f0f0; }
+  .pc-x { margin-top: 14px; font-size: 12px; padding: 6px 12px; border: 1px solid #383838; border-radius: 8px; color: #d4d4d4; }
 </style>
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
@@ -101,8 +136,8 @@
 
 <div class="intro">
   <div class="ey">Mockup · 07.12.2026</div>
-  <h1>Scena 3D: 8 idee</h1>
-  <p>Una scheda per idea. Trascina per girare, pizzica per avvicinarti, tocca per i dettagli. <b>Dati di esempio, non i tuoi.</b> Poi dimmi cosa sì e cosa no.</p>
+  <h1>Scena 3D: 8 idee · 2ª versione</h1>
+  <p>Una scheda per idea. Trascina per girare, pizzica per avvicinarti, tocca per i dettagli. <b>Dati di esempio, non i tuoi.</b> Nuovi: corpo ologramma (1, 2), mappa nel Cockpit (2b), tre grafiche per l'anno (8).</p>
 </div>
 <div class="schede" id="schede"></div>
 <div class="palco">
@@ -110,6 +145,10 @@
     <div class="stato"><span>9:41</span><span>5G ▮▮▮</span></div>
     <div class="utile" id="utile"></div>
   </div>
+  <div class="pcout" id="pcout" style="display:none"><div id="pcwrap"><div class="pcbox">
+    <div class="pcbar"><i></i><i></i><i></i><b>EP Cockpit</b><span>· Allenamento</span></div>
+    <div id="utilePC"></div>
+  </div></div></div>
   <div class="spiega"><h2 id="spTit"></h2><ul class="note" id="spNote"></ul></div>
 </div>
 
@@ -117,6 +156,10 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 const it = (x, d = 1) => Number(x).toFixed(d).replace('.', ',');
 const $ = (s, el = document) => el.querySelector(s);
@@ -149,12 +192,27 @@ function monta(el, o = {}) {
   controls.minDistance = o.minD ?? 1.4; controls.maxDistance = o.maxD ?? 9;
   controls.autoRotate = !!o.gira; controls.autoRotateSpeed = o.giraVel ?? 1.1;
   if (o.polare) { controls.minPolarAngle = o.polare[0]; controls.maxPolarAngle = o.polare[1]; }
+  if (o.azimut) { controls.minAzimuthAngle = o.azimut[0]; controls.maxAzimuthAngle = o.azimut[1]; }
   if (o.noControlli) controls.enabled = false;
   controls.update();
   scene.add(new THREE.HemisphereLight(0xfff2dd, 0x1a1712, 0.55));
   const key = new THREE.DirectionalLight(0xffffff, 1.5); key.position.set(2.5, 4, 3); scene.add(key);
   const rim = new THREE.DirectionalLight(0xd4af37, 2.4); rim.position.set(-3, 2.5, -3); scene.add(rim);
   const ctx = { renderer, scene, camera, controls, el, pmrem, env, ticks: [], pick: [], onPick: null, t: 0, extra: [] };
+  if (o.bloom) {
+    // ologramma: fondo blu notte e bagliore
+    const c = document.createElement('canvas'); c.width = 256; c.height = 512; const g = c.getContext('2d');
+    const gr = g.createRadialGradient(128, 230, 10, 128, 260, 330);
+    gr.addColorStop(0, '#0d2747'); gr.addColorStop(0.45, '#071426'); gr.addColorStop(1, '#02060c');
+    g.fillStyle = gr; g.fillRect(0, 0, 256, 512);
+    const sf = new THREE.CanvasTexture(c); sf.colorSpace = THREE.SRGBColorSpace; scene.background = sf;
+    const comp = new EffectComposer(renderer); comp.setSize(w, h);
+    comp.addPass(new RenderPass(scene, camera));
+    const bl = new UnrealBloomPass(new THREE.Vector2(w, h), o.bloom.forza ?? 0.85, 0.5, o.bloom.soglia ?? 0.16); comp.addPass(bl);
+    comp.addPass(new OutputPass());
+    ctx.composer = comp;
+    ctx.extra.push(() => { sf.dispose(); bl.dispose(); comp.dispose(); });
+  }
   let giu = null;
   renderer.domElement.addEventListener('pointerdown', (e) => {
     giu = { x: e.clientX, y: e.clientY, t: performance.now() };
@@ -190,14 +248,18 @@ function ciclo() {
   att.t += dt;
   for (const f of att.ticks) f(att.t, dt);
   att.controls.update();
-  att.renderer.render(att.scene, att.camera);
+  disegna(att);
 }
+function disegna(a) { if (a.composer) a.composer.render(); else a.renderer.render(a.scene, a.camera); }
 // per le prove: fa avanzare il tempo di `s` secondi a passi di 1/30 (anche con la scheda in sottofondo)
-window.__passo = (s) => { if (!att) return; for (let i = 0; i < s * 30; i++) { att.t += 1 / 30; for (const f of att.ticks) f(att.t, 1 / 30); } att.controls.update(); att.renderer.render(att.scene, att.camera); };
+window.__passo = (s) => { if (!att) return; for (let i = 0; i < s * 30; i++) { att.t += 1 / 30; for (const f of att.ticks) f(att.t, 1 / 30); } att.controls.update(); disegna(att); };
+// per le prove: la vista 3D come immagine (pr = densità di pixel)
+window.__foto = (pr = 2) => { if (!att) return null; const bg0 = att.scene.background; if (!bg0) att.scene.background = new THREE.Color(0x0a0a09); const r = att.renderer, p0 = r.getPixelRatio(); r.setPixelRatio(pr); att.composer?.setPixelRatio(pr); const w = att.el.clientWidth, h = att.el.clientHeight; r.setSize(w, h); att.composer?.setSize(w, h); disegna(att); const u = r.domElement.toDataURL('image/png'); r.setPixelRatio(p0); att.composer?.setPixelRatio(p0); r.setSize(w, h); att.composer?.setSize(w, h); att.scene.background = bg0; return u; };
 window.addEventListener('resize', () => {
   if (!att) return;
   const w = att.el.clientWidth, h = att.el.clientHeight;
   att.renderer.setSize(w, h); att.camera.aspect = w / h; att.camera.updateProjectionMatrix();
+  if (att.composer) att.composer.setSize(w, h);
 });
 
 /** Ombra finta sotto i soggetti + anello d'oro. */
@@ -317,7 +379,7 @@ function aggiornaCorpo(g, p) {
 }
 const bronzo = () => new THREE.MeshStandardMaterial({ color: 0x9a7d55, metalness: 0.45, roughness: 0.38 });
 
-// ---------------------------------------------------------------- 1) il tuo corpo
+// ---------------------------------------------------------------- dati dei check (esempio)
 const CHECK = [
   { w: 0, d: '03.08', peso: 88.0, bf: 20.1, vita: 92.0, torace: 109.0, braccio: 39.0, coscia: 62.5, polp: 39.6 },
   { w: 4, d: '31.08', peso: 86.6, bf: 18.8, vita: 90.0, torace: 108.2, braccio: 38.9, coscia: 61.9, polp: 39.5 },
@@ -347,65 +409,7 @@ function dataSett(w) {
   const d = new Date(2026, 7, 3 + Math.round(w * 7));
   return String(d.getDate()).padStart(2, '0') + '.' + String(d.getMonth() + 1).padStart(2, '0');
 }
-function scenaCorpo(u) {
-  u.innerHTML = `
-    <div class="testa"><div><div class="eyebrow">Corpo · check del 07.12</div><div class="tit">Il tuo corpo</div></div>
-      <button class="chip" id="cfr">Confronta 03.08</button></div>
-    <div class="vista" style="height:392px"><div class="tag" id="tagPro" style="opacity:0">Proiezione · tendenza, non promessa</div>
-      <div class="pose"><button data-a="0" class="on">Fronte</button><button data-a="1.5708">Lato</button><button data-a="3.1416">Retro</button></div></div>
-    <div class="sotto">
-      <div class="riga"><button class="play" id="play">▶</button><div style="flex:1">
-        <input type="range" id="w" min="0" max="${FINE_W}" step="0.05" value="${OGGI_W}">
-        <div class="linea"><span style="left:0;transform:none">03.08</span><span style="left:${OGGI_W / FINE_W * 100}%;color:var(--gold)">oggi</span><span style="right:0;left:auto;transform:none">+12 sett.</span></div>
-      </div></div>
-      <div class="riga spazia"><span class="num" id="quando" style="font-size:17px"></span><span class="piccolo" id="quandoS"></span></div>
-      <div class="cifre" id="cifre"></div>
-      <div class="piccolo">Proporzioni da peso, BF e circonferenze del check. Le foto stanno accanto, nella stessa posa.</div>
-    </div>`;
-  const ctx = monta($('.vista', u), { cam: [0, 1.15, 4.1], target: [0, 0.9, 0], gira: true, fermaGiro: true, polare: [0.6, 1.75] });
-  pedana(ctx.scene);
-  const mat = bronzo();
-  const matPro = new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 0.2, roughness: 0.4, transparent: true, opacity: 0.55, emissive: 0x3a2c08 });
-  const corpo = creaCorpo(() => mat); ctx.scene.add(corpo);
-  const matG = new THREE.MeshStandardMaterial({ color: 0x8e9be0, transparent: true, opacity: 0.22, depthWrite: false, emissive: 0x1a2050 });
-  const fantasma = creaCorpo(() => matG); fantasma.userData.aggiorna(CHECK[0]); fantasma.visible = false; fantasma.renderOrder = 2; ctx.scene.add(fantasma);
-  const sl = $('#w', u);
-  let w = OGGI_W, gioca = false, az = null;
-  const mostra = () => {
-    const m = misureA(w); corpo.userData.aggiorna(m);
-    const pro = w > OGGI_W + 0.01;
-    for (const p of corpo.userData.parti) p.material = pro ? matPro : mat;
-    $('#tagPro', u).style.opacity = pro ? 1 : 0;
-    $('#quando', u).textContent = w >= OGGI_W - 0.01 && w <= OGGI_W + 0.01 ? 'Oggi · 07.12' : (pro ? 'Fra ' + Math.round(w - OGGI_W) + ' sett. · ' : 'Settimana del ') + dataSett(w);
-    $('#quandoS', u).textContent = pro ? 'se continui così' : 'dal 03.08';
-    const z = CHECK[0];
-    const cella = (n, v, um, d, buono) => `<div><div class="d">${n}</div><div class="v">${v}<small> ${um}</small></div><div class="d ${buono ? 'buono' : ''}">${d}</div></div>`;
-    const dl = (c, dd = 1) => { const x = m[c] - z[c]; return (x > 0 ? '+' : x < 0 ? '−' : '') + it(Math.abs(x), dd); };
-    $('#cifre', u).innerHTML = cella('Peso', it(m.peso), 'kg', dl('peso'), m.peso < z.peso) + cella('BF', it(m.bf), '%', dl('bf'), m.bf < z.bf)
-      + cella('Vita', it(m.vita, 0), 'cm', dl('vita', 0), m.vita < z.vita) + cella('Braccio', it(m.braccio), 'cm', dl('braccio'), false);
-  };
-  sl.addEventListener('input', () => { w = +sl.value; gioca = false; $('#play', u).textContent = '▶'; mostra(); });
-  $('#play', u).addEventListener('click', () => { gioca = !gioca; if (gioca && w >= FINE_W - 0.1) w = 0; $('#play', u).textContent = gioca ? '❚❚' : '▶'; });
-  $('#cfr', u).addEventListener('click', (e) => { fantasma.visible = !fantasma.visible; e.target.classList.toggle('on', fantasma.visible); });
-  u.querySelectorAll('.pose button').forEach((b) => b.addEventListener('click', () => {
-    u.querySelectorAll('.pose button').forEach((x) => x.classList.toggle('on', x === b));
-    ctx.controls.autoRotate = false; az = +b.dataset.a;
-  }));
-  ctx.ticks.push((t, dt) => {
-    if (gioca) { w = Math.min(FINE_W, w + dt * 4.2); sl.value = w; mostra(); if (w >= FINE_W) { gioca = false; $('#play', u).textContent = '▶'; } }
-    if (az != null) {
-      const c = ctx.camera.position.clone().sub(ctx.controls.target); const sph = new THREE.Spherical().setFromVector3(c);
-      let d = az - sph.theta; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
-      sph.theta += d * Math.min(1, dt * 6); sph.phi = lerp(sph.phi, 1.35, Math.min(1, dt * 6));
-      ctx.camera.position.copy(ctx.controls.target).add(new THREE.Vector3().setFromSpherical(sph));
-      if (Math.abs(d) < 0.003) az = null;
-    }
-  });
-  mostra();
-  return ctx;
-}
-
-// ---------------------------------------------------------------- 2) mappa muscoli
+// ---------------------------------------------------------------- muscoli (dati di esempio)
 const MUSCOLI = {
   'Petto': { serie: 14, media: 13, ore: 20, es: ['Panca piana · 4×6 · 105 kg ▲', 'Croci ai cavi · 3×12 · 17,5 kg ='] },
   'Deltoidi': { serie: 12, media: 12, ore: 44, es: ['Military · 3×8 · 60 kg ▲', 'Alzate laterali · 4×15 · 12 kg ='] },
@@ -426,6 +430,442 @@ function coloreSerie(m) {
   return C(0x3d382c).lerp(C(0xead27a), clamp(m.serie / 16, 0, 1));
 }
 function coloreOre(o) { return C(o < 24 ? 0xe06060 : o < 48 ? 0xe0a030 : o < 72 ? 0xd4af37 : 0x5bc27a); }
+
+// ---------------------------------------------------------------- corpo ologramma
+/* Corpo maschile liscio generato dal codice: ellissoidi e capsule fusi con un'unione
+   morbida, superficie estratta da una griglia («surface nets»). Ogni pezzo sa a che
+   muscolo appartiene e quale misura lo fa crescere o calare: le misure del check
+   deformano il corpo punto per punto. */
+const REG = ['Base', ...Object.keys(MUSCOLI)];
+const MIS = ['torace', 'vita', 'braccio', 'coscia', 'polp'];
+const BLU = 0x3fa8ff, ORO = 0xf2c34e, VIOLA = 0xb07cff;
+const angZ = (a, b) => Math.atan2(b[0] - a[0], a[1] - b[1]);
+
+function pezziCorpo() {
+  const P = [];
+  const E = (c, r, o = {}) => P.push({ t: 'e', c, r, ...o, sim: o.sim ?? Math.abs(c[0]) > 1e-6 });
+  const K = (a, b, ra, rb, o = {}) => P.push({ t: 'c', a, b, ra, rb, ...o, sim: o.sim ?? (Math.abs(a[0]) + Math.abs(b[0]) > 1e-6) });
+  // articolazioni (lato destro), posa ad A
+  const S = [0.183, 1.445, -0.02], Gm = [0.27, 1.14, -0.035], W = [0.33, 0.89, -0.005];
+  const H = [0.088, 0.9, -0.005], Gi = [0.098, 0.5, 0.008], A = [0.104, 0.085, -0.03];
+  const br = { mis: 'braccio', nuc: { seg: [S, Gm] } }, co = { mis: 'coscia', nuc: { seg: [H, Gi] } }, po = { mis: 'polp', nuc: { seg: [Gi, A] } };
+  const to = { mis: 'torace', nuc: { asse: -0.01 } }, vi = { mis: 'vita', nuc: { asse: 0 } };
+  const aB = angZ(S, Gm), aA = angZ(Gm, W), aC = angZ(H, Gi), aG = angZ(Gi, A);
+  const dl = Math.hypot(W[0] - Gm[0], W[1] - Gm[1], W[2] - Gm[2]);
+  const lungo = (p, s) => [p[0] + (W[0] - Gm[0]) / dl * s, p[1] + (W[1] - Gm[1]) / dl * s, p[2] + (W[2] - Gm[2]) / dl * s];
+  // testa e collo (viso liscio)
+  E([0, 1.705, -0.008], [0.077, 0.097, 0.094], { k: 0.02 });
+  E([0, 1.64, 0.022], [0.06, 0.068, 0.068], { k: 0.035 });
+  E([0, 1.588, 0.056], [0.03, 0.024, 0.026], { k: 0.025 });
+  E([0.042, 1.6, 0.018], [0.03, 0.03, 0.05], { k: 0.03 });
+  E([0, 1.668, 0.094], [0.011, 0.022, 0.015], { rx: -0.35, k: 0.012 });
+  E([0, 1.712, 0.07], [0.052, 0.013, 0.022], { k: 0.018 });
+  E([0.077, 1.665, -0.004], [0.011, 0.028, 0.019], { k: 0.01 });
+  K([0, 1.5, -0.018], [0, 1.625, -0.005], 0.057, 0.052, { k: 0.03 });
+  K([0.02, 1.575, -0.035], [0.15, 1.468, -0.035], 0.033, 0.026, { k: 0.045, g: 'Dorso alto', mis: 'torace', gain: 0.5, nuc: { asse: -0.01 } });
+  // tronco
+  E([0, 1.33, -0.008], [0.158, 0.185, 0.118], { k: 0.06, ...to });
+  K([0, 1.455, -0.022], [0.17, 1.455, -0.022], 0.052, 0.05, { k: 0.05, ...to, gain: 0.6 });
+  E([0, 1.07, 0], [0.136, 0.13, 0.104], { k: 0.06, ...vi });
+  E([0, 0.935, -0.008], [0.15, 0.1, 0.11], { k: 0.06, ...vi, gain: 0.45 });
+  E([0.105, 1.29, -0.035], [0.065, 0.13, 0.075], { rz: -0.28, k: 0.05, g: 'Dorsali', ...to });
+  E([0.086, 1.385, 0.078], [0.086, 0.05, 0.03], { rz: 0.34, k: 0.065, g: 'Petto', ...to });
+  E([0, 1.135, 0.062], [0.068, 0.125, 0.038], { k: 0.045, g: 'Addome', ...vi });
+  for (const y of [1.215, 1.15, 1.085]) E([0.028, y, 0.092], [0.026, 0.028, 0.014], { k: 0.018, g: 'Addome', ...vi });
+  E([0.098, 1.06, 0.018], [0.032, 0.08, 0.065], { k: 0.04, g: 'Addome', ...vi });
+  E([0.034, 1.11, -0.082], [0.028, 0.13, 0.028], { k: 0.035, g: 'Lombari', ...vi });
+  E([0.06, 1.395, -0.088], [0.072, 0.085, 0.038], { k: 0.04, g: 'Dorso alto', ...to });
+  E([0.075, 0.88, -0.072], [0.083, 0.092, 0.068], { k: 0.045, g: 'Glutei', ...vi, gain: 0.35 });
+  E([0, 0.855, 0.012], [0.055, 0.05, 0.055], { k: 0.045 });
+  // braccia
+  E(somma(S, [0.022, -0.03, 0.012]), [0.056, 0.088, 0.058], { rz: aB + 0.1, k: 0.03, g: 'Deltoidi', ...br, gain: 0.6 });
+  E(somma(S, [0.008, -0.04, -0.04]), [0.045, 0.07, 0.035], { rz: aB, k: 0.03, g: 'Deltoide posteriore', ...br, gain: 0.6 });
+  K(S, Gm, 0.047, 0.037, { k: 0.03, ...br });
+  E(somma(mezzo(S, Gm, 0.55), [0, 0, 0.024]), [0.036, 0.085, 0.038], { rz: aB, k: 0.03, g: 'Bicipiti', ...br });
+  E(somma(mezzo(S, Gm, 0.42), [0.004, 0, -0.026]), [0.038, 0.1, 0.037], { rz: aB, k: 0.03, g: 'Tricipiti', ...br });
+  K(Gm, W, 0.04, 0.026, { k: 0.03 });
+  E(somma(mezzo(Gm, W, 0.28), [0.004, 0, 0.008]), [0.042, 0.075, 0.038], { rz: aA, k: 0.03 });
+  E(lungo(W, 0.055), [0.016, 0.048, 0.04], { rz: aA, k: 0.015 });
+  E(lungo(W, 0.14), [0.012, 0.05, 0.036], { rz: aA + 0.08, k: 0.012 });
+  K(somma(W, [0, -0.02, 0.03]), somma(lungo(W, 0.075), [-0.008, 0, 0.05]), 0.012, 0.009, { k: 0.012 });
+  // gambe
+  K(H, Gi, 0.082, 0.052, { k: 0.04, ...co });
+  E(somma(mezzo(H, Gi, 0.45), [0.008, 0, 0.032]), [0.058, 0.17, 0.05], { rz: aC, k: 0.04, g: 'Quadricipiti', ...co });
+  E(somma(mezzo(H, Gi, 0.5), [0.038, 0, 0]), [0.04, 0.15, 0.052], { rz: aC, k: 0.035, g: 'Quadricipiti', ...co });
+  E(somma(mezzo(H, Gi, 0.82), [-0.024, 0, 0.026]), [0.034, 0.055, 0.034], { k: 0.025, g: 'Quadricipiti', ...co });
+  E(somma(mezzo(H, Gi, 0.5), [0, 0, -0.038]), [0.052, 0.16, 0.045], { rz: aC, k: 0.035, g: 'Femorali', ...co });
+  E(somma(mezzo(H, Gi, 0.22), [-0.038, 0, 0]), [0.045, 0.1, 0.05], { k: 0.04, ...co });
+  E(somma(Gi, [0, 0, 0.022]), [0.04, 0.042, 0.035], { k: 0.025, ...co, gain: 0.3 });
+  K(Gi, A, 0.047, 0.03, { k: 0.03, ...po });
+  E(somma(mezzo(Gi, A, 0.27), [0.006, 0, -0.034]), [0.046, 0.1, 0.044], { rz: aG, k: 0.03, g: 'Polpacci', ...po });
+  E(somma(mezzo(Gi, A, 0.3), [-0.016, 0, -0.03]), [0.036, 0.09, 0.036], { rz: aG, k: 0.028, g: 'Polpacci', ...po });
+  E(somma(A, [0.004, -0.047, 0.058]), [0.04, 0.028, 0.105], { k: 0.025 });
+  E(somma(A, [0, -0.048, -0.022]), [0.03, 0.034, 0.034], { k: 0.02 });
+  // lato sinistro a specchio + preparazione
+  const specchio = (p) => {
+    const q = { ...p };
+    if (p.t === 'e') { q.c = [-p.c[0], p.c[1], p.c[2]]; q.rz = -(p.rz || 0); } else { q.a = [-p.a[0], p.a[1], p.a[2]]; q.b = [-p.b[0], p.b[1], p.b[2]]; }
+    if (p.nuc?.seg) q.nuc = { seg: p.nuc.seg.map((v) => [-v[0], v[1], v[2]]) };
+    return q;
+  };
+  const out = [];
+  for (const p of P) { out.push(p); if (p.sim) out.push(specchio(p)); }
+  for (const p of out) {
+    p.g ??= 'Base'; p.k ??= 0.03; p.gain ??= 1;
+    p.reg = REG.indexOf(p.g); p.mi = p.mis ? MIS.indexOf(p.mis) : -1;
+    const m = p.k * 1.3 + 0.012;
+    if (p.t === 'e') {
+      const cz = Math.cos(p.rz || 0), sz = Math.sin(p.rz || 0), cx = Math.cos(p.rx || 0), sx = Math.sin(p.rx || 0);
+      p.m = [cz, sz, 0, -sz * cx, cz * cx, sx, sz * sx, -cz * sx, cx];
+      const R = Math.max(...p.r) + m;
+      p.lo = p.c.map((v) => v - R); p.hi = p.c.map((v) => v + R);
+    } else {
+      p.ba = [p.b[0] - p.a[0], p.b[1] - p.a[1], p.b[2] - p.a[2]]; p.bb = p.ba[0] ** 2 + p.ba[1] ** 2 + p.ba[2] ** 2;
+      const R = Math.max(p.ra, p.rb) + m;
+      p.lo = [0, 1, 2].map((i) => Math.min(p.a[i], p.b[i]) - R); p.hi = [0, 1, 2].map((i) => Math.max(p.a[i], p.b[i]) + R);
+    }
+    if (p.nuc?.seg) { const [a, b] = p.nuc.seg; p.na = a; p.nb = [b[0] - a[0], b[1] - a[1], b[2] - a[2]]; p.nbb = p.nb[0] ** 2 + p.nb[1] ** 2 + p.nb[2] ** 2; }
+  }
+  return out;
+}
+function dPezzo(q, x, y, z) {
+  if (q.t === 'e') {
+    const dx = x - q.c[0], dy = y - q.c[1], dz = z - q.c[2], m = q.m, r = q.r;
+    const ax = (m[0] * dx + m[1] * dy + m[2] * dz) / r[0], ay = (m[3] * dx + m[4] * dy + m[5] * dz) / r[1], az = (m[6] * dx + m[7] * dy + m[8] * dz) / r[2];
+    const k0 = Math.sqrt(ax * ax + ay * ay + az * az);
+    const bx = ax / r[0], by = ay / r[1], bz = az / r[2], k1 = Math.sqrt(bx * bx + by * by + bz * bz);
+    return k1 > 1e-9 ? k0 * (k0 - 1) / k1 : -Math.min(r[0], r[1], r[2]);
+  }
+  const px = x - q.a[0], py = y - q.a[1], pz = z - q.a[2];
+  const h = clamp((px * q.ba[0] + py * q.ba[1] + pz * q.ba[2]) / q.bb, 0, 1);
+  const ex = px - q.ba[0] * h, ey = py - q.ba[1] * h, ez = pz - q.ba[2] * h;
+  return Math.sqrt(ex * ex + ey * ey + ez * ez) - (q.ra + (q.rb - q.ra) * h);
+}
+/** Superficie da un campo a griglia (dentro < 0): un vertice per cella, un quadrilatero per spigolo che cambia segno. */
+function superficie(F, nx, ny, nz, h, o) {
+  const vid = new Int32Array(nx * ny * nz).fill(-1), pos = [];
+  const co = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => [i & 1, (i >> 1) & 1, (i >> 2) & 1]);
+  const ed = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
+  const g = new Float32Array(8), sxy = nx * ny;
+  for (let z = 0; z < nz - 1; z++) for (let y = 0; y < ny - 1; y++) for (let x = 0; x < nx - 1; x++) {
+    const q = x + nx * y + sxy * z;
+    let mask = 0;
+    for (let i = 0; i < 8; i++) { const v = F[q + co[i][0] + nx * co[i][1] + sxy * co[i][2]]; g[i] = v; if (v < 0) mask |= 1 << i; }
+    if (mask === 0 || mask === 255) continue;
+    let sx = 0, sy = 0, sz = 0, n = 0;
+    for (const [a, b] of ed) {
+      const ga = g[a], gb = g[b];
+      if ((ga < 0) === (gb < 0)) continue;
+      const t = ga / (ga - gb);
+      sx += co[a][0] + (co[b][0] - co[a][0]) * t; sy += co[a][1] + (co[b][1] - co[a][1]) * t; sz += co[a][2] + (co[b][2] - co[a][2]) * t; n++;
+    }
+    vid[q] = pos.length / 3;
+    pos.push(o[0] + (x + sx / n) * h, o[1] + (y + sy / n) * h, o[2] + (z + sz / n) * h);
+  }
+  const ind = [];
+  const V = (x, y, z) => vid[x + nx * y + sxy * z];
+  const quad = (a, b, c, d, dentro) => { if (a < 0 || b < 0 || c < 0 || d < 0) return; if (dentro) ind.push(a, b, c, a, c, d); else ind.push(a, c, b, a, d, c); };
+  for (let z = 1; z < nz - 1; z++) for (let y = 1; y < ny - 1; y++) for (let x = 1; x < nx - 1; x++) {
+    const q = x + nx * y + sxy * z, f0 = F[q] < 0;
+    if (f0 !== (F[q + 1] < 0)) quad(V(x, y - 1, z - 1), V(x, y, z - 1), V(x, y, z), V(x, y - 1, z), f0);
+    if (f0 !== (F[q + nx] < 0)) quad(V(x - 1, y, z - 1), V(x - 1, y, z), V(x, y, z), V(x, y, z - 1), f0);
+    if (f0 !== (F[q + sxy] < 0)) quad(V(x - 1, y - 1, z), V(x, y - 1, z), V(x, y, z), V(x - 1, y, z), f0);
+  }
+  return { pos: new Float32Array(pos), ind: new Uint32Array(ind) };
+}
+/** Levigatura senza restringere (Taubin). */
+function liscia(pos, ind, giri = 2) {
+  const n = pos.length / 3, acc = new Float32Array(n * 3), cnt = new Float32Array(n);
+  for (let g = 0; g < giri * 2; g++) {
+    const l = g % 2 ? -0.53 : 0.5;
+    acc.fill(0); cnt.fill(0);
+    for (let t = 0; t < ind.length; t += 3) {
+      const a = ind[t], b = ind[t + 1], c = ind[t + 2];
+      for (let k = 0; k < 3; k++) {
+        const pa = pos[a * 3 + k], pb = pos[b * 3 + k], pc = pos[c * 3 + k];
+        acc[a * 3 + k] += pb + pc; acc[b * 3 + k] += pa + pc; acc[c * 3 + k] += pa + pb;
+      }
+      cnt[a] += 2; cnt[b] += 2; cnt[c] += 2;
+    }
+    for (let v = 0; v < n; v++) if (cnt[v]) for (let k = 0; k < 3; k++) pos[v * 3 + k] += l * (acc[v * 3 + k] / cnt[v] - pos[v * 3 + k]);
+  }
+}
+let BASE_OLO = null;
+function baseOlo() {
+  if (BASE_OLO) return BASE_OLO;
+  const t0 = performance.now();
+  const P = pezziCorpo();
+  const h = 0.0085, o = [-0.48, -0.012, -0.23];
+  const nx = Math.ceil(0.96 / h) + 1, ny = Math.ceil(1.85 / h) + 1, nz = Math.ceil(0.48 / h) + 1, sxy = nx * ny;
+  const F = new Float32Array(nx * ny * nz).fill(1);
+  for (const p of P) {
+    const i0 = Math.max(0, Math.floor((p.lo[0] - o[0]) / h)), i1 = Math.min(nx - 1, Math.ceil((p.hi[0] - o[0]) / h));
+    const j0 = Math.max(0, Math.floor((p.lo[1] - o[1]) / h)), j1 = Math.min(ny - 1, Math.ceil((p.hi[1] - o[1]) / h));
+    const k0 = Math.max(0, Math.floor((p.lo[2] - o[2]) / h)), k1 = Math.min(nz - 1, Math.ceil((p.hi[2] - o[2]) / h));
+    const k = p.k;
+    for (let z = k0; z <= k1; z++) {
+      const wz = o[2] + z * h;
+      for (let y = j0; y <= j1; y++) {
+        const wy = o[1] + y * h;
+        let q = i0 + nx * y + sxy * z;
+        for (let x = i0; x <= i1; x++, q++) {
+          const d = dPezzo(p, o[0] + x * h, wy, wz), a = F[q];
+          const hh = Math.max(k - Math.abs(a - d), 0) / k;
+          F[q] = Math.min(a, d) - hh * hh * k * 0.25;
+        }
+      }
+    }
+  }
+  const { pos, ind } = superficie(F, nx, ny, nz, h, o);
+  liscia(pos, ind, 2);
+  const tmp = new THREE.BufferGeometry();
+  tmp.setAttribute('position', new THREE.BufferAttribute(pos, 3)); tmp.setIndex(new THREE.BufferAttribute(ind, 1));
+  tmp.computeVertexNormals();
+  const nor = tmp.attributes.normal.array; tmp.dispose();
+  const n = pos.length / 3;
+  // a che muscolo appartiene ogni punto, e come si sposta quando cambiano le misure
+  const reg = new Float32Array(n), mor = new Float32Array(n * 15), dd = new Float32Array(P.length);
+  const REG_PET = REG.indexOf('Petto'), REG_DEL = REG.indexOf('Deltoidi'), REG_BIC = REG.indexOf('Bicipiti');
+  for (let v = 0; v < n; v++) {
+    const x = pos[v * 3], y = pos[v * 3 + 1], z = pos[v * 3 + 2];
+    let best = Infinity, bm = Infinity, bmi = -1;
+    for (let i = 0; i < P.length; i++) {
+      const d = dPezzo(P[i], x, y, z); dd[i] = d;
+      if (d < best) best = d;
+      if (P[i].reg > 0 && d < bm) { bm = d; bmi = i; }
+    }
+    reg[v] = bmi >= 0 && bm - best < 0.02 ? P[bmi].reg : 0;
+    // pettorale con la forma vera, non tondo: sopra la clavicola, al centro lo sterno,
+    // sotto un bordo dritto che sale verso l'ascella
+    const ax = Math.abs(x), davanti = z > 0.02 && nor[v * 3 + 2] > 0.05;
+    const petto = davanti && ax > 0.01 && ax < 0.178 && y < 1.452 && y > 1.302 + (ax - 0.01) * 0.45;
+    if (petto && reg[v] !== REG_DEL && reg[v] !== REG_BIC) reg[v] = REG_PET;
+    else if (!petto && reg[v] === REG_PET) reg[v] = 0;
+    let ws = 0; const b = v * 15;
+    for (let i = 0; i < P.length; i++) {
+      const e = dd[i] - best; if (e > 0.06) continue;
+      const w = Math.exp(-e / 0.012); ws += w;
+      const p = P[i]; if (p.mi < 0) continue;
+      let ox, oy, oz;
+      if (p.nuc.asse != null) { ox = x; oy = 0; oz = z - p.nuc.asse; } else {
+        const qx = x - p.na[0], qy = y - p.na[1], qz = z - p.na[2];
+        const t = clamp((qx * p.nb[0] + qy * p.nb[1] + qz * p.nb[2]) / p.nbb, 0, 1);
+        ox = qx - p.nb[0] * t; oy = qy - p.nb[1] * t; oz = qz - p.nb[2] * t;
+      }
+      const f = w * p.gain;
+      mor[b + p.mi * 3] += ox * f; mor[b + p.mi * 3 + 1] += oy * f; mor[b + p.mi * 3 + 2] += oz * f;
+    }
+    for (let k = 0; k < 15; k++) mor[b + k] /= ws;
+  }
+  // rete di punti e linee sulla superficie (stile ologramma)
+  const r = rnd(7), ord = Array.from({ length: n }, (_, i) => i);
+  for (let i = n - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [ord[i], ord[j]] = [ord[j], ord[i]]; }
+  const MIN = 0.034, cella = new Map(), punti = [];
+  const chiave = (ix, iy, iz) => ix + 1000 * iy + 1e6 * iz;
+  for (const v of ord) {
+    const x = pos[v * 3], y = pos[v * 3 + 1], z = pos[v * 3 + 2];
+    const ix = Math.floor(x / MIN) + 500, iy = Math.floor(y / MIN) + 10, iz = Math.floor(z / MIN) + 500;
+    let ok = true;
+    for (let a = -1; a <= 1 && ok; a++) for (let b2 = -1; b2 <= 1 && ok; b2++) for (let c = -1; c <= 1 && ok; c++) {
+      const l = cella.get(chiave(ix + a, iy + b2, iz + c)); if (!l) continue;
+      for (const u of l) if (Math.hypot(pos[u * 3] - x, pos[u * 3 + 1] - y, pos[u * 3 + 2] - z) < MIN) { ok = false; break; }
+    }
+    if (!ok) continue;
+    punti.push(v); const kk = chiave(ix, iy, iz); (cella.get(kk) || cella.set(kk, []).get(kk)).push(v);
+  }
+  const RL = 0.066, c2 = new Map(), linee = [], fatte = new Set();
+  for (const v of punti) { const kk = chiave(Math.floor(pos[v * 3] / RL) + 500, Math.floor(pos[v * 3 + 1] / RL) + 10, Math.floor(pos[v * 3 + 2] / RL) + 500); (c2.get(kk) || c2.set(kk, []).get(kk)).push(v); }
+  for (const v of punti) {
+    const x = pos[v * 3], y = pos[v * 3 + 1], z = pos[v * 3 + 2];
+    const ix = Math.floor(x / RL) + 500, iy = Math.floor(y / RL) + 10, iz = Math.floor(z / RL) + 500, vic = [];
+    for (let a = -1; a <= 1; a++) for (let b2 = -1; b2 <= 1; b2++) for (let c = -1; c <= 1; c++) {
+      for (const u of c2.get(chiave(ix + a, iy + b2, iz + c)) || []) {
+        if (u === v) continue;
+        const d = Math.hypot(pos[u * 3] - x, pos[u * 3 + 1] - y, pos[u * 3 + 2] - z);
+        // solo vicini sulla stessa parte (niente linee tra braccio e fianco)
+        if (d < RL && nor[u * 3] * nor[v * 3] + nor[u * 3 + 1] * nor[v * 3 + 1] + nor[u * 3 + 2] * nor[v * 3 + 2] > 0.35) vic.push([d, u]);
+      }
+    }
+    vic.sort((p, q) => p[0] - q[0]);
+    for (const [, u] of vic.slice(0, 3)) { const k = v < u ? v * 1e6 + u : u * 1e6 + v; if (fatte.has(k)) continue; fatte.add(k); linee.push(v, u); }
+  }
+  BASE_OLO = { n, pos, nor, ind, reg, mor, punti: new Uint32Array(punti), linee: new Uint32Array(linee), ms: performance.now() - t0, tri: ind.length / 3 };
+  return BASE_OLO;
+}
+function puntino() {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,.85)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+}
+function matOlo({ col = BLU, mappa = false, fantasma = false } = {}) {
+  return new THREE.ShaderMaterial({
+    uniforms: { uT: { value: 0 }, uCol: { value: C(col) }, uMix: { value: mappa ? 1 : 0 }, uSel: { value: -1 }, uOp: { value: fantasma ? 0.9 : 1 }, uScan: { value: fantasma ? 0 : 1 }, uFant: { value: fantasma ? 1 : 0 } },
+    vertexShader: `
+      attribute float aReg; attribute vec3 aCol; attribute float aDif; uniform float uSel;
+      varying vec3 vN; varying vec3 vV; varying float vY; varying float vS; varying vec3 vC; varying float vD;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vN = normalize(mat3(modelMatrix) * normal);
+        vV = normalize(cameraPosition - wp.xyz);
+        vY = position.y; vS = 1.0 - step(0.5, abs(aReg - uSel)); vC = aCol; vD = aDif;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }`,
+    fragmentShader: `
+      uniform vec3 uCol; uniform float uT; uniform float uMix; uniform float uOp; uniform float uScan; uniform float uFant;
+      varying vec3 vN; varying vec3 vV; varying float vY; varying float vS; varying vec3 vC; varying float vD;
+      void main() {
+        float f = 1.0 - abs(dot(normalize(vN), normalize(vV)));
+        float fr = pow(f, 2.3);
+        float riga = 0.86 + 0.14 * sin(vY * 420.0);
+        float sy = 0.92 + 0.9 * sin(uT * 0.55);
+        float banda = uScan * smoothstep(0.05, 0.0, abs(vY - sy));
+        vec3 base = mix(uCol, vC, uMix);
+        // il corpo di confronto si vede solo dove era più grande di oggi (oltre ~5 mm)
+        float vis = mix(1.0, smoothstep(0.004, 0.012, vD), uFant);
+        vec3 c = base * (mix(0.07, 0.26, uMix) + uFant * 0.35 + mix(1.3, 0.9, uMix) * fr) * riga * vis;
+        c += uCol * banda * 0.5;
+        // muscolo scelto: stesso colore, più acceso e pulsante
+        c = mix(c, base * (0.75 + 1.2 * fr) + 0.05, vS * (0.55 + 0.35 * sin(uT * 5.0)));
+        gl_FragColor = vec4(c * uOp, 1.0);
+      }`,
+    transparent: true, blending: THREE.AdditiveBlending, depthWrite: !fantasma,
+  });
+}
+/** Un corpo ologramma: superficie + rete di punti e linee. aggiorna(misure) lo deforma. */
+function creaOlo({ mappa = false, col = BLU, plexus = true, fantasma = false } = {}) {
+  const B = baseOlo(), g = new THREE.Group();
+  const geo = new THREE.BufferGeometry(), pos = new Float32Array(B.pos);
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(B.nor, 3));
+  geo.setAttribute('aReg', new THREE.BufferAttribute(B.reg, 1));
+  const colA = new THREE.BufferAttribute(new Float32Array(B.n * 3), 3); geo.setAttribute('aCol', colA);
+  const difA = new THREE.BufferAttribute(new Float32Array(B.n), 1); geo.setAttribute('aDif', difA);
+  geo.setIndex(new THREE.BufferAttribute(B.ind, 1));
+  geo.computeBoundingSphere();
+  const mat = matOlo({ col, mappa, fantasma });
+  const mesh = new THREE.Mesh(geo, mat); mesh.renderOrder = fantasma ? 3 : 0; g.add(mesh);
+  let pti = null, lin = null;
+  if (plexus) {
+    pti = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ size: 0.017, map: puntino(), color: C(col).lerp(C(0xffffff), 0.5), transparent: true, opacity: mappa ? 0.4 : 0.95, depthWrite: false, blending: THREE.AdditiveBlending }));
+    pti.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(B.punti.length * 3), 3));
+    lin = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: mappa ? 0.14 : 0.34, depthWrite: false, blending: THREE.AdditiveBlending }));
+    lin.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(B.linee.length * 3), 3));
+    pti.renderOrder = lin.renderOrder = 1; pti.frustumCulled = lin.frustumCulled = false;
+    g.add(pti, lin);
+  }
+  const rete = () => {
+    if (!plexus) return;
+    const pp = pti.geometry.attributes.position.array, lp = lin.geometry.attributes.position.array, N = B.nor, s = 0.0025;
+    B.punti.forEach((v, i) => { for (let c = 0; c < 3; c++) pp[i * 3 + c] = pos[v * 3 + c] + N[v * 3 + c] * s; });
+    B.linee.forEach((v, i) => { for (let c = 0; c < 3; c++) lp[i * 3 + c] = pos[v * 3 + c] + N[v * 3 + c] * s; });
+    pti.geometry.attributes.position.needsUpdate = true; lin.geometry.attributes.position.needsUpdate = true;
+  };
+  const REF = CHECK[CHECK.length - 1];
+  const aggiorna = (m) => {
+    const s = MIS.map((k) => m[k] / REF[k] - 1), b = B.pos, M = B.mor;
+    for (let v = 0; v < B.n; v++) {
+      const o = v * 15, j = v * 3;
+      let x = b[j], y = b[j + 1], z = b[j + 2];
+      for (let k = 0; k < 5; k++) { const f = s[k]; if (!f) continue; x += M[o + k * 3] * f; y += M[o + k * 3 + 1] * f; z += M[o + k * 3 + 2] * f; }
+      pos[j] = x; pos[j + 1] = y; pos[j + 2] = z;
+      if (fantasma) difA.array[v] = Math.hypot(x - b[j], y - b[j + 1], z - b[j + 2]);
+    }
+    geo.attributes.position.needsUpdate = true; difA.needsUpdate = true; rete();
+  };
+  const tinta = (c) => { mat.uniforms.uCol.value.set(c); if (plexus) { lin.material.color.set(c); pti.material.color.set(c).lerp(C(0xffffff), 0.5); } };
+  const colora = (f) => { const a = colA.array; for (let v = 0; v < B.n; v++) { const c = f(REG[B.reg[v]]); a[v * 3] = c.r; a[v * 3 + 1] = c.g; a[v * 3 + 2] = c.b; } colA.needsUpdate = true; };
+  rete();
+  return { g, mesh, mat, aggiorna, tinta, colora, tick: (t) => { mat.uniforms.uT.value = t; } };
+}
+/** Pedana ologramma: alone, griglia polare, archi che girano, pulviscolo che sale. */
+function pedanaOlo(scene, { col = BLU, x = 0, s = 1 } = {}) {
+  const g = new THREE.Group(); g.position.x = x; g.scale.setScalar(s); scene.add(g);
+  const c = document.createElement('canvas'); c.width = c.height = 128; const cx = c.getContext('2d');
+  const gr = cx.createRadialGradient(64, 64, 0, 64, 64, 64);
+  gr.addColorStop(0, 'rgba(90,180,255,.5)'); gr.addColorStop(0.5, 'rgba(40,120,255,.12)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  cx.fillStyle = gr; cx.fillRect(0, 0, 128, 128);
+  const alone = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.9), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  alone.rotation.x = -Math.PI / 2; alone.position.y = 0.001; g.add(alone);
+  const grid = new THREE.PolarGridHelper(0.85, 16, 6, 64, col, col);
+  grid.material.transparent = true; grid.material.opacity = 0.16; grid.material.depthWrite = false; grid.material.blending = THREE.AdditiveBlending; grid.position.y = 0.002; g.add(grid);
+  const archi = [];
+  for (const [r, l, o] of [[0.9, 1.4, 0], [0.9, 0.9, 2.6], [0.62, 2.2, 1.0], [0.62, 1.6, 4.2]]) {
+    const a = new THREE.Mesh(new THREE.RingGeometry(r, r + 0.012, 64, 1, o, l), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+    a.rotation.x = -Math.PI / 2; a.position.y = 0.004; g.add(a); archi.push(a);
+  }
+  const n = 240, pp = new Float32Array(n * 3), r = rnd(11);
+  for (let i = 0; i < n; i++) { const a = r() * 6.283, d = 0.3 + r() * 0.85; pp[i * 3] = Math.cos(a) * d; pp[i * 3 + 1] = r() * 2.1; pp[i * 3 + 2] = Math.sin(a) * d; }
+  const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(pp, 3));
+  g.add(new THREE.Points(pg, new THREE.PointsMaterial({ size: 0.012, map: puntino(), color: C(col).lerp(C(0xffffff), 0.4), transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending })));
+  return (t, dt) => {
+    archi.forEach((a, i) => { a.rotation.z += dt * (i % 2 ? -0.25 : 0.35); });
+    for (let i = 0; i < n; i++) { pp[i * 3 + 1] += dt * (0.04 + (i % 7) * 0.01); if (pp[i * 3 + 1] > 2.1) pp[i * 3 + 1] = 0; }
+    pg.attributes.position.needsUpdate = true;
+  };
+}
+function giraVerso(ctx, az, dt, phi) {
+  const c = ctx.camera.position.clone().sub(ctx.controls.target); const sph = new THREE.Spherical().setFromVector3(c);
+  let d = az - sph.theta; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
+  sph.theta += d * Math.min(1, dt * 6); if (phi != null) sph.phi = lerp(sph.phi, phi, Math.min(1, dt * 6));
+  ctx.camera.position.copy(ctx.controls.target).add(new THREE.Vector3().setFromSpherical(sph));
+  return Math.abs(d) < 0.003;
+}
+
+// ---------------------------------------------------------------- 1) il tuo corpo (ologramma)
+function scenaCorpo(u) {
+  u.innerHTML = `
+    <div class="testa"><div><div class="eyebrow">Corpo · check del 07.12</div><div class="tit">Il tuo corpo</div></div>
+      <button class="chip" id="cfr">Confronta 03.08</button></div>
+    <div class="vista" style="height:392px"><div class="tag" id="tagPro" style="opacity:0">Proiezione · tendenza, non promessa</div>
+      <div class="pose"><button data-a="0" class="on">Fronte</button><button data-a="1.5708">Lato</button><button data-a="3.1416">Retro</button></div></div>
+    <div class="sotto">
+      <div class="riga"><button class="play" id="play">▶</button><div style="flex:1">
+        <input type="range" id="w" min="0" max="${FINE_W}" step="0.05" value="${OGGI_W}">
+        <div class="linea"><span style="left:0;transform:none">03.08</span><span style="left:${OGGI_W / FINE_W * 100}%;color:var(--gold)">oggi</span><span style="right:0;left:auto;transform:none">+12 sett.</span></div>
+      </div></div>
+      <div class="riga spazia"><span class="num" id="quando" style="font-size:17px"></span><span class="piccolo" id="quandoS"></span></div>
+      <div class="cifre" id="cifre"></div>
+      <div class="piccolo">Proporzioni da BF e circonferenze del check. Le foto stanno accanto, nella stessa posa.</div>
+    </div>`;
+  const ctx = monta($('.vista', u), { cam: [0, 1.05, 3.9], target: [0, 0.9, 0], gira: true, giraVel: 0.9, fermaGiro: true, polare: [0.6, 1.75], bloom: true });
+  ctx.ticks.push(pedanaOlo(ctx.scene));
+  const corpo = creaOlo(); ctx.scene.add(corpo.g);
+  const fantasma = creaOlo({ col: VIOLA, plexus: false, fantasma: true });
+  fantasma.aggiorna(CHECK[0]); fantasma.g.visible = false; ctx.scene.add(fantasma.g);
+  const sl = $('#w', u);
+  let w = OGGI_W, gioca = false, az = null, pro = false;
+  const mostra = () => {
+    const m = misureA(w); corpo.aggiorna(m);
+    const p = w > OGGI_W + 0.01;
+    if (p !== pro) { pro = p; corpo.tinta(pro ? ORO : BLU); }
+    $('#tagPro', u).style.opacity = pro ? 1 : 0;
+    $('#quando', u).textContent = w >= OGGI_W - 0.01 && w <= OGGI_W + 0.01 ? 'Oggi · 07.12' : (pro ? 'Fra ' + Math.round(w - OGGI_W) + ' sett. · ' : 'Settimana del ') + dataSett(w);
+    $('#quandoS', u).textContent = pro ? 'se continui così' : 'dal 03.08';
+    const z = CHECK[0];
+    const cella = (n, v, um, d, buono) => `<div><div class="d">${n}</div><div class="v">${v}<small> ${um}</small></div><div class="d ${buono ? 'buono' : ''}">${d}</div></div>`;
+    const dl = (c, dd = 1) => { const x = m[c] - z[c]; return (x > 0 ? '+' : x < 0 ? '−' : '') + it(Math.abs(x), dd); };
+    $('#cifre', u).innerHTML = cella('Peso', it(m.peso), 'kg', dl('peso'), m.peso < z.peso) + cella('BF', it(m.bf), '%', dl('bf'), m.bf < z.bf)
+      + cella('Vita', it(m.vita, 0), 'cm', dl('vita', 0), m.vita < z.vita) + cella('Braccio', it(m.braccio), 'cm', dl('braccio'), false);
+  };
+  sl.addEventListener('input', () => { w = +sl.value; gioca = false; $('#play', u).textContent = '▶'; mostra(); });
+  $('#play', u).addEventListener('click', () => { gioca = !gioca; if (gioca && w >= FINE_W - 0.1) w = 0; $('#play', u).textContent = gioca ? '❚❚' : '▶'; });
+  $('#cfr', u).addEventListener('click', (e) => { fantasma.g.visible = !fantasma.g.visible; e.target.classList.toggle('on', fantasma.g.visible); });
+  u.querySelectorAll('.pose button').forEach((b) => b.addEventListener('click', () => {
+    u.querySelectorAll('.pose button').forEach((x) => x.classList.toggle('on', x === b));
+    ctx.controls.autoRotate = false; az = +b.dataset.a;
+  }));
+  ctx.ticks.push((t, dt) => {
+    corpo.tick(t); fantasma.tick(t);
+    if (gioca) { w = Math.min(FINE_W, w + dt * 4.2); sl.value = w; mostra(); if (w >= FINE_W) { gioca = false; $('#play', u).textContent = '▶'; } }
+    if (az != null && giraVerso(ctx, az, dt, 1.4)) az = null;
+  });
+  mostra();
+  return ctx;
+}
+
+// ---------------------------------------------------------------- 2) mappa muscoli (ologramma)
 function scenaMuscoli(u) {
   u.innerHTML = `
     <div class="testa"><div><div class="eyebrow">Muscoli · settimana 49</div><div class="tit">Mappa dei muscoli</div></div>
@@ -435,16 +875,13 @@ function scenaMuscoli(u) {
       <div class="riga" id="leg"></div>
       <div class="card" id="info"></div>
     </div>`;
-  const ctx = monta($('.vista', u), { cam: [0, 1.1, 3.9], target: [0, 0.92, 0], polare: [0.6, 1.75] });
-  pedana(ctx.scene);
-  const base = new THREE.MeshStandardMaterial({ color: 0x24221e, metalness: 0.1, roughness: 0.75 });
-  const mats = {};
-  const corpo = creaCorpo((g) => g === 'Base' ? base : (mats[g] ??= new THREE.MeshStandardMaterial({ metalness: 0.15, roughness: 0.45 })));
-  corpo.userData.aggiorna(CHECK[CHECK.length - 1]); ctx.scene.add(corpo);
-  ctx.pick = corpo.userData.parti.filter((p) => p.userData.gruppo !== 'Base');
+  const ctx = monta($('.vista', u), { cam: [0, 1.0, 3.8], target: [0, 0.9, 0], polare: [0.6, 1.75], bloom: { forza: 0.5, soglia: 0.28 } });
+  ctx.ticks.push(pedanaOlo(ctx.scene));
+  const corpo = creaOlo({ mappa: true }); ctx.scene.add(corpo.g);
+  ctx.pick = [corpo.mesh];
   let modo = 'serie', scelto = null, az = null;
   const colora = () => {
-    for (const [g, m] of Object.entries(mats)) m.color.copy(modo === 'serie' ? coloreSerie(MUSCOLI[g]) : coloreOre(MUSCOLI[g].ore));
+    corpo.colora((g) => g === 'Base' ? C(BLU).multiplyScalar(0.32) : modo === 'serie' ? coloreSerie(MUSCOLI[g]) : coloreOre(MUSCOLI[g].ore));
     $('#leg', u).innerHTML = modo === 'serie'
       ? `<span class="piccolo">0</span><div class="scala" style="background:linear-gradient(90deg,#3d382c,#ead27a)"></div><span class="piccolo">16+ serie</span><span class="piccolo" style="margin-left:8px"><b style="color:var(--amber)">●</b> sotto la tua media</span>`
       : `<span class="piccolo"><b style="color:var(--red)">●</b> &lt;24 h</span><span class="piccolo"><b style="color:var(--amber)">●</b> 24–48 h</span><span class="piccolo"><b style="color:var(--gold)">●</b> 48–72 h</span><span class="piccolo"><b style="color:var(--good)">●</b> oltre 72 h</span><span class="piccolo" style="margin-left:auto">dall'ultima volta</span>`;
@@ -460,23 +897,75 @@ function scenaMuscoli(u) {
     $('#info', u).innerHTML = `<div class="riga spazia"><b style="font-size:15px">${scelto}</b><span class="num ${m.serie < m.media * 0.7 ? 'attenz' : ''}" style="font-size:18px">${m.serie} serie <small class="muted">· media ${m.media}</small></span></div>
       <div class="piccolo">ultima volta ${m.ore} h fa</div>` + m.es.map((e) => `<div style="font-size:12.5px;margin-top:4px;color:#c9c4b9">${e}</div>`).join('');
   };
-  ctx.onPick = (h) => { scelto = h ? h.object.userData.gruppo : null; info(); };
+  ctx.onPick = (h) => {
+    const g = h ? REG[baseOlo().reg[h.face.a]] : null;
+    scelto = g && g !== 'Base' ? g : null;
+    corpo.mat.uniforms.uSel.value = scelto ? REG.indexOf(scelto) : -1; info();
+  };
   u.querySelectorAll('[data-m]').forEach((b) => b.addEventListener('click', () => {
     modo = b.dataset.m; u.querySelectorAll('[data-m]').forEach((x) => x.classList.toggle('on', x === b)); colora();
   }));
   u.querySelectorAll('.pose button').forEach((b) => b.addEventListener('click', () => {
     u.querySelectorAll('.pose button').forEach((x) => x.classList.toggle('on', x === b)); az = +b.dataset.a;
   }));
-  ctx.ticks.push((t, dt) => {
-    for (const [g, m] of Object.entries(mats)) m.emissive.setHex(g === scelto ? 0x6a5010 : 0x000000).multiplyScalar(g === scelto ? 0.6 + 0.4 * Math.sin(t * 5) : 1);
-    if (az != null) {
-      const c = ctx.camera.position.clone().sub(ctx.controls.target); const sph = new THREE.Spherical().setFromVector3(c);
-      let d = az - sph.theta; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
-      sph.theta += d * Math.min(1, dt * 6); ctx.camera.position.copy(ctx.controls.target).add(new THREE.Vector3().setFromSpherical(sph));
-      if (Math.abs(d) < 0.003) az = null;
-    }
-  });
+  ctx.ticks.push((t, dt) => { corpo.tick(t); if (az != null && giraVerso(ctx, az, dt)) az = null; });
   colora(); info();
+  return ctx;
+}
+
+// ---------------------------------------------------------------- 2b) mappa muscoli nel Cockpit (schermo PC)
+function scenaMuscoliPC(u) {
+  u.innerHTML = `
+    <div class="pc-testa"><div><div class="pc-ey">ALLENAMENTO · SETTIMANA 49 · 01.12 – 07.12</div><div class="pc-tit">Mappa dei muscoli</div></div>
+      <div class="pc-sw"><button class="on" data-m="serie">Serie</button><button data-m="ore">Recupero</button></div></div>
+    <div class="pc-corpo">
+      <div class="pc-card" id="lista"></div>
+      <div class="pc-vista vista"><span class="pc-lab" style="left:28%">FRONTE</span><span class="pc-lab" style="left:72%">RETRO</span><div class="pc-leg" id="leg"></div></div>
+      <div class="pc-card" id="dett"></div>
+    </div>`;
+  const ctx = monta($('.pc-vista', u), { cam: [0, 0.98, 3.55], target: [0, 0.9, 0], fov: 34, polare: [1.0, 1.85], azimut: [-0.6, 0.6], minD: 2.2, maxD: 5.5, bloom: { forza: 0.5, soglia: 0.28 } });
+  const fronte = creaOlo({ mappa: true }), retro = creaOlo({ mappa: true });
+  fronte.g.position.x = -0.47; retro.g.position.x = 0.47; retro.g.rotation.y = Math.PI;
+  ctx.scene.add(fronte.g, retro.g);
+  ctx.ticks.push(pedanaOlo(ctx.scene, { x: -0.47, s: 0.62 }), pedanaOlo(ctx.scene, { x: 0.47, s: 0.62 }));
+  ctx.pick = [fronte.mesh, retro.mesh];
+  let modo = 'serie', scelto = null;
+  const hex = (c) => '#' + c.getHexString();
+  const colMus = (m) => modo === 'serie' ? coloreSerie(m) : coloreOre(m.ore);
+  const disegna = () => {
+    for (const c of [fronte, retro]) { c.colora((g) => g === 'Base' ? C(BLU).multiplyScalar(0.32) : colMus(MUSCOLI[g])); c.mat.uniforms.uSel.value = scelto ? REG.indexOf(scelto) : -1; }
+    $('#lista', u).innerHTML = `<div class="pc-ey" style="margin-bottom:8px">${modo === 'serie' ? 'SERIE · MEDIA 8 SETT.' : 'ORE DALL\'ULTIMA VOLTA'}</div>` + Object.entries(MUSCOLI).map(([n, m]) => {
+      const sotto = modo === 'serie' && m.serie < m.media * 0.7;
+      const val = modo === 'serie' ? `${m.serie}<small>/${m.media}</small>` : `${m.ore}<small> h</small>`;
+      const larg = modo === 'serie' ? Math.min(100, m.serie / 18 * 100) : Math.min(100, m.ore / 96 * 100);
+      return `<button class="pc-r ${n === scelto ? 'on' : ''} ${sotto ? 'sotto' : ''}" data-g="${n}"><span>${n}</span><span class="num">${val}</span>
+        <span class="pc-b"><i style="width:${larg}%;background:${hex(colMus(m))}"></i>${modo === 'serie' ? `<em style="left:${m.media / 18 * 100}%"></em>` : ''}</span></button>`;
+    }).join('');
+    $('#lista', u).querySelectorAll('[data-g]').forEach((b) => b.addEventListener('click', () => { scelto = scelto === b.dataset.g ? null : b.dataset.g; disegna(); }));
+    $('#leg', u).innerHTML = modo === 'serie'
+      ? `<span>0</span><i class="pc-sc" style="background:linear-gradient(90deg,#3d382c,#ead27a)"></i><span>16+ serie</span><span style="margin-left:12px"><b style="color:#e0a030">●</b> sotto la tua media</span>`
+      : `<span><b style="color:#e06060">●</b> &lt;24 h</span><span><b style="color:#e0a030">●</b> 24–48 h</span><span><b style="color:#d4af37">●</b> 48–72 h</span><span><b style="color:#5bc27a">●</b> oltre 72 h</span>`;
+    const tot = Object.values(MUSCOLI).reduce((s, m) => s + m.serie, 0), totM = Object.values(MUSCOLI).reduce((s, m) => s + m.media, 0);
+    if (!scelto) {
+      const sotto = Object.entries(MUSCOLI).filter(([, m]) => m.serie < m.media * 0.7);
+      $('#dett', u).innerHTML = `<div class="pc-ey">SETTIMANA 49</div><div class="pc-big num">${tot}<small> serie</small></div><div class="pc-mut">media 8 settimane: ${totM}</div>
+        <div class="pc-ey" style="margin-top:18px">SOTTO LA TUA MEDIA</div>` + sotto.map(([n, m]) => `<div class="pc-riga"><span>${n}</span><span class="num" style="color:#e0a030">${m.serie} <small class="pc-mut">/ ${m.media}</small></span></div>`).join('')
+        + `<div class="pc-mut" style="margin-top:18px">Clicca un muscolo, sul corpo o nella lista.</div>`;
+      return;
+    }
+    const m = MUSCOLI[scelto];
+    $('#dett', u).innerHTML = `<div class="pc-ey">MUSCOLO</div><div class="pc-tit" style="font-size:20px">${scelto}</div>
+      <div class="pc-big num" style="${m.serie < m.media * 0.7 ? 'color:#e0a030' : ''}">${m.serie}<small> serie</small></div><div class="pc-mut">media 8 settimane: ${m.media} · ultima volta ${m.ore} h fa</div>
+      <div class="pc-ey" style="margin-top:18px">ESERCIZI DELLA SETTIMANA</div>` + m.es.map((e) => `<div class="pc-riga"><span>${e}</span></div>`).join('')
+      + `<button class="pc-x" id="chiudi">Chiudi</button>`;
+    $('#chiudi', u).addEventListener('click', () => { scelto = null; disegna(); });
+  };
+  ctx.onPick = (h) => { const g = h ? REG[baseOlo().reg[h.face.a]] : null; scelto = g && g !== 'Base' ? g : null; disegna(); };
+  u.querySelectorAll('[data-m]').forEach((b) => b.addEventListener('click', () => {
+    modo = b.dataset.m; u.querySelectorAll('[data-m]').forEach((x) => x.classList.toggle('on', x === b)); disegna();
+  }));
+  ctx.ticks.push((t) => { fronte.tick(t); retro.tick(t); });
+  disegna();
   return ctx;
 }
 
@@ -904,7 +1393,7 @@ function scenaRiepilogo(u) {
   return ctx;
 }
 
-// ---------------------------------------------------------------- 8) panorama dell'anno
+// ---------------------------------------------------------------- 8) panorama dell'anno (tre grafiche)
 function rnd(seed) { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
 const GIORNI = (() => {
   const r = rnd(42), out = [], ini = new Date(2026, 0, 1), fine = new Date(2026, 11, 7);
@@ -921,151 +1410,335 @@ const GIORNI = (() => {
   return out;
 })();
 const MESI = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'];
+const MESI_L = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
 const GSETT = ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab'];
-function scenaAnno(u) {
+const VAL = {
+  dieta: { n: 'Dieta', v: (g) => clamp((g.dieta - 0.45) / 0.55, 0, 1), c: (g) => g.dieta >= 0.88 ? 0xd4af37 : g.dieta >= 0.75 ? 0xe0a030 : 0xe06060,
+    leg: '<span class="piccolo"><b style="color:var(--gold)">■</b> 88 %+</span><span class="piccolo"><b style="color:var(--amber)">■</b> 75–88 %</span><span class="piccolo"><b style="color:var(--red)">■</b> sotto 75 %</span><span class="piccolo" style="margin-left:auto">altezza = aderenza</span>' },
+  sonno: { n: 'Sonno', v: (g) => clamp((g.sonno - 4.5) / 4.7, 0, 1), c: (g) => g.sonno >= 7 ? 0x8e9be0 : g.sonno >= 6 ? 0x5b6496 : 0xe0a030,
+    leg: '<span class="piccolo"><b style="color:var(--azzurro)">■</b> 7 h+</span><span class="piccolo"><b style="color:#5b6496">■</b> 6–7 h</span><span class="piccolo"><b style="color:var(--amber)">■</b> sotto 6 h</span><span class="piccolo" style="margin-left:auto">altezza = ore</span>' },
+  allena: { n: 'Allenamento', v: (g) => g.serie ? 0.3 + g.serie / 26 * 0.7 : 0.02, c: (g) => g.serie ? 0x5bc27a : 0x34322c,
+    leg: '<span class="piccolo"><b style="color:var(--good)">■</b> seduta</span><span class="piccolo"><b style="color:#4a4740">■</b> riposo</span><span class="piccolo" style="margin-left:auto">altezza = serie</span>' },
+};
+const dataIt = (d) => String(d.getDate()).padStart(2, '0') + '.' + String(d.getMonth() + 1).padStart(2, '0') + '.' + d.getFullYear();
+function cardGiorno(g) {
+  const hh = Math.floor(g.sonno), mm = Math.round((g.sonno - hh) * 60);
+  return `<div class="riga spazia"><b style="font-size:15px">${GSETT[g.d.getDay()]} ${dataIt(g.d)}</b><button class="chip" id="chiudi">✕</button></div>
+    <div class="cifre" style="grid-template-columns:repeat(3,1fr);margin-top:6px">
+    <div><div class="d">Dieta</div><div class="v ${g.dieta < 0.75 ? 'fuori' : g.dieta < 0.88 ? 'attenz' : ''}">${Math.round(g.dieta * 100)}<small> %</small></div></div>
+    <div><div class="d">Sonno</div><div class="v ${g.sonno < 6 ? 'attenz' : ''}">${hh}<small> h </small>${String(mm).padStart(2, '0')}</div></div>
+    <div><div class="d">Allenamento</div><div class="v">${g.serie ? g.serie + '<small> serie</small>' : '<small>riposo</small>'}</div><div class="d">${g.nome}</div></div></div>`;
+}
+function cardMedia(gg, tit) {
+  const media = (f) => gg.reduce((s, g) => s + f(g), 0) / gg.length;
+  return `<div class="eyebrow">${tit}</div><div class="cifre" style="grid-template-columns:repeat(3,1fr);margin-top:6px">
+    <div><div class="d">Dieta</div><div class="v">${Math.round(media((g) => g.dieta) * 100)}<small> %</small></div></div>
+    <div><div class="d">Sonno</div><div class="v">${it(media((g) => g.sonno))}<small> h</small></div></div>
+    <div><div class="d">Sedute</div><div class="v">${gg.filter((g) => g.serie).length}</div></div></div>`;
+}
+const VARIANTI = { a: 'Mattonelle', b: 'Paesaggio', c: 'Nastro' };
+const CAM_ANNO = {
+  a: { cam: [0, 4.3, 2.75], target: [0, 0, 0.12], fov: 40, minD: 1.6, maxD: 9, polare: [0.1, 1.3] },
+  b: { cam: [-0.1, 2.55, 2.25], target: [-0.08, 0, -1.4], fov: 42, minD: 1, maxD: 7, polare: [0.3, 1.45] },
+  c: { cam: [0, 2.35, 4.2], target: [0, 0.95, 0], fov: 40, minD: 1.4, maxD: 9, gira: true, giraVel: 0.45, fermaGiro: true },
+};
+function scenaAnno(u, v = 'a', met = 'dieta') {
   u.innerHTML = `
-    <div class="testa"><div><div class="eyebrow">01.01 – 07.12.2026 · un giro al mese</div><div class="tit">Il tuo 2026</div></div></div>
-    <div class="riga" style="padding:2px 16px 0" id="met"></div>
-    <div class="vista" style="height:392px"></div>
+    <div class="testa"><div><div class="eyebrow">01.01 – 07.12.2026 · tre grafiche da scegliere</div><div class="tit">Il tuo 2026</div></div></div>
+    <div class="riga" style="padding:4px 16px 0;gap:5px" id="var">${Object.entries(VARIANTI).map(([k, n]) => `<button class="chip ${k === v ? 'on' : ''}" data-v="${k}">${k}) ${n}</button>`).join('')}</div>
+    <div class="riga" style="padding:6px 16px 0;gap:5px" id="met"></div>
+    <div class="vista" style="height:352px"><div class="pose" id="extra"></div></div>
     <div class="sotto">
       <div class="riga" id="leg" style="flex-wrap:wrap"></div>
       <div class="card" id="info"></div>
     </div>`;
-  const ctx = monta($('.vista', u), { cam: [0, 6.0, 5.2], target: [0, 0, 0], fov: 38, minD: 2.5, maxD: 12, gira: true, giraVel: 0.35, fermaGiro: true, polare: [0.15, 1.35] });
-  const N = GIORNI.length;
-  const geo = new THREE.BoxGeometry(1, 1, 1); geo.translate(0, 0.5, 0);
-  const inst = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ roughness: 0.4, metalness: 0.15 }), N);
-  ctx.scene.add(inst); ctx.pick = [inst];
-  const posA = (i) => { const a = i / 30.44 * Math.PI * 2 - Math.PI / 2, r = 0.38 + i * 0.0052; return [Math.cos(a) * r, Math.sin(a) * r, a]; };
-  const disco = new THREE.Mesh(new THREE.CircleGeometry(2.3, 96), new THREE.MeshStandardMaterial({ color: 0x100f0d, roughness: 0.95 })); disco.rotation.x = -Math.PI / 2; disco.position.y = -0.002; ctx.scene.add(disco); ctx.pick.push(disco);
-  GIORNI.forEach((g, i) => { if (g.d.getDate() === 1) { const [x, z] = posA(i); const s = scritta(MESI[g.d.getMonth()], { colore: '#c9c4b9', alt: 0.17 }); const k = (0.38 + i * 0.0052 + 0.16) / (0.38 + i * 0.0052); s.position.set(x * k, 0.05, z * k); ctx.scene.add(s); } });
-  const oggiM = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.012, 8, 32), new THREE.MeshBasicMaterial({ color: 0xead27a }));
-  { const [x, z] = posA(N - 1); oggiM.position.set(x, 0.02, z); oggiM.rotation.x = Math.PI / 2; ctx.scene.add(oggiM); const s = scritta('oggi', { colore: '#ead27a', alt: 0.12 }); s.position.set(x, 0.34, z); ctx.scene.add(s); }
-  const M = {
-    dieta: { n: 'Dieta', h: (g) => 0.03 + g.dieta * 0.22, c: (g) => g.dieta >= 0.88 ? 0xd4af37 : g.dieta >= 0.75 ? 0xe0a030 : 0xe06060,
-      leg: '<span class="piccolo"><b style="color:var(--gold)">■</b> 88 %+</span><span class="piccolo"><b style="color:var(--amber)">■</b> 75–88 %</span><span class="piccolo"><b style="color:var(--red)">■</b> sotto 75 %</span><span class="piccolo" style="margin-left:auto">altezza = aderenza</span>' },
-    sonno: { n: 'Sonno', h: (g) => 0.03 + (g.sonno - 4.5) / 4.7 * 0.24, c: (g) => g.sonno >= 7 ? 0x8e9be0 : g.sonno >= 6 ? 0x5b6496 : 0xe0a030,
-      leg: '<span class="piccolo"><b style="color:var(--azzurro)">■</b> 7 h+</span><span class="piccolo"><b style="color:#5b6496">■</b> 6–7 h</span><span class="piccolo"><b style="color:var(--amber)">■</b> sotto 6 h</span><span class="piccolo" style="margin-left:auto">altezza = ore</span>' },
-    allena: { n: 'Allenamento', h: (g) => g.serie ? 0.06 + g.serie / 26 * 0.2 : 0.012, c: (g) => g.serie ? 0x5bc27a : 0x2a2824,
-      leg: '<span class="piccolo"><b style="color:var(--good)">■</b> seduta</span><span class="piccolo"><b style="color:#3a3833">■</b> riposo</span><span class="piccolo" style="margin-left:auto">altezza = serie</span>' },
-  };
-  let met = 'dieta', scelto = null;
-  const mx = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), ps = new THREE.Vector3(), col = new THREE.Color();
-  const altezza = GIORNI.map(() => 0.01);
-  const media = (f) => GIORNI.reduce((s, g) => s + f(g), 0) / GIORNI.length;
-  const riepilogo = () => {
-    const sedute = GIORNI.filter((g) => g.serie).length;
-    return `<div class="eyebrow">Media dell'anno · tocca un giorno</div><div class="cifre" style="grid-template-columns:repeat(3,1fr);margin-top:6px">
-      <div><div class="d">Dieta</div><div class="v">${Math.round(media((g) => g.dieta) * 100)}<small> %</small></div></div>
-      <div><div class="d">Sonno</div><div class="v">${it(media((g) => g.sonno))}<small> h</small></div></div>
-      <div><div class="d">Sedute</div><div class="v">${sedute}</div></div></div>`;
-  };
+  const ctx = monta($('.vista', u), CAM_ANNO[v]);
+  const info = $('#info', u);
+  const S = { ctx, u, met, sel: null };
+  S.scrivi = (html) => { info.innerHTML = html; const x = $('#chiudi', u); if (x) x.addEventListener('click', () => S.mostra(null)); };
+  S.mostra = (id) => { S.sel = id; S.scrivi(id == null ? cardMedia(GIORNI, "Media dell'anno · tocca un giorno") : cardGiorno(GIORNI[id])); };
+  const b = { a: annoMattonelle, b: annoPaesaggio, c: annoNastro }[v](S);
   const metti = (m) => {
-    met = m;
-    $('#met', u).innerHTML = Object.entries(M).map(([k, x]) => `<button class="chip ${k === m ? 'on' : ''}" data-k="${k}">${x.n}</button>`).join('');
-    $('#met', u).querySelectorAll('[data-k]').forEach((b) => b.addEventListener('click', () => metti(b.dataset.k)));
-    $('#leg', u).innerHTML = M[m].leg;
-    GIORNI.forEach((g, i) => inst.setColorAt(i, col.setHex(M[m].c(g))));
-    inst.instanceColor.needsUpdate = true;
+    S.met = m;
+    $('#met', u).innerHTML = Object.entries(VAL).map(([k, x]) => `<button class="chip ${k === m ? 'on' : ''}" data-k="${k}">${x.n}</button>`).join('');
+    $('#met', u).querySelectorAll('[data-k]').forEach((x) => x.addEventListener('click', () => metti(x.dataset.k)));
+    $('#leg', u).innerHTML = VAL[m].leg;
+    b.metti(m);
+  };
+  $('#var', u).querySelectorAll('[data-v]').forEach((x) => x.addEventListener('click', () => {
+    if (x.dataset.v === v) return;
+    smonta(); u.innerHTML = ''; att = scenaAnno(u, x.dataset.v, S.met);
+  }));
+  metti(met); S.mostra(null);
+  return ctx;
+}
+/** a) Calendario a mattonelle: un blocco per mese, una mattonella per giorno. */
+function annoMattonelle(S) {
+  const { ctx } = S, sc0 = ctx.scene;
+  const p = 0.115, gx = 0.2, gz = 0.3, NC = 3, bw = 7 * p, bd = 6 * p;
+  const W = NC * bw + (NC - 1) * gx, D = 4 * bd + 3 * gz;
+  const xz = (d) => {
+    const m = d.getMonth(), c = m % NC, r = Math.floor(m / NC);
+    const primo = (new Date(d.getFullYear(), m, 1).getDay() + 6) % 7, wd = (d.getDay() + 6) % 7, wr = Math.floor((primo + d.getDate() - 1) / 7);
+    return [-W / 2 + c * (bw + gx) + (wd + 0.5) * p, -D / 2 + r * (bd + gz) + (wr + 0.5) * p];
+  };
+  const piano = new THREE.Mesh(new THREE.PlaneGeometry(W + 0.5, D + 0.6), new THREE.MeshStandardMaterial({ color: 0x0f0e0c, roughness: 0.95 }));
+  piano.rotation.x = -Math.PI / 2; piano.position.set(0, -0.001, -0.05); sc0.add(piano);
+  const geo = new THREE.BoxGeometry(p * 0.82, 1, p * 0.82); geo.translate(0, 0.5, 0);
+  const N = GIORNI.length, pos = GIORNI.map((g) => xz(g.d));
+  const inst = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ roughness: 0.35, metalness: 0.25 }), N); sc0.add(inst);
+  const fut = []; for (let d = new Date(2026, 11, 8); d.getFullYear() === 2026; d.setDate(d.getDate() + 1)) fut.push(xz(d));
+  const instF = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: 0x24221e, roughness: 0.9 }), fut.length); sc0.add(instF);
+  const mx = new THREE.Matrix4(), q0 = new THREE.Quaternion(), ps = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color();
+  fut.forEach(([x, z], i) => { mx.compose(ps.set(x, 0, z), q0, sc.set(1, 0.006, 1)); instF.setMatrixAt(i, mx); });
+  MESI.forEach((n, m) => {
+    const s = scritta(n, { colore: '#c9c4b9', alt: 0.13 }); s.center.set(0, 0.5);
+    s.position.set(-W / 2 + (m % NC) * (bw + gx), 0.03, -D / 2 + Math.floor(m / NC) * (bd + gz) - 0.1); sc0.add(s);
+  });
+  const oggi = new THREE.Mesh(new THREE.TorusGeometry(p * 0.62, 0.008, 8, 32), new THREE.MeshBasicMaterial({ color: 0xead27a }));
+  oggi.rotation.x = Math.PI / 2; oggi.position.set(pos[N - 1][0], 0.01, pos[N - 1][1]); sc0.add(oggi);
+  const da = new Float32Array(N), a = new Float32Array(N).fill(0.004), verso = new Float32Array(N); let t0 = 0;
+  ctx.pick = [inst, piano];
+  ctx.onPick = (h) => {
+    let id = h && h.object === inst ? h.instanceId : null;
+    if (h && id == null) { let best = p * 0.75; pos.forEach(([x, z], i) => { const d = Math.hypot(x - h.point.x, z - h.point.z); if (d < best) { best = d; id = i; } }); }
+    S.mostra(id);
+  };
+  ctx.ticks.push((t) => {
+    for (let i = 0; i < N; i++) {
+      a[i] = lerp(da[i], verso[i], easeIO(clamp((t - t0 - i * 0.003) / 0.5, 0, 1)));
+      const s = i === S.sel ? 1.25 : 1;
+      mx.compose(ps.set(pos[i][0], 0, pos[i][1]), q0, sc.set(s, a[i] * s + (i === S.sel ? 0.03 : 0), s)); inst.setMatrixAt(i, mx);
+    }
+    inst.instanceMatrix.needsUpdate = true; oggi.scale.setScalar(1 + 0.18 * Math.sin(t * 4));
+  });
+  return { metti: (m) => {
+    for (let i = 0; i < N; i++) { da[i] = a[i]; verso[i] = 0.01 + VAL[m].v(GIORNI[i]) * 0.1; inst.setColorAt(i, col.setHex(VAL[m].c(GIORNI[i]))); }
+    inst.instanceColor.needsUpdate = true; t0 = ctx.t;
+  } };
+}
+/** b) Paesaggio: una cresta per mese, gennaio in fondo e dicembre davanti. */
+function annoPaesaggio(S) {
+  const { ctx } = S, sc0 = ctx.scene;
+  const X0 = -1.15, X1 = 1.15, DZ = 0.25, HM = 0.24;
+  const xDi = (dd) => X0 + (dd - 1) / 30 * (X1 - X0), zDi = (m) => -(11 - m) * DZ;
+  const perMese = MESI.map(() => []); GIORNI.forEach((g, i) => perMese[g.d.getMonth()].push(i));
+  const riempi = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+  const fondo = C(0x0d0c0a), cima = C(0x3a2f17);
+  const pav = new THREE.Mesh(new THREE.PlaneGeometry(3.3, 3.5), new THREE.MeshBasicMaterial({ color: 0x0c0b0a })); pav.rotation.x = -Math.PI / 2; pav.position.set(-0.1, -0.003, -1.3); sc0.add(pav);
+  MESI.forEach((n, m) => { const s = scritta(n, { colore: '#8f8a80', alt: 0.095 }); s.center.set(1, 0); s.position.set(X0 - 0.05, 0.004, zDi(m)); sc0.add(s); });
+  const punto = new THREE.Mesh(new THREE.SphereGeometry(0.02, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffffff })); punto.visible = false; sc0.add(punto);
+  const oggi = new THREE.Mesh(new THREE.SphereGeometry(0.018, 16, 12), new THREE.MeshBasicMaterial({ color: 0xead27a })); sc0.add(oggi);
+  let gruppi = [], t0 = 0;
+  const yDi = (i) => 0.012 + VAL[S.met].v(GIORNI[i]) * HM;
+  const costruisci = (met) => {
+    for (const gr of gruppi) { sc0.remove(gr); gr.children.forEach((o) => o.geometry.dispose()); gr.children[1].material.dispose(); }
+    gruppi = [];
+    perMese.forEach((ii, m) => {
+      if (!ii.length) return;
+      const pts = ii.map((i) => new THREE.Vector3(xDi(GIORNI[i].d.getDate()), 0.012 + VAL[met].v(GIORNI[i]) * HM, 0));
+      if (pts.length < 2) pts.push(pts[0].clone().add(new THREE.Vector3(0.001, 0, 0)));
+      const curva = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
+      const NS = ii.length * 5, camp = curva.getPoints(NS);
+      const sh = new THREE.Shape(); sh.moveTo(camp[0].x, 0); camp.forEach((q) => sh.lineTo(q.x, Math.max(0.004, q.y))); sh.lineTo(camp[camp.length - 1].x, 0); sh.closePath();
+      const sg = new THREE.ShapeGeometry(sh), sp = sg.attributes.position, sc2 = new Float32Array(sp.count * 3), cc2 = new THREE.Color();
+      // riempimento scuro che schiarisce verso la cresta
+      for (let k = 0; k < sp.count; k++) { cc2.copy(fondo).lerp(cima, clamp(sp.getY(k) / HM, 0, 1)); sc2[k * 3] = cc2.r; sc2[k * 3 + 1] = cc2.g; sc2[k * 3 + 2] = cc2.b; }
+      sg.setAttribute('color', new THREE.BufferAttribute(sc2, 3));
+      const fill = new THREE.Mesh(sg, riempi); fill.userData.mese = m;
+      const tubo = new THREE.TubeGeometry(curva, NS, 0.0065, 6, false);
+      const cc = new THREE.Color(), colA = new Float32Array(tubo.attributes.position.count * 3), tmp = new THREE.Vector3();
+      for (let s = 0; s <= NS; s++) {
+        const dd = Math.round((curva.getPointAt(s / NS, tmp).x - X0) / (X1 - X0) * 30) + 1;
+        let gi = ii[0], best = 99; for (const i of ii) { const e = Math.abs(GIORNI[i].d.getDate() - dd); if (e < best) { best = e; gi = i; } }
+        cc.setHex(VAL[met].c(GIORNI[gi]));
+        for (let j = 0; j <= 6; j++) { const k = (s * 7 + j) * 3; colA[k] = cc.r; colA[k + 1] = cc.g; colA[k + 2] = cc.b; }
+      }
+      tubo.setAttribute('color', new THREE.BufferAttribute(colA, 3));
+      const gr = new THREE.Group(); gr.add(fill, new THREE.Mesh(tubo, new THREE.MeshBasicMaterial({ vertexColors: true })));
+      gr.position.z = zDi(m); gr.scale.y = 0.001; gr.userData.m = m; sc0.add(gr); gruppi.push(gr);
+    });
+    ctx.pick = gruppi.map((g) => g.children[0]); t0 = ctx.t;
   };
   ctx.onPick = (h) => {
-    // il giorno toccato, o il piu' vicino al punto toccato sul disco (le colonnine sono sottili)
-    let id = h ? h.instanceId : null;
-    if (h && id == null) { let best = 0.16; GIORNI.forEach((_, i) => { const [x, z] = posA(i); const d = Math.hypot(x - h.point.x, z - h.point.z); if (d < best) { best = d; id = i; } }); }
-    if (id == null) { scelto = null; $('#info', u).innerHTML = riepilogo(); return; }
-    scelto = id; const g = GIORNI[scelto];
-    const dd = String(g.d.getDate()).padStart(2, '0') + '.' + String(g.d.getMonth() + 1).padStart(2, '0') + '.2026';
-    const hh = Math.floor(g.sonno), mm = Math.round((g.sonno - hh) * 60);
-    $('#info', u).innerHTML = `<div class="riga spazia"><b style="font-size:15px">${GSETT[g.d.getDay()]} ${dd}</b><button class="chip" id="chiudi">✕</button></div>
-      <div class="cifre" style="grid-template-columns:repeat(3,1fr);margin-top:6px">
-      <div><div class="d">Dieta</div><div class="v ${g.dieta < 0.75 ? 'fuori' : g.dieta < 0.88 ? 'attenz' : ''}">${Math.round(g.dieta * 100)}<small> %</small></div></div>
-      <div><div class="d">Sonno</div><div class="v ${g.sonno < 6 ? 'attenz' : ''}">${hh}<small> h </small>${String(mm).padStart(2, '0')}</div></div>
-      <div><div class="d">Allenamento</div><div class="v">${g.serie ? g.serie + '<small> serie</small>' : '<small>riposo</small>'}</div><div class="d">${g.nome}</div></div></div>`;
-    $('#chiudi', u).addEventListener('click', () => ctx.onPick(null));
+    if (!h) return S.mostra(null);
+    const m = h.object.userData.mese, dd = clamp(Math.round((h.point.x - X0) / (X1 - X0) * 30) + 1, 1, 31);
+    let id = null, best = 99; perMese[m].forEach((i) => { const e = Math.abs(GIORNI[i].d.getDate() - dd); if (e < best) { best = e; id = i; } });
+    S.mostra(id);
   };
-  ctx.ticks.push((t, dt) => {
-    for (let i = 0; i < N; i++) {
-      const g = GIORNI[i], [x, z, a] = posA(i);
-      const meta = M[met].h(g) * (i === scelto ? 1.25 : 1);
-      altezza[i] = lerp(altezza[i], meta, Math.min(1, dt * (3 + (i % 17) * 0.3)));
-      ps.set(x, 0, z); q.setFromAxisAngle(SU, -a); sc.set(0.058, altezza[i], 0.058);
-      mx.compose(ps, q, sc); inst.setMatrixAt(i, mx);
-    }
-    inst.instanceMatrix.needsUpdate = true;
-    oggiM.scale.setScalar(1 + 0.25 * Math.sin(t * 4));
+  ctx.ticks.push((t) => {
+    gruppi.forEach((g) => { g.scale.y = Math.max(0.001, easeIO(clamp((t - t0 - g.userData.m * 0.06) / 0.6, 0, 1))); });
+    const id = S.sel; punto.visible = id != null;
+    if (id != null) { const g = GIORNI[id]; punto.position.set(xDi(g.d.getDate()), yDi(id) * gruppi[g.d.getMonth()].scale.y, zDi(g.d.getMonth())); punto.scale.setScalar(1 + 0.3 * Math.sin(t * 6)); }
+    const l = GIORNI.length - 1; oggi.position.set(xDi(GIORNI[l].d.getDate()), yDi(l) * gruppi[11].scale.y, zDi(11)); oggi.scale.setScalar(1 + 0.3 * Math.sin(t * 4));
   });
-  metti('dieta'); ctx.onPick(null);
-  return ctx;
+  return { metti: costruisci };
+}
+/** c) Nastro del tempo: l'anno su una spirale; «Percorri» ci vola sopra fino a oggi. */
+function annoNastro(S) {
+  const { ctx, u } = S, sc0 = ctx.scene;
+  const N = GIORNI.length, R = 1.12, LARG = 0.15, H = 2.0, GIRI = 3;
+  const ang = (i) => i / 365 * GIRI * Math.PI * 2 + Math.PI / 2;
+  const P = (i, r = R, v = new THREE.Vector3()) => { const a = ang(i); return v.set(Math.cos(a) * r, i / 365 * H, Math.sin(a) * r); };
+  const SEG = 730, rp = new Float32Array((SEG + 1) * 6), rc = new Float32Array((SEG + 1) * 6), ri = [], v = new THREE.Vector3();
+  const cPass = C(0x2c2922), cFut = C(0x131210);
+  for (let s = 0; s <= SEG; s++) {
+    const i = s / 2, c = i <= N - 1 ? cPass : cFut;
+    [R - LARG / 2, R + LARG / 2].forEach((r, k) => { P(i, r, v); const o = (s * 2 + k) * 3; rp[o] = v.x; rp[o + 1] = v.y; rp[o + 2] = v.z; rc[o] = c.r; rc[o + 1] = c.g; rc[o + 2] = c.b; });
+    if (s < SEG) { const a = s * 2; ri.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  }
+  const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.BufferAttribute(rp, 3)); rg.setAttribute('color', new THREE.BufferAttribute(rc, 3)); rg.setIndex(ri); rg.computeVertexNormals();
+  const nastro = new THREE.Mesh(rg, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0.1, side: THREE.DoubleSide })); sc0.add(nastro);
+  const bp = []; for (let s = 0; s <= (N - 1) * 2; s++) bp.push(P(s / 2, R + LARG / 2 + 0.004));
+  sc0.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(bp), new THREE.LineBasicMaterial({ color: 0x8a6f30 })));
+  const asse = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, H + 0.3, 8), new THREE.MeshBasicMaterial({ color: 0x3a3833 })); asse.position.y = H / 2; sc0.add(asse);
+  const geo = new THREE.BoxGeometry(1, 1, 1); geo.translate(0, 0.5, 0);
+  const inst = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ roughness: 0.4, metalness: 0.2 }), N); sc0.add(inst);
+  GIORNI.forEach((g, i) => { if (g.d.getDate() !== 1) return; const s = scritta(MESI[g.d.getMonth()], { colore: '#c9c4b9', alt: 0.11 }); P(i, R + LARG / 2 + 0.16, s.position); s.position.y += 0.03; sc0.add(s); });
+  const oggi = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.008, 8, 32), new THREE.MeshBasicMaterial({ color: 0xead27a })); P(N - 1, R, oggi.position); oggi.rotation.x = Math.PI / 2; sc0.add(oggi);
+  const da = new Float32Array(N), a = new Float32Array(N).fill(0.004), verso = new Float32Array(N);
+  const mx = new THREE.Matrix4(), q = new THREE.Quaternion(), ps = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color(), Y = new THREE.Vector3(0, 1, 0);
+  let t0 = 0, giro = null, ritorno = null, meseGiro = -1;
+  const cam0 = { pos: ctx.camera.position.clone(), tgt: ctx.controls.target.clone(), minD: ctx.controls.minDistance };
+  ctx.pick = [inst, nastro];
+  ctx.onPick = (h) => {
+    if (giro) return;
+    let id = h && h.object === inst ? h.instanceId : null;
+    if (h && id == null) { let best = 0.12; for (let i = 0; i < N; i++) { const d = P(i, R, v).distanceTo(h.point); if (d < best) { best = d; id = i; } } }
+    S.mostra(id);
+  };
+  $('#extra', u).innerHTML = '<button id="perc" class="on">▶ Percorri</button>';
+  const btn = $('#perc', u);
+  const ferma = () => {
+    giro = null; ritorno = { t0: ctx.t, da: ctx.camera.position.clone(), daT: ctx.controls.target.clone() };
+    btn.textContent = '▶ Percorri'; meseGiro = -1; S.mostra(null);
+  };
+  btn.addEventListener('click', () => {
+    if (giro) return ferma();
+    ritorno = null; giro = { t0: ctx.t, da: ctx.camera.position.clone(), daT: ctx.controls.target.clone(), i: 0 };
+    ctx.controls.autoRotate = false; ctx.controls.enabled = false; ctx.controls.minDistance = 0.05; btn.textContent = '■ Ferma';
+  });
+  const DUR = 16, pos = new THREE.Vector3(), tgt = new THREE.Vector3(), su = new THREE.Vector3(0, 0.32, 0), su2 = new THREE.Vector3(0, 0.1, 0);
+  ctx.ticks.push((t) => {
+    if (giro) {
+      const k = (t - giro.t0) / DUR;
+      if (k >= 1) ferma(); else {
+        const i = k * (N - 1); giro.i = i;
+        // dal centro della spirale, guardando il nastro che passa
+        P(i - 25, 0.3, pos).add(su); P(i + 5, R, tgt).add(su2);
+        const e = easeIO(clamp((t - giro.t0) / 1.2, 0, 1));
+        ctx.camera.position.lerpVectors(giro.da, pos, e); ctx.controls.target.lerpVectors(giro.daT, tgt, e);
+        const m = GIORNI[Math.round(i)].d.getMonth();
+        if (m !== meseGiro) { meseGiro = m; S.sel = null; S.scrivi(cardMedia(GIORNI.filter((g) => g.d.getMonth() === m), `Percorri · ${MESI_L[m]} 2026`)); }
+      }
+    }
+    if (ritorno) {
+      const e = easeIO(clamp((t - ritorno.t0) / 1.4, 0, 1));
+      ctx.camera.position.lerpVectors(ritorno.da, cam0.pos, e); ctx.controls.target.lerpVectors(ritorno.daT, cam0.tgt, e);
+      if (e >= 1) { ritorno = null; ctx.controls.enabled = true; ctx.controls.minDistance = cam0.minD; }
+    }
+    for (let i = 0; i < N; i++) {
+      a[i] = lerp(da[i], verso[i], easeIO(clamp((t - t0 - i * 0.003) / 0.5, 0, 1)));
+      const vicino = giro ? Math.max(0, 1 - Math.abs(i - giro.i) / 5) : 0;
+      const s = (1 + 0.4 * vicino) * (i === S.sel ? 1.3 : 1);
+      P(i, R, ps); q.setFromAxisAngle(Y, -ang(i) - Math.PI / 2); mx.compose(ps, q, sc.set(0.034, a[i] * s, 0.1)); inst.setMatrixAt(i, mx);
+    }
+    inst.instanceMatrix.needsUpdate = true; oggi.scale.setScalar(1 + 0.2 * Math.sin(t * 4));
+  });
+  return { metti: (m) => {
+    for (let i = 0; i < N; i++) { da[i] = a[i]; verso[i] = 0.012 + VAL[m].v(GIORNI[i]) * 0.26; inst.setColorAt(i, col.setHex(VAL[m].c(GIORNI[i]))); }
+    inst.instanceColor.needsUpdate = true; t0 = ctx.t;
+  } };
 }
 
 // ---------------------------------------------------------------- schede
 const SCENE = [
-  { n: 'Il tuo corpo', f: scenaCorpo, note: [
-    '<b>Cosa:</b> un manichino con le tue proporzioni (peso, BF, vita, torace, braccio, coscia, polpaccio) dal primo check a oggi.',
-    '<b>La linea del tempo</b> lo fa cambiare; oltre «oggi» c\'è la tendenza delle ultime 10 settimane, che rallenta. In oro trasparente: è una tendenza, non una promessa.',
-    '<b>Confronta</b> mette sopra il corpo del primo check, in azzurro.',
-    '<b>Fronte / Lato / Retro</b> = le pose delle foto del check, da mettere accanto.',
+  { num: '1', n: 'Il tuo corpo', f: scenaCorpo, note: [
+    '<b>Nuovo:</b> corpo maschile liscio, in stile ologramma azzurro, con punti e linee sulla superficie. Il viso resta liscio.',
+    '<b>Cosa:</b> le tue proporzioni dal primo check a oggi: vita, torace, braccio, coscia e polpaccio deformano il corpo punto per punto.',
+    '<b>La linea del tempo</b> lo fa cambiare; oltre «oggi» c\'è la tendenza delle ultime 10 settimane, che rallenta. Il corpo diventa oro: è una tendenza, non una promessa.',
+    '<b>Confronta</b> mette sopra il corpo del 03.08 in viola: si vede solo dove era più grande (qui la vita).',
+    '<b>Fronte / Lato / Retro</b> = le pose delle foto del check.',
     '<b>Dove:</b> Corpo nell\'app e Check fisico nel Cockpit.',
   ] },
-  { n: 'Mappa muscoli', f: scenaMuscoli, note: [
-    '<b>Cosa:</b> lo stesso corpo, con i muscoli colorati per serie della settimana. In ambra quelli sotto la tua media di 8 settimane.',
+  { num: '2', n: 'Mappa muscoli', f: scenaMuscoli, note: [
+    '<b>Nuovo:</b> stesso corpo ologramma; i muscoli si accendono di colore.',
+    '<b>Serie:</b> più è chiaro, più serie nella settimana. In ambra quelli sotto la tua media di 8 settimane.',
     '<b>Recupero:</b> le ore dall\'ultima volta che hai allenato quel muscolo.',
-    '<b>Tocca un muscolo</b>: serie, media, esercizi della settimana e come sono andati (▲ ▼ =).',
+    '<b>Tocca un muscolo</b>: si illumina; sotto serie, media, esercizi della settimana e come sono andati (▲ ▼ =).',
     'Solo dati: non dice cosa fare in allenamento.',
-    '<b>Dove:</b> Allenamento, sotto le sedute della settimana.',
+    '<b>Dove:</b> Allenamento, sotto le sedute della settimana. Versione PC nella scheda 2b.',
   ] },
-  { n: 'Esami', f: scenaEsami, note: [
+  { num: '2b', n: 'Muscoli · Cockpit', f: scenaMuscoliPC, pc: true, note: [
+    '<b>Cosa:</b> la mappa dei muscoli nel Cockpit, su schermo largo: corpo davanti e dietro insieme.',
+    '<b>A sinistra</b> la lista dei muscoli con le barre (la tacca bianca = la tua media); <b>a destra</b> il dettaglio.',
+    '<b>Clicca</b> un muscolo sul corpo o nella lista: si illumina su tutti e due i corpi.',
+    '<b>Dove:</b> Cockpit, pagina Allenamento.',
+  ] },
+  { num: '3', n: 'Esami', f: scenaEsami, note: [
     '<b>Cosa:</b> il corpo trasparente con gli organi; si accendono in rosso quelli con valori fuori range.',
     '<b>Il sangue scorre</b> dal cuore a testa, mani e piedi: rosso acceso se ematocrito o emoglobina sono alti.',
     '<b>Tocca un organo</b> (o un nome): valori, riferimento e gli ultimi 3 esami.',
     'Solo da guardare: nessun consiglio, i valori li valuta il medico.',
     '<b>Dove:</b> EMATIC nel Cockpit.',
   ] },
-  { n: 'Aggiusta animato', f: scenaAggiusta, note: [
+  { num: '4', n: 'Aggiusta animato', f: scenaAggiusta, note: [
     '<b>Cosa:</b> «Aggiusta la giornata» fatto vedere: ogni pasto è una colonna di carbo, proteine e grassi.',
     '<b>I blocchi dei pasti saltati volano</b> sugli altri pasti con le regole vere: carbo prima al peri (Post più del Pre), proteine ai pasti e al pasto in più, grassi mai nel peri.',
     'Alla fine il totale torna uguale al piano.',
     '<b>Dove:</b> nell\'anteprima di «Aggiusta la giornata», sopra i numeri, prima di Conferma.',
   ] },
-  { n: 'Bilanciere', f: scenaBilanciere, note: [
+  { num: '5', n: 'Bilanciere', f: scenaBilanciere, note: [
     '<b>Cosa:</b> il massimale stimato di ogni esercizio chiave, fatto con i dischi veri (colori da gara).',
     '<b>Record:</b> il disco nuovo entra con scintille e la scritta RECORD. Prova «Simula un record».',
     'Sotto, la linea delle ultime 10 settimane.',
     '<b>Dove:</b> Allenamento (pagina esercizio) e a fine seduta quando c\'è un record.',
   ] },
-  { n: 'Cuore', f: scenaCuore, note: [
+  { num: '6', n: 'Cuore', f: scenaCuore, note: [
     '<b>Cosa:</b> il cuore batte al ritmo della fascia Bluetooth del Cardio (qui simulato).',
     '<b>L\'anello</b> ha le 5 zone: si accende quella in cui sei; le onde partono a ogni battito.',
     'Sotto: grafico degli ultimi minuti colorato per zona e tempo passato in ogni zona.',
     '<b>Dove:</b> Cardio, al posto del numero da solo durante il Live BPM.',
   ] },
-  { n: 'Riepilogo check-in', f: scenaRiepilogo, note: [
+  { num: '7', n: 'Riepilogo check-in', f: scenaRiepilogo, note: [
     '<b>Cosa:</b> ogni domenica un riepilogo a storie di 25 secondi: peso, dieta, allenamento, sonno, reportino.',
     'Tocca a destra per andare avanti, a sinistra per tornare.',
     '<b>Dove:</b> app (Oggi, la domenica) e Cockpit, dopo il check-in.',
   ] },
-  { n: 'Panorama anno', f: scenaAnno, note: [
-    '<b>Cosa:</b> tutti i giorni del 2026 su una spirale, un giro al mese. Altezza e colore = dieta, sonno o allenamento.',
-    'Si vedono a colpo d\'occhio i periodi buoni e quelli storti (qui: vacanza di agosto e Pasqua).',
+  { num: '8', n: 'Panorama anno', f: scenaAnno, note: [
+    '<b>Nuovo:</b> tre grafiche da confrontare, con i tasti a, b, c. Dimmi quale tenere.',
+    '<b>a) Mattonelle:</b> il calendario dell\'anno, un blocco per mese; ogni giorno è una mattonella alta quanto il valore.',
+    '<b>b) Paesaggio:</b> una cresta per mese, gennaio in fondo e dicembre davanti: i giorni storti sono le valli.',
+    '<b>c) Nastro:</b> l\'anno su un nastro a spirale; «Percorri» ci vola sopra da gennaio a oggi, mese per mese.',
     '<b>Tocca un giorno</b>: dieta, sonno e seduta di quel giorno.',
     '<b>Dove:</b> Cockpit, nel Cruscotto (sul PC rende di più).',
   ] },
 ];
 let corrente = -1;
+function scalaPC() {
+  const out = $('#pcout'), w = $('.palco').clientWidth, s = Math.min(1, w / 1000);
+  $('#pcwrap').style.transform = s < 1 ? `scale(${s})` : '';
+  out.style.height = (640 * s) + 'px';
+}
 function apri(i) {
   if (i === corrente) return;
   corrente = i; smonta();
   document.querySelectorAll('#schede button').forEach((b, j) => b.classList.toggle('on', j === i));
-  $('#spTit').textContent = (i + 1) + '. ' + SCENE[i].n;
+  $('#spTit').textContent = SCENE[i].num + '. ' + SCENE[i].n;
   $('#spNote').innerHTML = SCENE[i].note.map((x) => `<li>${x}</li>`).join('');
-  const u = $('#utile'); u.innerHTML = '';
-  att = SCENE[i].f(u);
-  history.replaceState(null, '', '#' + (i + 1));
+  const pc = !!SCENE[i].pc;
+  $('.tel').style.display = pc ? 'none' : '';
+  $('#pcout').style.display = pc ? '' : 'none';
+  $('#utile').innerHTML = ''; $('#utilePC').innerHTML = '';
+  if (pc) scalaPC();
+  att = SCENE[i].f(pc ? $('#utilePC') : $('#utile'));
+  history.replaceState(null, '', '#' + SCENE[i].num);
 }
-$('#schede').innerHTML = SCENE.map((s, i) => `<button>${i + 1}. ${s.n}</button>`).join('');
+window.addEventListener('resize', () => { if (SCENE[corrente]?.pc) scalaPC(); });
+$('#schede').innerHTML = SCENE.map((s) => `<button>${s.num}. ${s.n}</button>`).join('');
 document.querySelectorAll('#schede button').forEach((b, i) => b.addEventListener('click', () => apri(i)));
 await document.fonts.ready;
-apri(clamp((parseInt(location.hash.slice(1)) || 1) - 1, 0, SCENE.length - 1));
+apri(Math.max(0, SCENE.findIndex((s) => s.num === location.hash.slice(1))));
 ciclo();
 </script>
 </body>
