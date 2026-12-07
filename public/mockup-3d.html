@@ -137,7 +137,7 @@
 <div class="intro">
   <div class="ey">Mockup · 07.12.2026</div>
   <h1>Scena 3D: 8 idee · 2ª versione</h1>
-  <p>Una scheda per idea. Trascina per girare, pizzica per avvicinarti, tocca per i dettagli. <b>Dati di esempio, non i tuoi.</b> Nuovi: corpo umano vero (1, 2, 2b), anno sul nastro (8).</p>
+  <p>Una scheda per idea. Trascina per girare, pizzica per avvicinarti, tocca per i dettagli. <b>Dati di esempio, non i tuoi.</b> Nuovi: organi veri (3, 6), muscoli veri (2), corpo vero anche nel riepilogo (7), luce da studio (5). <span style="opacity:.7;font-size:12px;display:block;margin-top:4px">Crediti: organi e muscoli da <a href="https://www.z-anatomy.com" style="color:inherit">Z-Anatomy</a> (CC BY-SA 4.0), basato su BodyParts3D © The Database Center for Life Science (CC BY-SA 2.1 JP), alleggeriti e spostati nel corpo; corpo da MakeHuman (CC0); luce e pavimento da Poly Haven (CC0).</span></p>
 </div>
 <div class="schede" id="schede"></div>
 <div class="palco">
@@ -156,6 +156,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -286,97 +287,8 @@ function scritta(txt, { colore = '#f3f1ec', peso = 600, alt = 0.1, font = 'Figtr
   s.scale.set(alt * w / 76, alt, 1); return s;
 }
 
-// ---------------------------------------------------------------- il corpo
-/* Manichino stilizzato: tronco al tornio + capsule + ellissoidi per i muscoli.
-   Le misure (vita, torace, braccio, coscia, polpaccio in cm, BF %) lo deformano. */
-const SF = new THREE.SphereGeometry(1, 32, 20);
-SF.userData.condivisa = true;
-function parametri(m) {
-  const kz = 0.68;
-  const vita = m.vita / 100 / (Math.PI * (1 + kz));
-  const torace = m.torace / 100 / (Math.PI * (1 + 0.66));
-  return {
-    vita, torace, spalle: torace * 0.9 + 0.012, fianchi: vita * 1.07 + 0.012, kz,
-    rBr: m.braccio / 100 / (2 * Math.PI), rCo: m.coscia / 100 / (2 * Math.PI), rPo: m.polp / 100 / (2 * Math.PI), bf: m.bf,
-  };
-}
+// ---------------------------------------------------------------- utili
 const v3 = (a) => new THREE.Vector3(...a);
-const mezzo = (a, b, k = 0.5) => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)];
-const somma = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
-function scheletro(p) {
-  const S = [p.spalle, 1.445, 0], E = [p.spalle + 0.045, 1.17, -0.015], W = [p.spalle + 0.085, 0.925, 0.02];
-  const H = [0.09, 0.9, 0], K = [0.1, 0.5, 0.012], A = [0.1, 0.085, -0.01];
-  return { S, E, W, H, K, A };
-}
-function creaCorpo(matDi) {
-  const g = new THREE.Group();
-  const parti = [];
-  const add = (gruppo, tipo, f, simm = true) => {
-    for (const lato of simm ? [1, -1] : [1]) {
-      const mesh = new THREE.Mesh(tipo === 'ell' ? SF : new THREE.BufferGeometry(), matDi(gruppo));
-      mesh.userData = { gruppo, tipo, f, lato }; g.add(mesh); parti.push(mesh);
-    }
-  };
-  add('Base', 'torso', null, false);
-  const def = (p) => clamp(1 + (18 - p.bf) * 0.018, 0.85, 1.25);
-  // scheletro e pelle
-  add('Base', 'caps', (p) => ({ a: [0, 1.49, 0], b: [0, 1.6, 0.005], r: 0.056 }), false);
-  add('Base', 'ell', () => ({ c: [0, 1.685, 0.008], s: [0.088, 0.112, 0.1] }), false);
-  add('Base', 'caps', (p, k) => ({ a: k.S, b: k.E, r: p.rBr * 0.8 }));
-  add('Base', 'caps', (p, k) => ({ a: k.E, b: k.W, r: p.rBr * 0.78 }));
-  add('Base', 'ell', (p, k) => ({ c: somma(k.W, [0.01, -0.075, 0]), s: [0.032, 0.068, 0.022] }));
-  add('Base', 'caps', (p, k) => ({ a: k.H, b: k.K, r: p.rCo * 0.88 }));
-  add('Base', 'caps', (p, k) => ({ a: k.K, b: k.A, r: p.rPo * 0.8 }));
-  add('Base', 'ell', (p, k) => ({ c: [0.1, 0.035, 0.045], s: [0.045, 0.035, 0.115] }));
-  // muscoli
-  add('Deltoidi', 'ell', (p, k) => ({ c: somma(k.S, [0.022, -0.035, 0.008]), s: [0.06, 0.095, 0.068], rz: 0.18 }));
-  add('Deltoide posteriore', 'ell', (p, k) => ({ c: somma(k.S, [0.012, -0.04, -0.042]), s: [0.045, 0.07, 0.035], rz: 0.18 }));
-  add('Petto', 'ell', (p) => ({ c: [0.078, 1.33, p.torace * p.kz * 0.8], s: [0.1, 0.066, 0.034 * def(p)], rz: -0.12 }));
-  add('Dorso alto', 'ell', (p) => ({ c: [0.062, 1.39, -p.torace * p.kz * 0.8], s: [0.08, 0.095, 0.034 * def(p)] }));
-  add('Dorso alto', 'ell', () => ({ c: [0.055, 1.485, -0.02], s: [0.08, 0.042, 0.045] }));
-  add('Dorsali', 'ell', (p) => ({ c: [p.torace * 0.74, 1.25, -0.03], s: [0.05, 0.14, 0.075], rz: 0.14 }));
-  add('Lombari', 'ell', (p) => ({ c: [0.035, 1.06, -p.vita * 0.68 * 0.86], s: [0.032, 0.085, 0.028] }));
-  add('Addome', 'ell', (p) => ({ c: [0, 1.14, p.vita * p.kz * 0.76], s: [0.082, 0.135, 0.028 + Math.max(0, p.bf - 11) * 0.0028] }), false);
-  add('Bicipiti', 'ell', (p, k) => ({ c: somma(mezzo(k.S, k.E), [0.004, 0.0, 0.028]), s: [p.rBr * 0.72, 0.11, p.rBr * 0.7 * def(p)] }));
-  add('Tricipiti', 'ell', (p, k) => ({ c: somma(mezzo(k.S, k.E), [0.006, 0.02, -0.03]), s: [p.rBr * 0.72, 0.12, p.rBr * 0.66] }));
-  add('Glutei', 'ell', () => ({ c: [0.075, 0.915, -0.075], s: [0.088, 0.095, 0.07] }));
-  add('Quadricipiti', 'ell', (p, k) => ({ c: somma(mezzo(k.H, k.K, 0.45), [0.004, 0, 0.04]), s: [p.rCo * 0.78, 0.19, p.rCo * 0.62 * def(p)] }));
-  add('Femorali', 'ell', (p, k) => ({ c: somma(mezzo(k.H, k.K, 0.45), [0, 0, -0.036]), s: [p.rCo * 0.74, 0.18, p.rCo * 0.55] }));
-  add('Polpacci', 'ell', (p, k) => ({ c: somma(mezzo(k.K, k.A, 0.3), [0, 0, -0.032]), s: [p.rPo * 1.0, 0.11, p.rPo * 0.8] }));
-  g.userData.parti = parti;
-  g.userData.aggiorna = (m) => aggiornaCorpo(g, parametri(m));
-  return g;
-}
-const SU = new THREE.Vector3(0, 1, 0);
-function aggiornaCorpo(g, p) {
-  const k = scheletro(p);
-  for (const mesh of g.userData.parti) {
-    const u = mesh.userData;
-    if (u.tipo === 'torso') {
-      const key = [p.vita, p.torace, p.fianchi].map((x) => x.toFixed(4)).join();
-      if (u.key !== key) {
-        u.key = key;
-        const t = p.torace, v = p.vita, f = p.fianchi;
-        const pts = [[0.001, 0.84], [f * 0.75, 0.85], [f * 0.95, 0.9], [f, 0.96], [f * 0.97, 1.0], [v, 1.07], [v * 1.02, 1.12], [(v + t) / 2 * 1.02, 1.2], [t * 0.99, 1.28], [t, 1.33], [t * 0.97, 1.39], [t * 0.88, 1.44], [0.12, 1.485], [0.07, 1.51], [0.001, 1.52]]
-          .map(([x, y]) => new THREE.Vector2(x, y));
-        mesh.geometry.dispose(); mesh.geometry = new THREE.LatheGeometry(pts, 48);
-      }
-      mesh.scale.z = p.kz; continue;
-    }
-    const s = u.f(p, k);
-    if (u.tipo === 'ell') {
-      mesh.position.set(s.c[0] * u.lato, s.c[1], s.c[2]); mesh.scale.set(...s.s);
-      mesh.rotation.z = (s.rz ?? 0) * u.lato;
-    } else {
-      const a = v3([s.a[0] * u.lato, s.a[1], s.a[2]]), b = v3([s.b[0] * u.lato, s.b[1], s.b[2]]);
-      const len = a.distanceTo(b);
-      const key = s.r.toFixed(4) + '|' + len.toFixed(4);
-      if (u.key !== key) { u.key = key; mesh.geometry.dispose(); mesh.geometry = new THREE.CapsuleGeometry(s.r, Math.max(0.01, len - s.r * 0.6), 6, 16); }
-      mesh.position.copy(a).add(b).multiplyScalar(0.5);
-      mesh.quaternion.setFromUnitVectors(SU, b.clone().sub(a).normalize());
-    }
-  }
-}
 const bronzo = () => new THREE.MeshStandardMaterial({ color: 0x9a7d55, metalness: 0.45, roughness: 0.38 });
 
 // ---------------------------------------------------------------- dati dei check (esempio)
@@ -439,8 +351,103 @@ function coloreOre(o) { return C(o < 24 ? 0xe06060 : o < 48 ? 0xe0a030 : o < 72 
 const REG = ['Base', ...Object.keys(MUSCOLI)];
 const MIS = ['torace', 'vita', 'braccio', 'coscia', 'polp'];
 const BLU = 0x3fa8ff, ORO = 0xf2c34e, VIOLA = 0xb07cff;
-let CORPO_BIN = null;
-async function caricaCorpo() { CORPO_BIN = await (await fetch('mockup-3d-corpo.bin')).arrayBuffer(); }
+let CORPO_BIN = null, ORGANI_Z = null, MUSCOLI_Z = null;
+const binario = (f) => fetch(f).then((r) => r.arrayBuffer());
+async function caricaCorpo() {
+  const [c, o] = await Promise.all([binario('mockup-3d-corpo.bin'), binario('mockup-3d-organi.bin')]);
+  CORPO_BIN = c; ORGANI_Z = leggiZ(o);
+}
+// il corpo scuoiato si scarica solo quando serve (scheda 2, «Muscoli veri»)
+let promMuscoli = null;
+const caricaMuscoli = () => (promMuscoli ??= binario('mockup-3d-muscoli.bin').then((b) => (MUSCOLI_Z = leggiZ(b))));
+
+/* Organi, vasi e muscoli veri da Z-Anatomy (atlante libero, dati BodyParts3D), CC BY-SA:
+   estratti in Blender (scripts/corpo3d), alleggeriti e già messi dentro il corpo MakeHuman.
+   File: 'ETPZ', lunghezza intestazione, intestazione JSON, poi per ogni parte posizioni i16 e triangoli u16. */
+function leggiZ(bin) {
+  const dv = new DataView(bin), hl = dv.getUint32(4, true);
+  const head = JSON.parse(new TextDecoder().decode(new Uint8Array(bin, 8, hl)));
+  let o = 8 + ((hl + 3) & ~3);
+  const parti = head.parti.map((p) => {
+    const q = new Int16Array(bin, o, p.v * 3); o += (p.v * 6 + 3) & ~3;
+    const ind = new Uint16Array(bin, o, p.i); o += (p.i * 2 + 3) & ~3;
+    const pos = new Float32Array(p.v * 3);
+    for (let i = 0; i < pos.length; i++) pos[i] = head.min[i % 3] + (q[i] + 32500) * head.sc;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(new THREE.BufferAttribute(ind, 1));
+    g.computeVertexNormals(); g.computeBoundingBox();
+    return { ...p, geo: g };
+  });
+  return { head, parti };
+}
+const organo = (n) => ORGANI_Z.parti.find((p) => p.n === n).geo.clone();
+const vaso = (n) => ORGANI_Z.head.vasi[n].map((l) => { const o = []; for (let i = 0; i < l.length; i += 3) o.push(new THREE.Vector3(l[i], l[i + 1], l[i + 2])); return o; });
+// arco dell'aorta: in Z-Anatomy manca, passa dalle radici dei tre rami (aorta ascendente → toracica)
+const ARCO = [[0.0106, 1.4348, 0.0325], [0.0164, 1.4454, 0.0229], [0.0221, 1.4415, 0.0142], [0.0241, 1.4319, 0.0007]];
+/** Cuore vero con i grandi vasi (tagliati corti), centrato sull'origine. mat = muscolo, art/ven = vasi. */
+function creaCuoreVero(mat, art, ven) {
+  const g = new THREE.Group(), dentro = new THREE.Group(); g.add(dentro);
+  const cuore = new THREE.Mesh(organo('cuore'), mat); dentro.add(cuore);
+  dentro.add(new THREE.Mesh(organo('tronco polmonare'), ven));
+  const ctr = cuore.geometry.boundingBox.getCenter(new THREE.Vector3());
+  const tubo = (pts, r, m, max = 0.085) => {
+    const p = pts.filter((v) => v.distanceTo(ctr) < max); if (p.length < 2) return;
+    dentro.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p), Math.max(8, p.length * 2), r, 14, false), m));
+  };
+  const asc = vaso('Ascending aorta')[0], tor = vaso('Thoracic aorta')[0];
+  tubo([...asc, ...ARCO.map((a) => new THREE.Vector3(...a)), ...tor], 0.0125, art, 0.1);
+  tubo(vaso('Brachiocephalic trunk')[0], 0.006, art, 0.11);
+  for (const n of ['Left common carotid artery', 'Right common carotid artery']) tubo(vaso(n)[0], 0.0036, art, 0.115);
+  for (const n of ['Left subclavian artery', 'Right subclavian artery']) tubo(vaso(n)[0], 0.0045, art, 0.105);
+  tubo(vaso('Superior vena cava')[0], 0.0095, ven, 0.1);
+  tubo(vaso('Inferior vena cava (thoracic part)')[0], 0.0105, ven, 0.075);
+  for (const l of vaso('Bifurcation of pulmonary trunk')) tubo(l, 0.0075, ven, 0.09);
+  for (const n of ['Left superior pulmonary vein', 'Left inferior pulmonary vein', 'Right superior pulmonary vein', 'Right inferior pulmonary vein']) for (const l of vaso(n)) tubo(l, 0.0045, art, 0.09);
+  dentro.position.copy(ctr).negate(); g.userData.centro = ctr; g.userData.muscolo = cuore;
+  return g;
+}
+/** Rene a fagiolo (quello di Z-Anatomy ha una licenza non commerciale: questo è disegnato qui). */
+function geomRene() {
+  const g = new THREE.SphereGeometry(1, 32, 22), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    let x = p.getX(i); const y = p.getY(i), z = p.getZ(i);
+    x += Math.max(0, -x) * Math.exp(-y * y * 3) * 0.55; // incavo verso il centro del corpo
+    p.setXYZ(i, x * 0.026, y * 0.05, z * 0.019);
+  }
+  g.computeVertexNormals(); return g;
+}
+/** Corpo MakeHuman di vetro (effetto raggi X): trasparente al centro, acceso sui bordi. */
+function creaVetro(col = 0xc9c4b9, forza = 1) {
+  const B = baseOlo(), geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(B.pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(B.nor, 3));
+  geo.setIndex(new THREE.BufferAttribute(B.ind, 1));
+  return new THREE.Mesh(geo, new THREE.ShaderMaterial({
+    uniforms: { uCol: { value: C(col) }, uF: { value: forza } },
+    vertexShader: `varying vec3 vN; varying vec3 vV;
+      void main() { vec4 wp = modelMatrix * vec4(position, 1.0); vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - wp.xyz); gl_Position = projectionMatrix * viewMatrix * wp; }`,
+    fragmentShader: `uniform vec3 uCol; uniform float uF; varying vec3 vN; varying vec3 vV;
+      void main() { float f = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.2); gl_FragColor = vec4(uCol * (0.35 + 0.9 * f), (0.035 + 0.42 * f) * uF); }`,
+    transparent: true, depthWrite: false,
+  }));
+}
+/** Il corpo MakeHuman intero come mesh normale (es. bronzo). */
+function corpoPieno(mat) {
+  const B = baseOlo(), geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(B.pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(B.nor, 3));
+  geo.setIndex(new THREE.BufferAttribute(B.ind, 1));
+  return new THREE.Mesh(geo, mat);
+}
+/** Corpo scuoiato: un pezzo per zona muscolare (stessi nomi della mappa) + ossa di testa, mani e piedi. */
+function creaScuoiato() {
+  const g = new THREE.Group(), zone = {};
+  for (const p of MUSCOLI_Z.parti) {
+    const osso = p.n === 'Ossa';
+    const m = new THREE.Mesh(p.geo.clone(), new THREE.MeshStandardMaterial({ color: osso ? 0x9c9384 : 0x6e3833, roughness: osso ? 0.8 : 0.55, metalness: 0.04, emissive: 0x000000 }));
+    m.userData.zona = osso ? null : p.n; g.add(m);
+    if (!osso) (zone[p.n] ??= []).push(m);
+  }
+  return { g, zone };
+}
 let BASE_OLO = null;
 function baseOlo() {
   if (BASE_OLO) return BASE_OLO;
@@ -670,7 +677,9 @@ function scenaMuscoli(u) {
   u.innerHTML = `
     <div class="testa"><div><div class="eyebrow">Muscoli · settimana 49</div><div class="tit">Mappa dei muscoli</div></div>
       <div class="riga"><button class="chip on" data-m="serie">Serie</button><button class="chip" data-m="ore">Recupero</button></div></div>
-    <div class="vista" style="height:400px"><div class="pose"><button data-a="0" class="on">Fronte</button><button data-a="3.1416">Retro</button></div></div>
+    <div class="vista" style="height:400px"><div class="pose"><button data-a="0" class="on">Fronte</button><button data-a="3.1416">Retro</button></div>
+      <button class="chip" id="vero" style="position:absolute;top:8px;left:10px">Muscoli veri</button>
+      <div class="tag" id="cred" style="opacity:0;color:#c9c4b9;border-color:#555">Z-Anatomy / BodyParts3D · CC BY-SA</div></div>
     <div class="sotto">
       <div class="riga" id="leg"></div>
       <div class="card" id="info"></div>
@@ -680,8 +689,26 @@ function scenaMuscoli(u) {
   const corpo = creaOlo({ mappa: true }); ctx.scene.add(corpo.g);
   ctx.pick = [corpo.mesh];
   let modo = 'serie', scelto = null, az = null;
+  // in alternativa all'ologramma: il corpo scuoiato con i muscoli veri (Z-Anatomy), stessi colori
+  let vero = null, conVero = false;
+  const coloreDi = (g) => g === 'Base' ? C(BLU).multiplyScalar(0.32) : modo === 'serie' ? coloreSerie(MUSCOLI[g]) : coloreOre(MUSCOLI[g].ore);
+  const coloraVero = () => { if (vero) for (const [z, ms] of Object.entries(vero.zone)) for (const m of ms) m.material.color.copy(z === 'Base' ? C(0x6e3833) : coloreDi(z).multiplyScalar(0.6)); };
+  const bagliore = ctx.composer.passes.find((p) => p instanceof UnrealBloomPass);
+  $('#vero', u).addEventListener('click', async (e) => {
+    conVero = !conVero; e.target.classList.toggle('on', conVero);
+    if (conVero && !vero) {
+      e.target.textContent = 'Carico…'; await caricaMuscoli(); if (att !== ctx) return;
+      vero = creaScuoiato(); ctx.scene.add(vero.g); e.target.textContent = 'Muscoli veri'; coloraVero();
+    }
+    if (vero) vero.g.visible = conVero;
+    corpo.g.visible = !conVero;
+    ctx.pick = conVero ? vero.g.children.filter((m) => m.userData.zona) : [corpo.mesh];
+    $('#cred', u).style.opacity = conVero ? 1 : 0;
+    bagliore.strength = conVero ? 0.16 : 0.5; // superfici vere: poco bagliore, se no si bruciano
+  });
   const colora = () => {
-    corpo.colora((g) => g === 'Base' ? C(BLU).multiplyScalar(0.32) : modo === 'serie' ? coloreSerie(MUSCOLI[g]) : coloreOre(MUSCOLI[g].ore));
+    coloraVero();
+    corpo.colora(coloreDi);
     $('#leg', u).innerHTML = modo === 'serie'
       ? `<span class="piccolo">0</span><div class="scala" style="background:linear-gradient(90deg,#3d382c,#ead27a)"></div><span class="piccolo">16+ serie</span><span class="piccolo" style="margin-left:8px"><b style="color:var(--amber)">●</b> sotto la tua media</span>`
       : `<span class="piccolo"><b style="color:var(--red)">●</b> &lt;24 h</span><span class="piccolo"><b style="color:var(--amber)">●</b> 24–48 h</span><span class="piccolo"><b style="color:var(--gold)">●</b> 48–72 h</span><span class="piccolo"><b style="color:var(--good)">●</b> oltre 72 h</span><span class="piccolo" style="margin-left:auto">dall'ultima volta</span>`;
@@ -698,7 +725,7 @@ function scenaMuscoli(u) {
       <div class="piccolo">ultima volta ${m.ore} h fa</div>` + m.es.map((e) => `<div style="font-size:12.5px;margin-top:4px;color:#c9c4b9">${e}</div>`).join('');
   };
   ctx.onPick = (h) => {
-    const g = h ? REG[baseOlo().reg[h.face.a]] : null;
+    const g = !h ? null : h.object.userData.zona !== undefined ? h.object.userData.zona : REG[baseOlo().reg[h.face.a]];
     scelto = g && g !== 'Base' ? g : null;
     corpo.mat.uniforms.uSel.value = scelto ? REG.indexOf(scelto) : -1; info();
   };
@@ -708,7 +735,13 @@ function scenaMuscoli(u) {
   u.querySelectorAll('.pose button').forEach((b) => b.addEventListener('click', () => {
     u.querySelectorAll('.pose button').forEach((x) => x.classList.toggle('on', x === b)); az = +b.dataset.a;
   }));
-  ctx.ticks.push((t, dt) => { corpo.tick(t); if (az != null && giraVerso(ctx, az, dt)) az = null; });
+  ctx.ticks.push((t, dt) => {
+    corpo.tick(t); if (az != null && giraVerso(ctx, az, dt)) az = null;
+    // muscolo scelto sul corpo scuoiato: si accende e pulsa
+    if (vero && conVero) for (const [z, ms] of Object.entries(vero.zone)) for (const m of ms) {
+      if (z === scelto) m.material.emissive.copy(m.material.color).multiplyScalar(0.45 + 0.3 * Math.sin(t * 5)); else m.material.emissive.setRGB(0, 0, 0);
+    }
+  });
   colora(); info();
   return ctx;
 }
@@ -783,18 +816,9 @@ function spark(vals, fuori) {
   const pts = vals.map((v, i) => `${(i / (vals.length - 1)) * (w - 6) + 3},${h - 3 - ((v - mn) / (mx - mn || 1)) * (h - 6)}`).join(' ');
   return `<svg width="${w}" height="${h}"><polyline points="${pts}" fill="none" stroke="${fuori ? '#e06060' : '#8f8a80'}" stroke-width="1.6"/><circle cx="${pts.split(' ').pop().split(',')[0]}" cy="${pts.split(' ').pop().split(',')[1]}" r="2.4" fill="${fuori ? '#e06060' : '#d4af37'}"/></svg>`;
 }
-function geomCuore() {
-  const s = new THREE.Shape();
-  s.moveTo(0, -0.9);
-  s.bezierCurveTo(-0.15, -0.7, -1.0, -0.3, -1.0, 0.25);
-  s.bezierCurveTo(-1.0, 0.75, -0.55, 1.0, -0.25, 0.95);
-  s.bezierCurveTo(-0.08, 0.92, 0, 0.78, 0, 0.65);
-  s.bezierCurveTo(0, 0.78, 0.08, 0.92, 0.25, 0.95);
-  s.bezierCurveTo(0.55, 1.0, 1.0, 0.75, 1.0, 0.25);
-  s.bezierCurveTo(1.0, -0.3, 0.15, -0.7, 0, -0.9);
-  const geo = new THREE.ExtrudeGeometry(s, { depth: 0.45, bevelEnabled: true, bevelThickness: 0.28, bevelSize: 0.22, bevelSegments: 10, curveSegments: 40 });
-  geo.center(); return geo;
-}
+// giunture del corpo MakeHuman (lato sinistro; x si specchia): spalla, gomito, polso, anca, ginocchio, caviglia
+const GIU = { S: [0.214, 1.45, 0.022], E: [0.284, 1.192, 0.022], W: [0.315, 0.929, 0.061], H: [0.111, 0.981, -0.003], K: [0.149, 0.521, 0.031], A: [0.198, 0.075, 0.015] };
+const CREDITO = 'Organi e muscoli: Z-Anatomy / BodyParts3D, CC BY-SA';
 function scenaEsami(u) {
   u.innerHTML = `
     <div class="testa"><div><div class="eyebrow">Esami · ultimi del 04.06.2026</div><div class="tit">Esami sul corpo</div></div>
@@ -803,27 +827,33 @@ function scenaEsami(u) {
     <div class="sotto">
       <div class="riga" id="org" style="flex-wrap:wrap"></div>
       <div class="card" id="info"></div>
-      <div class="piccolo">Solo da guardare: i valori li valuta il medico.</div>
+      <div class="piccolo">Solo da guardare: i valori li valuta il medico. ${CREDITO}.</div>
     </div>`;
   const ctx = monta($('.vista', u), { cam: [0, 1.15, 3.6], target: [0, 1.15, 0], gira: true, giraVel: 0.7, fermaGiro: true, polare: [0.6, 1.75] });
   pedana(ctx.scene);
-  const vetro = new THREE.MeshStandardMaterial({ color: 0xc9c4b9, transparent: true, opacity: 0.1, depthWrite: false, roughness: 0.2, metalness: 0.0, emissive: 0x111111 });
-  const corpo = creaCorpo(() => vetro); corpo.userData.aggiorna(CHECK[CHECK.length - 1]); ctx.scene.add(corpo);
-  const mOrg = (n) => new THREE.MeshStandardMaterial({ color: fuoriOrg(n) ? 0xe06060 : 0x5bc27a, emissive: fuoriOrg(n) ? 0x601010 : 0x0d3018, roughness: 0.35, metalness: 0.1 });
+  ctx.scene.add(creaVetro());
+  const mOrgDi = {};
+  const mOrg = (n) => (mOrgDi[n] ??= new THREE.MeshStandardMaterial({ color: fuoriOrg(n) ? 0xe06060 : 0x5bc27a, emissive: fuoriOrg(n) ? 0x601010 : 0x0d3018, roughness: 0.35, metalness: 0.1 }));
   const org = {};
-  const aggiungi = (n, mesh) => { mesh.userData.organo = n; ctx.scene.add(mesh); (org[n] ??= []).push(mesh); ctx.pick.push(mesh); };
-  const cuore = new THREE.Mesh(geomCuore(), mOrg('Cuore')); cuore.scale.setScalar(0.045); cuore.position.set(0.03, 1.3, 0.03); cuore.rotation.z = 0.35; aggiungi('Cuore', cuore);
-  const fegato = new THREE.Mesh(SF, mOrg('Fegato')); fegato.position.set(-0.06, 1.15, 0.03); fegato.scale.set(0.085, 0.045, 0.055); fegato.rotation.z = -0.25; aggiungi('Fegato', fegato);
-  const mR = mOrg('Reni'); for (const l of [1, -1]) { const r = new THREE.Mesh(SF, mR); r.position.set(0.06 * l, 1.08, -0.045); r.scale.set(0.024, 0.04, 0.02); aggiungi('Reni', r); }
-  const tir = new THREE.Mesh(SF, mOrg('Tiroide')); tir.position.set(0, 1.535, 0.035); tir.scale.set(0.032, 0.016, 0.016); aggiungi('Tiroide', tir);
-  // il sangue: puntini che scorrono dal cuore a testa, mani e piedi
-  const k = scheletro(parametri(CHECK[CHECK.length - 1]));
-  const H0 = [0.03, 1.3, 0.03];
+  const aggiungi = (n, obj) => {
+    ctx.scene.add(obj); (org[n] ??= []).push(obj);
+    obj.traverse((m) => { if (m.isMesh) { m.userData.organo = n; ctx.pick.push(m); } });
+  };
+  // organi veri di Z-Anatomy, già al loro posto nel corpo MakeHuman; i reni sono disegnati qui
+  const mC = mOrg('Cuore'), cuore = creaCuoreVero(mC, mC, mC); cuore.position.copy(cuore.userData.centro); aggiungi('Cuore', cuore);
+  const fegato = new THREE.Mesh(organo('fegato'), mOrg('Fegato')); aggiungi('Fegato', fegato);
+  const mR = mOrg('Reni');
+  for (const [l, x, y] of [[1, 0.06, 1.155], [-1, -0.057, 1.138]]) { const r = new THREE.Mesh(geomRene(), mR); r.position.set(x, y, 0.003); r.rotation.z = 0.2 * l; r.scale.x = l; aggiungi('Reni', r); }
+  const tir = new THREE.Mesh(organo('tiroide'), mOrg('Tiroide')); aggiungi('Tiroide', tir);
+  // il sangue: puntini che scorrono dal cuore lungo l'aorta vera, poi a testa, mani e piedi
+  const H0 = cuore.userData.centro.toArray(), G = (k, l, dz = 0) => [GIU[k][0] * l, GIU[k][1], GIU[k][2] + dz];
+  const pt = (pp, passo = 4) => pp.filter((_, i) => i % passo === 0).map((v) => v.toArray());
+  const arco = ARCO, giu = [...pt(vaso('Thoracic aorta')[0]), ...pt(vaso('Abdominal aorta')[0], 8)];
   const vie = [
-    [H0, [0, 1.45, 0.02], [0, 1.6, 0.02], [0, 1.7, 0.03]],
+    [H0, ...arco.slice(0, 2), [0.03, 1.534, 0.02], [0.035, 1.63, 0.04], [0.01, 1.73, 0.035]],
     ...[1, -1].flatMap((l) => [
-      [H0, [0.12 * l, 1.4, 0.01], [k.S[0] * l, 1.42, 0], [k.E[0] * l, k.E[1], k.E[2] + 0.02], [k.W[0] * l, k.W[1], k.W[2]]],
-      [H0, [0.02 * l, 1.1, 0.0], [0.06 * l, 0.95, 0.02], [k.K[0] * l, k.K[1], k.K[2] + 0.02], [k.A[0] * l, k.A[1] + 0.02, k.A[2]]],
+      [H0, ...arco.slice(0, 2), [0.077 * l, 1.463, 0.017], [0.19 * l, 1.42, 0.02], G('E', l, 0.015), G('W', l)],
+      [H0, ...arco, ...giu, [0.06 * l, 1.02, 0.05], G('H', l, 0.035), G('K', l, -0.02), G('A', l, 0.01)],
     ]),
   ].map((pp) => new THREE.CatmullRomCurve3(pp.map(v3)));
   const mVia = new THREE.MeshBasicMaterial({ color: 0xe06060, transparent: true, opacity: 0.18, depthWrite: false });
@@ -836,7 +866,8 @@ function scenaEsami(u) {
   const sfSangue = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 8), new THREE.MeshBasicMaterial({ visible: false }));
   sfSangue.position.set(0.25, 1.15, 0); sfSangue.scale.set(1.5, 6, 1.5); sfSangue.userData.organo = 'Sangue'; ctx.scene.add(sfSangue); ctx.pick.push(sfSangue);
   let scelto = null, focus = null;
-  const DOVE = { Sangue: [0, 1.1, 0], Cuore: [0.03, 1.3, 0.03], Fegato: [-0.06, 1.15, 0.03], Reni: [0, 1.08, -0.04], Tiroide: [0, 1.53, 0.03] };
+  const centro = (m) => m.geometry.boundingBox.getCenter(new THREE.Vector3()).toArray();
+  const DOVE = { Sangue: [0, 1.1, 0], Cuore: H0, Fegato: centro(fegato), Reni: [0, 1.145, 0.0], Tiroide: centro(tir) };
   const scegli = (n) => {
     scelto = n; focus = n ? { t: v3(DOVE[n]), d: n === 'Sangue' ? 3.4 : 1.5 } : { t: v3([0, 1.15, 0]), d: 3.6 };
     ctx.controls.autoRotate = false;
@@ -856,11 +887,11 @@ function scenaEsami(u) {
       pos[i * 3] = p.x; pos[i * 3 + 1] = p.y; pos[i * 3 + 2] = p.z;
     }
     gp.attributes.position.needsUpdate = true;
-    const batt = 1 + 0.12 * Math.max(0, Math.sin(t * 7.2)) ** 8;
-    cuore.scale.setScalar(0.045 * batt);
-    for (const [n, ms] of Object.entries(org)) {
+    const batt = 1 + 0.08 * Math.max(0, Math.sin(t * 7.2)) ** 8;
+    cuore.scale.setScalar(batt);
+    for (const [n] of Object.entries(org)) {
       const on = n === scelto, f = fuoriOrg(n);
-      ms[0].material.emissiveIntensity = on ? 1.6 + Math.sin(t * 6) * 0.6 : f ? 0.8 + Math.sin(t * 3) * 0.5 : 0.5;
+      mOrgDi[n].emissiveIntensity = on ? 1.6 + Math.sin(t * 6) * 0.6 : f ? 0.8 + Math.sin(t * 3) * 0.5 : 0.5;
     }
     punti.material.size = scelto === 'Sangue' ? 0.022 : 0.016;
     if (focus) {
@@ -994,7 +1025,23 @@ function scenaBilanciere(u) {
   cil(0.014, 1.3, 0);
   for (const l of [1, -1]) { cil(0.026, 0.44, l * 0.88); cil(0.04, 0.03, l * 0.655); }
   const dischi = new THREE.Group(); bar.add(dischi);
-  const pav = new THREE.Mesh(new THREE.PlaneGeometry(4, 2), new THREE.MeshStandardMaterial({ color: 0x0f0e0c, roughness: 0.95 })); pav.rotation.x = -Math.PI / 2; pav.position.y = -0.226; ctx.scene.add(pav);
+  // luce da studio vera (Poly Haven, CC0): si riflette nel cromo
+  new RGBELoader().load('mockup-3d-studio.hdr', (t) => {
+    if (att !== ctx) { t.dispose(); return; }
+    t.mapping = THREE.EquirectangularReflectionMapping;
+    const e = ctx.pmrem.fromEquirectangular(t).texture; t.dispose();
+    ctx.scene.environment = e; ctx.extra.push(() => e.dispose());
+  });
+  // pavimento in gomma da palestra (Poly Haven, CC0) che sfuma nel buio
+  const tl = new THREE.TextureLoader(), tex = (f, srgb) => { const t = tl.load(f); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 3); t.anisotropy = 4; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
+  const sfuma = document.createElement('canvas'); sfuma.width = sfuma.height = 128;
+  { const g = sfuma.getContext('2d'), gr = g.createRadialGradient(64, 64, 10, 64, 64, 64); gr.addColorStop(0, '#fff'); gr.addColorStop(0.55, '#bbb'); gr.addColorStop(1, '#000'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); }
+  const pav = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), new THREE.MeshStandardMaterial({
+    map: tex('mockup-3d-gomma-diff.jpg', true), normalMap: tex('mockup-3d-gomma-nor_gl.jpg'), normalScale: new THREE.Vector2(0.6, 0.6),
+    color: 0x6a6660, roughness: 0.95, envMapIntensity: 0.3, alphaMap: new THREE.CanvasTexture(sfuma), transparent: true,
+  }));
+  pav.rotation.x = -Math.PI / 2; pav.position.y = -0.226; ctx.scene.add(pav);
+  ctx.extra.push(() => { const m = pav.material; [m.normalMap, m.alphaMap].forEach((t) => t.dispose()); });
   // scintille del record
   const NP = 160, ppos = new Float32Array(NP * 3), pvel = [];
   const gpp = new THREE.BufferGeometry(); gpp.setAttribute('position', new THREE.BufferAttribute(ppos, 3));
@@ -1063,8 +1110,12 @@ function scenaCuore(u) {
       <div class="barre" id="barre"></div>
     </div>`;
   const ctx = monta($('.vista', u), { cam: [0, 0, 3.3], target: [0, 0, 0], fov: 36, minD: 2, maxD: 6 });
-  const cuore = new THREE.Mesh(geomCuore(), new THREE.MeshPhysicalMaterial({ color: 0xb3202a, roughness: 0.25, metalness: 0.05, clearcoat: 1, clearcoatRoughness: 0.15, emissive: 0x400008 }));
-  cuore.scale.setScalar(0.55); ctx.scene.add(cuore);
+  // cuore anatomico vero (Z-Anatomy): muscolo, arterie in rosso, vene e arterie polmonari in blu
+  const mCuore = new THREE.MeshPhysicalMaterial({ color: 0xa3262e, roughness: 0.32, metalness: 0.05, clearcoat: 1, clearcoatRoughness: 0.2, emissive: 0x400008 });
+  const cuore = creaCuoreVero(mCuore,
+    new THREE.MeshPhysicalMaterial({ color: 0xc93a3a, roughness: 0.3, clearcoat: 0.8, emissive: 0x300006 }),
+    new THREE.MeshPhysicalMaterial({ color: 0x3d5ea8, roughness: 0.3, clearcoat: 0.8, emissive: 0x060c20 }));
+  const SCALA_C = 6.2; cuore.scale.setScalar(SCALA_C); cuore.position.y = -0.08; ctx.scene.add(cuore);
   const segm = ZONE.map((z, i) => {
     const arco = Math.PI * 2 / 5 - 0.06;
     const m = new THREE.Mesh(new THREE.TorusGeometry(1.05, 0.025, 10, 60, arco), new THREE.MeshStandardMaterial({ color: z[2], emissive: z[2], emissiveIntensity: 0.15, roughness: 0.4 }));
@@ -1109,9 +1160,9 @@ function scenaCuore(u) {
     }
     const tb = t - tBatt;
     const s = 1 + 0.11 * Math.exp(-tb * 14) * (tb >= 0 ? 1 : 0) + (tb > 0.16 ? 0.06 * Math.exp(-(tb - 0.16) * 14) : 0);
-    cuore.scale.setScalar(0.55 * s);
+    cuore.scale.setScalar(SCALA_C * s);
     cuore.rotation.y = Math.sin(t * 0.5) * 0.35;
-    cuore.material.emissiveIntensity = 0.6 + 1.4 * Math.exp(-tb * 8);
+    mCuore.emissiveIntensity = 0.6 + 1.4 * Math.exp(-tb * 8);
     const z = zonaDi(b);
     segm.forEach((m, i) => { m.material.emissiveIntensity = i === z ? 1.4 + 0.6 * Math.exp(-tb * 6) : 0.12; m.scale.setScalar(i === z ? 1.03 : 1); });
     for (let i = onde.length - 1; i >= 0; i--) {
@@ -1150,7 +1201,7 @@ function scenaRiepilogo(u) {
   const stelle = new THREE.Points(gs, new THREE.PointsMaterial({ color: 0xead27a, size: 0.02, transparent: true, opacity: 0.55, depthWrite: false })); ctx.scene.add(stelle);
   const oro = new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 0.8, roughness: 0.25 });
   { const g = nuovo('apertura'); const tk = new THREE.Mesh(new THREE.TorusKnotGeometry(0.5, 0.12, 200, 24, 2, 3), oro); tk.position.y = 0.75; g.add(tk); g.userData.gira = tk; }
-  { const g = nuovo('corpo'); const c = creaCorpo(() => bronzo()); c.userData.aggiorna(CHECK[CHECK.length - 1]); c.scale.setScalar(0.9); c.position.y = -0.25; g.add(c); g.userData.gira = c; }
+  { const g = nuovo('corpo'); const c = corpoPieno(bronzo()); c.scale.setScalar(0.9); c.position.y = -0.25; g.add(c); g.userData.gira = c; }
   { const g = nuovo('anello'); const fondo = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.05, 16, 100), new THREE.MeshStandardMaterial({ color: 0x2a2824, roughness: 0.6 })); fondo.position.y = 0.8; g.add(fondo);
     const arco = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.075, 20, 120, 0.01), oro); arco.position.y = 0.8; arco.rotation.z = Math.PI / 2; g.add(arco); g.userData.arco = arco; }
   { const g = nuovo('barre'); [0.55, 0.75, 0.5, 0.85, 0.66].forEach((h, i) => { const b = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1, 0.22).translate(0, 0.5, 0), oro); b.position.set(-0.6 + i * 0.3, 0.2, 0); b.userData.h = h; g.add(b); }); g.rotation.x = 0.2; }
@@ -1351,6 +1402,7 @@ const SCENE = [
   ] },
   { num: '2', n: 'Mappa muscoli', f: scenaMuscoli, note: [
     '<b>Nuovo:</b> stesso corpo ologramma; i muscoli si accendono di colore.',
+    '<b>Muscoli veri</b> (in alto a sinistra): al posto dell\'ologramma il corpo scuoiato con i muscoli veri, presi da un atlante di anatomia libero (Z-Anatomy). Stessi colori e stesso tocco. Da confrontare con l\'ologramma.',
     '<b>Serie:</b> più è chiaro, più serie nella settimana. In ambra quelli sotto la tua media di 8 settimane.',
     '<b>Recupero:</b> le ore dall\'ultima volta che hai allenato quel muscolo.',
     '<b>Tocca un muscolo</b>: si illumina; sotto serie, media, esercizi della settimana e come sono andati (▲ ▼ =).',
@@ -1364,8 +1416,9 @@ const SCENE = [
     '<b>Dove:</b> Cockpit, pagina Allenamento.',
   ] },
   { num: '3', n: 'Esami', f: scenaEsami, note: [
-    '<b>Cosa:</b> il corpo trasparente con gli organi; si accendono in rosso quelli con valori fuori range.',
-    '<b>Il sangue scorre</b> dal cuore a testa, mani e piedi: rosso acceso se ematocrito o emoglobina sono alti.',
+    '<b>Nuovo:</b> corpo vero di vetro (MakeHuman) e organi veri dall\'atlante Z-Anatomy: cuore con i grandi vasi, fegato, tiroide. I reni sono disegnati a mano (quelli dell\'atlante non si possono usare).',
+    '<b>Cosa:</b> si accendono in rosso gli organi con valori fuori range.',
+    '<b>Il sangue scorre</b> dal cuore lungo l\'aorta vera, poi a testa, mani e piedi: rosso acceso se ematocrito o emoglobina sono alti.',
     '<b>Tocca un organo</b> (o un nome): valori, riferimento e gli ultimi 3 esami.',
     'Solo da guardare: nessun consiglio, i valori li valuta il medico.',
     '<b>Dove:</b> EMATIC nel Cockpit.',
@@ -1377,12 +1430,14 @@ const SCENE = [
     '<b>Dove:</b> nell\'anteprima di «Aggiusta la giornata», sopra i numeri, prima di Conferma.',
   ] },
   { num: '5', n: 'Bilanciere', f: scenaBilanciere, note: [
+    '<b>Nuovo:</b> luce da studio fotografico vera (si specchia nel cromo) e pavimento in gomma da palestra, da Poly Haven.',
     '<b>Cosa:</b> il massimale stimato di ogni esercizio chiave, fatto con i dischi veri (colori da gara).',
     '<b>Record:</b> il disco nuovo entra con scintille e la scritta RECORD. Prova «Simula un record».',
     'Sotto, la linea delle ultime 10 settimane.',
     '<b>Dove:</b> Allenamento (pagina esercizio) e a fine seduta quando c\'è un record.',
   ] },
   { num: '6', n: 'Cuore', f: scenaCuore, note: [
+    '<b>Nuovo:</b> cuore anatomico vero (Z-Anatomy) con aorta, vene cave e vasi dei polmoni: rosso le arterie, blu le vene.',
     '<b>Cosa:</b> il cuore batte al ritmo della fascia Bluetooth del Cardio (qui simulato).',
     '<b>L\'anello</b> ha le 5 zone: si accende quella in cui sei; le onde partono a ogni battito.',
     'Sotto: grafico degli ultimi minuti colorato per zona e tempo passato in ogni zona.',
@@ -1390,6 +1445,7 @@ const SCENE = [
   ] },
   { num: '7', n: 'Riepilogo check-in', f: scenaRiepilogo, note: [
     '<b>Cosa:</b> ogni domenica un riepilogo a storie di 25 secondi: peso, dieta, allenamento, sonno, reportino.',
+    '<b>Nuovo:</b> nella storia del peso c\'è il corpo vero (MakeHuman) in bronzo al posto del manichino.',
     'Tocca a destra per andare avanti, a sinistra per tornare.',
     '<b>Dove:</b> app (Oggi, la domenica) e Cockpit, dopo il check-in.',
   ] },
