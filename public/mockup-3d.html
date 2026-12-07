@@ -137,7 +137,7 @@
 <div class="intro">
   <div class="ey">Mockup · 07.12.2026</div>
   <h1>Scena 3D: 8 idee · 2ª versione</h1>
-  <p>Una scheda per idea. Trascina per girare, pizzica per avvicinarti, tocca per i dettagli. <b>Dati di esempio, non i tuoi.</b> Nuovi: corpo ologramma (1, 2), mappa nel Cockpit (2b), tre grafiche per l'anno (8).</p>
+  <p>Una scheda per idea. Trascina per girare, pizzica per avvicinarti, tocca per i dettagli. <b>Dati di esempio, non i tuoi.</b> Nuovi: corpo ologramma (1, 2), mappa nel Cockpit (2b), anno sul nastro (8).</p>
 </div>
 <div class="schede" id="schede"></div>
 <div class="palco">
@@ -473,6 +473,9 @@ function pezziCorpo() {
   E([0, 1.135, 0.062], [0.068, 0.125, 0.038], { k: 0.045, g: 'Addome', ...vi });
   for (const y of [1.215, 1.15, 1.085]) E([0.028, y, 0.092], [0.026, 0.028, 0.014], { k: 0.018, g: 'Addome', ...vi });
   E([0.098, 1.06, 0.018], [0.032, 0.08, 0.065], { k: 0.04, g: 'Addome', ...vi });
+  // fianchi: linea dritta dal dorsale al bacino (niente vita strizzata a clessidra)
+  E([0.104, 1.18, -0.012], [0.044, 0.11, 0.072], { rz: -0.1, k: 0.05, ...vi });
+  E([0.1, 1.0, -0.01], [0.04, 0.075, 0.07], { k: 0.05, ...vi });
   E([0.034, 1.11, -0.082], [0.028, 0.13, 0.028], { k: 0.035, g: 'Lombari', ...vi });
   E([0.06, 1.395, -0.088], [0.072, 0.085, 0.038], { k: 0.04, g: 'Dorso alto', ...to });
   E([0.075, 0.88, -0.072], [0.083, 0.092, 0.068], { k: 0.045, g: 'Glutei', ...vi, gain: 0.35 });
@@ -489,9 +492,9 @@ function pezziCorpo() {
   E(lungo(W, 0.14), [0.012, 0.05, 0.036], { rz: aA + 0.08, k: 0.012 });
   K(somma(W, [0, -0.02, 0.03]), somma(lungo(W, 0.075), [-0.008, 0, 0.05]), 0.012, 0.009, { k: 0.012 });
   // gambe
-  K(H, Gi, 0.082, 0.052, { k: 0.04, ...co });
+  K(H, Gi, 0.075, 0.052, { k: 0.04, ...co });
   E(somma(mezzo(H, Gi, 0.45), [0.008, 0, 0.032]), [0.058, 0.17, 0.05], { rz: aC, k: 0.04, g: 'Quadricipiti', ...co });
-  E(somma(mezzo(H, Gi, 0.5), [0.038, 0, 0]), [0.04, 0.15, 0.052], { rz: aC, k: 0.035, g: 'Quadricipiti', ...co });
+  E(somma(mezzo(H, Gi, 0.5), [0.025, 0, 0]), [0.035, 0.15, 0.052], { rz: aC, k: 0.035, g: 'Quadricipiti', ...co });
   E(somma(mezzo(H, Gi, 0.82), [-0.024, 0, 0.026]), [0.034, 0.055, 0.034], { k: 0.025, g: 'Quadricipiti', ...co });
   E(somma(mezzo(H, Gi, 0.5), [0, 0, -0.038]), [0.052, 0.16, 0.045], { rz: aC, k: 0.035, g: 'Femorali', ...co });
   E(somma(mezzo(H, Gi, 0.22), [-0.038, 0, 0]), [0.045, 0.1, 0.05], { k: 0.04, ...co });
@@ -1393,7 +1396,7 @@ function scenaRiepilogo(u) {
   return ctx;
 }
 
-// ---------------------------------------------------------------- 8) panorama dell'anno (tre grafiche)
+// ---------------------------------------------------------------- 8) panorama dell'anno (nastro)
 function rnd(seed) { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
 const GIORNI = (() => {
   const r = rnd(42), out = [], ini = new Date(2026, 0, 1), fine = new Date(2026, 11, 7);
@@ -1436,28 +1439,22 @@ function cardMedia(gg, tit) {
     <div><div class="d">Sonno</div><div class="v">${it(media((g) => g.sonno))}<small> h</small></div></div>
     <div><div class="d">Sedute</div><div class="v">${gg.filter((g) => g.serie).length}</div></div></div>`;
 }
-const VARIANTI = { a: 'Mattonelle', b: 'Paesaggio', c: 'Nastro' };
-const CAM_ANNO = {
-  a: { cam: [0, 4.3, 2.75], target: [0, 0, 0.12], fov: 40, minD: 1.6, maxD: 9, polare: [0.1, 1.3] },
-  b: { cam: [-0.1, 2.55, 2.25], target: [-0.08, 0, -1.4], fov: 42, minD: 1, maxD: 7, polare: [0.3, 1.45] },
-  c: { cam: [0, 2.35, 4.2], target: [0, 0.95, 0], fov: 40, minD: 1.4, maxD: 9, gira: true, giraVel: 0.45, fermaGiro: true },
-};
-function scenaAnno(u, v = 'a', met = 'dieta') {
+const CAM_ANNO = { cam: [0, 2.35, 4.2], target: [0, 0.95, 0], fov: 40, minD: 1.4, maxD: 9, gira: true, giraVel: 0.45, fermaGiro: true };
+function scenaAnno(u, met = 'dieta') {
   u.innerHTML = `
-    <div class="testa"><div><div class="eyebrow">01.01 – 07.12.2026 · tre grafiche da scegliere</div><div class="tit">Il tuo 2026</div></div></div>
-    <div class="riga" style="padding:4px 16px 0;gap:5px" id="var">${Object.entries(VARIANTI).map(([k, n]) => `<button class="chip ${k === v ? 'on' : ''}" data-v="${k}">${k}) ${n}</button>`).join('')}</div>
+    <div class="testa"><div><div class="eyebrow">01.01 – 07.12.2026 · il nastro dell'anno</div><div class="tit">Il tuo 2026</div></div></div>
     <div class="riga" style="padding:6px 16px 0;gap:5px" id="met"></div>
     <div class="vista" style="height:352px"><div class="pose" id="extra"></div></div>
     <div class="sotto">
       <div class="riga" id="leg" style="flex-wrap:wrap"></div>
       <div class="card" id="info"></div>
     </div>`;
-  const ctx = monta($('.vista', u), CAM_ANNO[v]);
+  const ctx = monta($('.vista', u), CAM_ANNO);
   const info = $('#info', u);
   const S = { ctx, u, met, sel: null };
   S.scrivi = (html) => { info.innerHTML = html; const x = $('#chiudi', u); if (x) x.addEventListener('click', () => S.mostra(null)); };
   S.mostra = (id) => { S.sel = id; S.scrivi(id == null ? cardMedia(GIORNI, "Media dell'anno · tocca un giorno") : cardGiorno(GIORNI[id])); };
-  const b = { a: annoMattonelle, b: annoPaesaggio, c: annoNastro }[v](S);
+  const b = annoNastro(S);
   const metti = (m) => {
     S.met = m;
     $('#met', u).innerHTML = Object.entries(VAL).map(([k, x]) => `<button class="chip ${k === m ? 'on' : ''}" data-k="${k}">${x.n}</button>`).join('');
@@ -1465,114 +1462,8 @@ function scenaAnno(u, v = 'a', met = 'dieta') {
     $('#leg', u).innerHTML = VAL[m].leg;
     b.metti(m);
   };
-  $('#var', u).querySelectorAll('[data-v]').forEach((x) => x.addEventListener('click', () => {
-    if (x.dataset.v === v) return;
-    smonta(); u.innerHTML = ''; att = scenaAnno(u, x.dataset.v, S.met);
-  }));
   metti(met); S.mostra(null);
   return ctx;
-}
-/** a) Calendario a mattonelle: un blocco per mese, una mattonella per giorno. */
-function annoMattonelle(S) {
-  const { ctx } = S, sc0 = ctx.scene;
-  const p = 0.115, gx = 0.2, gz = 0.3, NC = 3, bw = 7 * p, bd = 6 * p;
-  const W = NC * bw + (NC - 1) * gx, D = 4 * bd + 3 * gz;
-  const xz = (d) => {
-    const m = d.getMonth(), c = m % NC, r = Math.floor(m / NC);
-    const primo = (new Date(d.getFullYear(), m, 1).getDay() + 6) % 7, wd = (d.getDay() + 6) % 7, wr = Math.floor((primo + d.getDate() - 1) / 7);
-    return [-W / 2 + c * (bw + gx) + (wd + 0.5) * p, -D / 2 + r * (bd + gz) + (wr + 0.5) * p];
-  };
-  const piano = new THREE.Mesh(new THREE.PlaneGeometry(W + 0.5, D + 0.6), new THREE.MeshStandardMaterial({ color: 0x0f0e0c, roughness: 0.95 }));
-  piano.rotation.x = -Math.PI / 2; piano.position.set(0, -0.001, -0.05); sc0.add(piano);
-  const geo = new THREE.BoxGeometry(p * 0.82, 1, p * 0.82); geo.translate(0, 0.5, 0);
-  const N = GIORNI.length, pos = GIORNI.map((g) => xz(g.d));
-  const inst = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ roughness: 0.35, metalness: 0.25 }), N); sc0.add(inst);
-  const fut = []; for (let d = new Date(2026, 11, 8); d.getFullYear() === 2026; d.setDate(d.getDate() + 1)) fut.push(xz(d));
-  const instF = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: 0x24221e, roughness: 0.9 }), fut.length); sc0.add(instF);
-  const mx = new THREE.Matrix4(), q0 = new THREE.Quaternion(), ps = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color();
-  fut.forEach(([x, z], i) => { mx.compose(ps.set(x, 0, z), q0, sc.set(1, 0.006, 1)); instF.setMatrixAt(i, mx); });
-  MESI.forEach((n, m) => {
-    const s = scritta(n, { colore: '#c9c4b9', alt: 0.13 }); s.center.set(0, 0.5);
-    s.position.set(-W / 2 + (m % NC) * (bw + gx), 0.03, -D / 2 + Math.floor(m / NC) * (bd + gz) - 0.1); sc0.add(s);
-  });
-  const oggi = new THREE.Mesh(new THREE.TorusGeometry(p * 0.62, 0.008, 8, 32), new THREE.MeshBasicMaterial({ color: 0xead27a }));
-  oggi.rotation.x = Math.PI / 2; oggi.position.set(pos[N - 1][0], 0.01, pos[N - 1][1]); sc0.add(oggi);
-  const da = new Float32Array(N), a = new Float32Array(N).fill(0.004), verso = new Float32Array(N); let t0 = 0;
-  ctx.pick = [inst, piano];
-  ctx.onPick = (h) => {
-    let id = h && h.object === inst ? h.instanceId : null;
-    if (h && id == null) { let best = p * 0.75; pos.forEach(([x, z], i) => { const d = Math.hypot(x - h.point.x, z - h.point.z); if (d < best) { best = d; id = i; } }); }
-    S.mostra(id);
-  };
-  ctx.ticks.push((t) => {
-    for (let i = 0; i < N; i++) {
-      a[i] = lerp(da[i], verso[i], easeIO(clamp((t - t0 - i * 0.003) / 0.5, 0, 1)));
-      const s = i === S.sel ? 1.25 : 1;
-      mx.compose(ps.set(pos[i][0], 0, pos[i][1]), q0, sc.set(s, a[i] * s + (i === S.sel ? 0.03 : 0), s)); inst.setMatrixAt(i, mx);
-    }
-    inst.instanceMatrix.needsUpdate = true; oggi.scale.setScalar(1 + 0.18 * Math.sin(t * 4));
-  });
-  return { metti: (m) => {
-    for (let i = 0; i < N; i++) { da[i] = a[i]; verso[i] = 0.01 + VAL[m].v(GIORNI[i]) * 0.1; inst.setColorAt(i, col.setHex(VAL[m].c(GIORNI[i]))); }
-    inst.instanceColor.needsUpdate = true; t0 = ctx.t;
-  } };
-}
-/** b) Paesaggio: una cresta per mese, gennaio in fondo e dicembre davanti. */
-function annoPaesaggio(S) {
-  const { ctx } = S, sc0 = ctx.scene;
-  const X0 = -1.15, X1 = 1.15, DZ = 0.25, HM = 0.24;
-  const xDi = (dd) => X0 + (dd - 1) / 30 * (X1 - X0), zDi = (m) => -(11 - m) * DZ;
-  const perMese = MESI.map(() => []); GIORNI.forEach((g, i) => perMese[g.d.getMonth()].push(i));
-  const riempi = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
-  const fondo = C(0x0d0c0a), cima = C(0x3a2f17);
-  const pav = new THREE.Mesh(new THREE.PlaneGeometry(3.3, 3.5), new THREE.MeshBasicMaterial({ color: 0x0c0b0a })); pav.rotation.x = -Math.PI / 2; pav.position.set(-0.1, -0.003, -1.3); sc0.add(pav);
-  MESI.forEach((n, m) => { const s = scritta(n, { colore: '#8f8a80', alt: 0.095 }); s.center.set(1, 0); s.position.set(X0 - 0.05, 0.004, zDi(m)); sc0.add(s); });
-  const punto = new THREE.Mesh(new THREE.SphereGeometry(0.02, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffffff })); punto.visible = false; sc0.add(punto);
-  const oggi = new THREE.Mesh(new THREE.SphereGeometry(0.018, 16, 12), new THREE.MeshBasicMaterial({ color: 0xead27a })); sc0.add(oggi);
-  let gruppi = [], t0 = 0;
-  const yDi = (i) => 0.012 + VAL[S.met].v(GIORNI[i]) * HM;
-  const costruisci = (met) => {
-    for (const gr of gruppi) { sc0.remove(gr); gr.children.forEach((o) => o.geometry.dispose()); gr.children[1].material.dispose(); }
-    gruppi = [];
-    perMese.forEach((ii, m) => {
-      if (!ii.length) return;
-      const pts = ii.map((i) => new THREE.Vector3(xDi(GIORNI[i].d.getDate()), 0.012 + VAL[met].v(GIORNI[i]) * HM, 0));
-      if (pts.length < 2) pts.push(pts[0].clone().add(new THREE.Vector3(0.001, 0, 0)));
-      const curva = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
-      const NS = ii.length * 5, camp = curva.getPoints(NS);
-      const sh = new THREE.Shape(); sh.moveTo(camp[0].x, 0); camp.forEach((q) => sh.lineTo(q.x, Math.max(0.004, q.y))); sh.lineTo(camp[camp.length - 1].x, 0); sh.closePath();
-      const sg = new THREE.ShapeGeometry(sh), sp = sg.attributes.position, sc2 = new Float32Array(sp.count * 3), cc2 = new THREE.Color();
-      // riempimento scuro che schiarisce verso la cresta
-      for (let k = 0; k < sp.count; k++) { cc2.copy(fondo).lerp(cima, clamp(sp.getY(k) / HM, 0, 1)); sc2[k * 3] = cc2.r; sc2[k * 3 + 1] = cc2.g; sc2[k * 3 + 2] = cc2.b; }
-      sg.setAttribute('color', new THREE.BufferAttribute(sc2, 3));
-      const fill = new THREE.Mesh(sg, riempi); fill.userData.mese = m;
-      const tubo = new THREE.TubeGeometry(curva, NS, 0.0065, 6, false);
-      const cc = new THREE.Color(), colA = new Float32Array(tubo.attributes.position.count * 3), tmp = new THREE.Vector3();
-      for (let s = 0; s <= NS; s++) {
-        const dd = Math.round((curva.getPointAt(s / NS, tmp).x - X0) / (X1 - X0) * 30) + 1;
-        let gi = ii[0], best = 99; for (const i of ii) { const e = Math.abs(GIORNI[i].d.getDate() - dd); if (e < best) { best = e; gi = i; } }
-        cc.setHex(VAL[met].c(GIORNI[gi]));
-        for (let j = 0; j <= 6; j++) { const k = (s * 7 + j) * 3; colA[k] = cc.r; colA[k + 1] = cc.g; colA[k + 2] = cc.b; }
-      }
-      tubo.setAttribute('color', new THREE.BufferAttribute(colA, 3));
-      const gr = new THREE.Group(); gr.add(fill, new THREE.Mesh(tubo, new THREE.MeshBasicMaterial({ vertexColors: true })));
-      gr.position.z = zDi(m); gr.scale.y = 0.001; gr.userData.m = m; sc0.add(gr); gruppi.push(gr);
-    });
-    ctx.pick = gruppi.map((g) => g.children[0]); t0 = ctx.t;
-  };
-  ctx.onPick = (h) => {
-    if (!h) return S.mostra(null);
-    const m = h.object.userData.mese, dd = clamp(Math.round((h.point.x - X0) / (X1 - X0) * 30) + 1, 1, 31);
-    let id = null, best = 99; perMese[m].forEach((i) => { const e = Math.abs(GIORNI[i].d.getDate() - dd); if (e < best) { best = e; id = i; } });
-    S.mostra(id);
-  };
-  ctx.ticks.push((t) => {
-    gruppi.forEach((g) => { g.scale.y = Math.max(0.001, easeIO(clamp((t - t0 - g.userData.m * 0.06) / 0.6, 0, 1))); });
-    const id = S.sel; punto.visible = id != null;
-    if (id != null) { const g = GIORNI[id]; punto.position.set(xDi(g.d.getDate()), yDi(id) * gruppi[g.d.getMonth()].scale.y, zDi(g.d.getMonth())); punto.scale.setScalar(1 + 0.3 * Math.sin(t * 6)); }
-    const l = GIORNI.length - 1; oggi.position.set(xDi(GIORNI[l].d.getDate()), yDi(l) * gruppi[11].scale.y, zDi(11)); oggi.scale.setScalar(1 + 0.3 * Math.sin(t * 4));
-  });
-  return { metti: costruisci };
 }
 /** c) Nastro del tempo: l'anno su una spirale; «Percorri» ci vola sopra fino a oggi. */
 function annoNastro(S) {
@@ -1706,10 +1597,8 @@ const SCENE = [
     '<b>Dove:</b> app (Oggi, la domenica) e Cockpit, dopo il check-in.',
   ] },
   { num: '8', n: 'Panorama anno', f: scenaAnno, note: [
-    '<b>Nuovo:</b> tre grafiche da confrontare, con i tasti a, b, c. Dimmi quale tenere.',
-    '<b>a) Mattonelle:</b> il calendario dell\'anno, un blocco per mese; ogni giorno è una mattonella alta quanto il valore.',
-    '<b>b) Paesaggio:</b> una cresta per mese, gennaio in fondo e dicembre davanti: i giorni storti sono le valli.',
-    '<b>c) Nastro:</b> l\'anno su un nastro a spirale; «Percorri» ci vola sopra da gennaio a oggi, mese per mese.',
+    '<b>Cosa:</b> l\'anno su un nastro a spirale, un giorno per barretta (scelto tra le tre grafiche).',
+    '<b>«Percorri»</b> ci vola sopra da gennaio a oggi, mese per mese, con le medie del mese.',
     '<b>Tocca un giorno</b>: dieta, sonno e seduta di quel giorno.',
     '<b>Dove:</b> Cockpit, nel Cruscotto (sul PC rende di più).',
   ] },
