@@ -92,7 +92,7 @@ export async function esami(u: HTMLElement, D: DatiEsami) {
     </div>`
   const vista = $('.pc-vista', u)
   let s: ReturnType<typeof montaPC>
-  try { s = montaPC(vista, { cam: [0, 1.0, 2.95], target: [0, 0.93, 0], gira: true, giraVel: 0.7, polare: [0.6, 1.75], minD: 1.2, maxD: 5 }) } catch { guasto(vista, 'Questo PC non mostra il 3D.'); return null }
+  try { s = montaPC(vista, { cam: [0, 1.0, 3.75], target: [0, 0.9, 0], gira: true, giraVel: 0.7, polare: [0.6, 1.75], minD: 1.2, maxD: 5 }) } catch { guasto(vista, 'Questo PC non mostra il 3D.'); return null }
   let bin: ArrayBuffer, Z: FileZ
   try { [bin, Z] = await Promise.all([caricaCorpo(), caricaOrgani()]) } catch { guasto(vista, 'Mancano i file del corpo 3D (cartella 3d).'); return s }
   if (!s.vivo) return s
@@ -188,7 +188,7 @@ export async function esami(u: HTMLElement, D: DatiEsami) {
   const DOVE: Record<string, Pt> = { Sangue: [0, 1.1, 0], Cuore: H0, Fegato: centro(fegato), Reni: [0, 1.145, 0.0], Tiroide: cT.toArray() as Pt }
   const freccia = (v: ValoreEsame) => (v.stato === 'su' ? '↑' : v.stato === 'giu' ? '↓' : '')
   const scegli = (n: string | null) => {
-    scelto = n; focus = n ? { t: v3(DOVE[n]), d: n === 'Sangue' ? 3.4 : 1.5 } : { t: v3([0, 0.93, 0]), d: 2.95 }
+    scelto = n; focus = n ? { t: v3(DOVE[n]), d: n === 'Sangue' ? 3.4 : 1.5 } : { t: v3([0, 0.9, 0]), d: 3.75 }
     if (n) s.controls.autoRotate = false
     $('#org', u).innerHTML = Object.keys(ORG).map((o) => `<button class="chip ${o === n ? 'on' : ''}" data-o="${o}">${fuoriOrg(o) ? '<b style="color:#e06060">●</b> ' : ''}${o}</button>`).join('') + (n ? '<button class="chip" data-o="">Tutto</button>' : '')
     $('#org', u).querySelectorAll<HTMLElement>('[data-o]').forEach((b) => b.addEventListener('click', () => scegli(b.dataset.o || null)))
