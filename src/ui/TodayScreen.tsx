@@ -15,6 +15,7 @@ import { BarraFasi, LegendaFasi, haFasi, fmtMin } from './FasiSonno'
 import { ScoreRing } from './anim'
 import { CoachCard } from './CoachCard'
 import { Avvisi } from './Avvisi'
+import { RiepilogoDomenica } from './RiepilogoDomenica'
 import { usePesoOggi, measurementOn } from './PesoOggi'
 import { FoglioNota } from './NotaCorpo'
 import { CardAutogestione } from './CardAutogestione'
@@ -141,6 +142,9 @@ export function TodayScreen({ onStartWorkout, onResumeWorkout, onOpenCheck, onGo
 
       {/* Sotto la seduta: cosa e' rimasto indietro. */}
       <Avvisi onGo={onGo} />
+
+      {/* Solo la domenica: il riepilogo della settimana a carte. */}
+      <RiepilogoDomenica />
 
       {/* I riquadri scorrono in fila e vanno a capo: due da meta' larghezza
           finiscono affiancati, gli altri prendono la riga intera. Il riordino
