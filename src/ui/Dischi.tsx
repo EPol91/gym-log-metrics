@@ -11,7 +11,6 @@ import { createPortal } from 'react-dom'
  */
 
 const DISCHI_KEY = 'gymlog.dischi'
-const BILANCIERE_KEY = 'gymlog.bilanciere'
 
 /** Quello che si trova in una palestra normale, in kg. */
 const DEFAULT = [25, 20, 15, 10, 5, 2.5, 1.25]
@@ -25,16 +24,14 @@ export function dischiDisponibili(): number[] {
 }
 
 /**
- * Il peso della barra, zero per scelta.
+ * Il peso della barra: sempre zero, non si sceglie.
  *
  * Cambi palestra e il bilanciere pesa diverso: l'unico numero che sai per certo
- * sono i dischi che infili. Contarci dentro una barra presunta vuol dire
- * scrivere carichi che non tornano fra una palestra e l'altra. Chi vuole
- * sommarla la imposta e resta impostata.
+ * sono i dischi che infili. Emanuel la barra non la conta, mai: prima c'era un
+ * selettore e un 20 salvato per sbaglio restava li' a falsare i dischi.
  */
 export function bilanciere(): number {
-  const v = Number(localStorage.getItem(BILANCIERE_KEY))
-  return Number.isFinite(v) && v > 0 ? v : 0
+  return 0
 }
 
 /**
@@ -66,7 +63,7 @@ const n = (v: number) => String(Math.round(v * 100) / 100).replace('.', ',')
 
 export function Dischi({ peso, onClose }: { peso: number; onClose: () => void }) {
   useIndietro(onClose)
-  const [barra, setBarra] = useState(bilanciere())
+  const barra = bilanciere()
   const [lista, setLista] = useState(dischiDisponibili())
   const [modifica, setModifica] = useState(false)
 
@@ -120,16 +117,6 @@ export function Dischi({ peso, onClose }: { peso: number; onClose: () => void })
             Restano {n(resto * 2)} kg che i tuoi dischi non fanno.
           </p>
         )}
-
-        <div className="row spread" style={{ marginTop: 14, alignItems: 'center' }}>
-          <span className="muted small">Bilanciere</span>
-          <span className="row" style={{ gap: 4 }}>
-            {[0, 10, 15, 20, 25].map((b) => (
-              <button key={b} className={barra === b ? 'chip on' : 'chip'} style={{ padding: '5px 10px' }}
-                onClick={() => { setBarra(b); localStorage.setItem(BILANCIERE_KEY, String(b)) }}>{b === 0 ? 'no' : b}</button>
-            ))}
-          </span>
-        </div>
 
         <button className="chip" style={{ marginTop: 10 }} onClick={() => setModifica((m) => !m)}>
           {modifica ? 'Fatto' : 'Dischi della tua palestra'}
