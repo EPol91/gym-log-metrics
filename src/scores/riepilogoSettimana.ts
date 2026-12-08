@@ -13,10 +13,10 @@ import { lunediDi, shiftDate, todayLocal } from '../util/date'
 export type Carta =
   | { k: 'apertura'; settimana: number; periodo: string }
   | { k: 'corpo'; pesi: { sett: number; kg: number | null }[]; media: number; delta: number | null }
-  | { k: 'anello'; aderenza: number; precisione: number | null; extra: number; sostituzioni: number }
+  | { k: 'anello'; aderenza: number; precisione: number | null; extra: number; sostituzioni: number; /** pasti fuori dal check-in (Cockpit) */ fuori?: number }
   | { k: 'barre'; sedute: { giorno: string; serie: number; record: boolean }[]; serie: number; volume: number | null; record: number }
   | { k: 'notti'; notti: { giorno: string; ore: number | null }[]; media: number; corte: number }
-  | { k: 'fine'; settimana: number }
+  | { k: 'fine'; settimana: number; riga?: string }
 
 const GG = ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab']
 const giornoDi = (iso: string) => GG[new Date(iso + 'T00:00:00').getDay()]

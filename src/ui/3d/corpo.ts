@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { urlFile } from './base'
 
 /**
  * Il corpo 3D delle scene 1 e 2 (lo stesso del mockup).
@@ -21,7 +22,7 @@ const C = (x: THREE.ColorRepresentation) => new THREE.Color(x)
 
 export function rnd(seed: number) { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647 }
 
-const binario = (f: string) => fetch(`${import.meta.env.BASE_URL}${f}`).then((r) => {
+const binario = (f: string) => urlFile(f).then(fetch).then((r) => {
   if (!r.ok) throw new Error(`${f}: ${r.status}`)
   return r.arrayBuffer()
 })
@@ -34,10 +35,10 @@ export function caricaCorpo() {
 }
 
 interface ParteZ { n: string; v: number; i: number; geo: THREE.BufferGeometry }
-interface FileZ { head: { min: number[]; sc: number; parti: { n: string; v: number; i: number }[] }; parti: ParteZ[] }
+export interface FileZ { head: { min: number[]; sc: number; parti: { n: string; v: number; i: number }[] }; parti: ParteZ[] }
 
 /** File 'ETPZ': lunghezza intestazione, intestazione JSON, poi per ogni parte posizioni i16 e triangoli u16. */
-function leggiZ(bin: ArrayBuffer): FileZ {
+export function leggiZ(bin: ArrayBuffer): FileZ {
   const dv = new DataView(bin), hl = dv.getUint32(4, true)
   const head = JSON.parse(new TextDecoder().decode(new Uint8Array(bin, 8, hl)))
   let o = 8 + ((hl + 3) & ~3)
@@ -59,6 +60,13 @@ let promMuscoli: Promise<FileZ> | null = null
 export function caricaMuscoli() {
   promMuscoli ??= binario('mockup-3d-muscoli.bin').then(leggiZ).catch((e) => { promMuscoli = null; throw e })
   return promMuscoli
+}
+
+let promOrgani: Promise<FileZ> | null = null
+/** Organi e vasi veri (scena degli esami). */
+export function caricaOrgani() {
+  promOrgani ??= binario('mockup-3d-organi.bin').then(leggiZ).catch((e) => { promOrgani = null; throw e })
+  return promOrgani
 }
 
 /** Corpo scuoiato: un pezzo per zona muscolare (stessi nomi della mappa) + ossa di testa, mani e piedi. */

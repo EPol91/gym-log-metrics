@@ -148,10 +148,15 @@ export function montaScena(el: HTMLElement, o: OpzioniScena = {}): Scena3D {
   return s
 }
 
+/** Dove stanno i file 3D (modelli, luce): nell'app la cartella del sito. Il Cockpit (da file://) li cambia con impostaFile. */
+let risolvi: (nome: string) => string | Promise<string> = (nome) => `${import.meta.env.BASE_URL}${nome}`
+export function impostaFile(f: (nome: string) => string | Promise<string>) { risolvi = f }
+export const urlFile = async (nome: string) => risolvi(nome)
+
 /** Luce da studio vera (HDRI Poly Haven, CC0, la stessa del mockup): riflessi credibili su cromo e oro. Senza rete resta la stanza di base. */
 let promStudio: Promise<THREE.DataTexture> | null = null
 export function luceStudio(s: Scena3D) {
-  promStudio ??= new HDRLoader().loadAsync(`${import.meta.env.BASE_URL}mockup-3d-studio.hdr`)
+  promStudio ??= urlFile('mockup-3d-studio.hdr').then((u) => new HDRLoader().loadAsync(u))
     .then((t) => { t.mapping = THREE.EquirectangularReflectionMapping; return t })
   promStudio.then((t) => {
     if (!s.vivo) return
