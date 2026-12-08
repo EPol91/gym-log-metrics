@@ -61,14 +61,16 @@ export function IlTuoCorpo({ rows }: { rows: BodyMeasurement[] }) {
   const cella = (nome: string, c: Campo, um: string, d: number, buono: boolean) => {
     const v = m[c], z = primo[c]
     const x = v != null && z != null ? v - z : null
-    const dz = x == null ? '' : `${x > 0.05 ? '+' : x < -0.05 ? '−' : ''}${it(Math.abs(x), d)}`
+    // Il segno solo se il numero arrotondato non fa zero: niente «−0».
+    const r = x == null ? '' : it(Math.abs(x), d), zero = !Number(r.replace(',', '.'))
+    const dz = x == null ? '' : `${zero ? '' : x > 0 ? '+' : '−'}${r}`
     return (
       <div style={{ background: 'var(--surface-2)', border: '1px solid var(--line)', borderRadius: 12, padding: '6px 8px', minWidth: 0 }}>
         <div style={{ fontSize: 10.5, color: 'var(--muted)' }}>{nome}</div>
         <div style={{ fontFamily: 'var(--f-numeri)', fontSize: 20, fontWeight: 600, lineHeight: 1.1 }}>
           {v == null ? '—' : it(v, d)}<small style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 500 }}> {um}</small>
         </div>
-        <div style={{ fontSize: 10.5, color: buono && x != null && x < -0.05 ? 'var(--good)' : 'var(--muted)' }}>{dz || ' '}</div>
+        <div style={{ fontSize: 10.5, color: buono && x != null && !zero && x < 0 ? 'var(--good)' : 'var(--muted)' }}>{dz || ' '}</div>
       </div>
     )
   }
