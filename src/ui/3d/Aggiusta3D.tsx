@@ -64,6 +64,8 @@ export default function Aggiusta3D({ colonne, voli, fasi, fine, altezza, rivedi,
       })
       const colore = p.tipo === 'saltato' ? '#e06060' : p.tipo === 'extra' ? '#d4af37' : p.tipo === 'fermo' ? '#8a857a' : '#c9c4b9'
       const nome = scritta(p.nome, { colore, alt: 0.17, maxLargo: DX * 0.96 })
+      // Sopra a tutto: il bordo davanti del pavimento non le deve mangiare in cima.
+      nome.material.depthTest = false; nome.renderOrder = 10
       nome.position.set(x, -0.1, 0.5); scena.add(nome)
       return { x, tile, blocchi, v: [...p.prima] as number[] }
     })
@@ -91,10 +93,10 @@ export default function Aggiusta3D({ colonne, voli, fasi, fine, altezza, rivedi,
 
     // Parte solo quando la scena e' davvero sullo schermo; prima resta fermo sul piano.
     let aVista = false
-    const oss = new IntersectionObserver(([e]) => { aVista = e.isIntersecting }, { threshold: 0.6 })
+    const oss = new IntersectionObserver(([e]) => { aVista = e.isIntersecting }, { threshold: 0.35 })
     oss.observe(box); s.extra.push(() => oss.disconnect())
     let ultimoRivedi = fuori.current.rivedi, faseOra = -1
-    const inizio1 = fasi[1]?.inizio ?? 2.2
+    const inizio1 = fasi[1]?.inizio ?? 1.1
 
     s.ticks.push((t) => {
       if (fuori.current.rivedi !== ultimoRivedi) { ultimoRivedi = fuori.current.rivedi; avvia() }
@@ -104,7 +106,7 @@ export default function Aggiusta3D({ colonne, voli, fasi, fine, altezza, rivedi,
       let f = 0
       for (let i = 0; i < fasi.length; i++) if (tt >= fasi[i].inizio) f = i
       if (f !== faseOra) { faseOra = f; fuori.current.onFase(f) }
-      if (tt > 1) colonne.forEach((p, i) => { if (p.tipo === 'saltato') col[i].tile.material.emissive.setHex(0x501010) })
+      if (tt > 0.3) colonne.forEach((p, i) => { if (p.tipo === 'saltato') col[i].tile.material.emissive.setHex(0x501010) })
       for (const v of vola) {
         const k = (tt - v.start) / v.dur
         if (k < 0) continue

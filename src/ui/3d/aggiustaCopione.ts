@@ -30,7 +30,8 @@ export function copione(col: ColonnaAggiusta[], piano: Tripla, giornata: Tripla)
   const elenco = nomi.length <= 1 ? (nomi[0] ?? '') : `${nomi.slice(0, -1).join(', ')} e ${nomi[nomi.length - 1]}`
   fasi.push({ inizio: 0, grassetto: `${elenco} ${nomi.length > 1 ? 'saltati' : 'saltato'}`, resto: `: restano fuori C ${n0(fuori[0])} · P ${n0(fuori[1])} · G ${n0(fuori[2])}.` })
 
-  let t = 2.2
+  // Il primo volo parte subito: il titolo «saltato» basta un attimo.
+  let t = 1.1
   for (const m of [0, 1, 2] as const) {
     const fonti = col.map((c, i) => ({ i, g: c.prima[m] - c.dopo[m] })).filter((x) => x.g >= 1)
     const mete = col.map((c, i) => ({ i, g: c.dopo[m] - c.prima[m] })).filter((x) => x.g >= 1)

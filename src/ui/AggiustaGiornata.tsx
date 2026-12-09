@@ -3,7 +3,7 @@
 // non premi Conferma; dopo, «Annulla» rimette tutto com'era.
 // Le regole stanno in rs/aggiusta.ts; mockup public/mockup-aggiusta-giornata.html.
 
-import { lazy, Suspense, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { createPortal } from 'react-dom'
 import { useBloccoScroll, useIndietro } from './useBloccoScroll'
@@ -13,7 +13,14 @@ import { pushUndo } from '../util/undo'
 import { copione, type ColonnaAggiusta, type Tripla } from './3d/aggiustaCopione'
 
 /** La scena 3D si scarica solo quando serve; se il pezzo non arriva resta l'anteprima di sempre. */
-const Aggiusta3D = lazy(() => import('./3d/Aggiusta3D').catch(() => ({ default: () => null })))
+const carica3D = () => import('./3d/Aggiusta3D')
+const Aggiusta3D = lazy(() => carica3D().catch(() => ({ default: () => null })))
+
+/** Appena compare il riquadro la scena si scarica gia': quando apri l'anteprima e' pronta. */
+function Precarica3D() {
+  useEffect(() => { carica3D().catch(() => {}) }, [])
+  return null
+}
 
 const n0 = (v: number) => Math.round(v)
 const testoTre = (t: Tre) => `C ${n0(t.carbs)} · P ${n0(t.protein)} · G ${n0(t.fat)}`
@@ -28,6 +35,7 @@ export function RiquadroAggiusta({ diary, date }: { diary: DiaryDay | undefined;
   const nomi = a.saltati.map((s) => s.nome)
   return (
     <>
+      <Precarica3D />
       <div className="card" style={{ marginBottom: 0, padding: '11px 12px', borderColor: '#4a3d14', background: 'linear-gradient(180deg, #221d0e, #17150f)' }}>
         <strong style={{ fontSize: 14.5 }}>{elenco(nomi)} {nomi.length > 1 ? 'saltati' : 'saltato'}</strong>
         <div style={{ fontSize: 12.5, color: '#c9c4b9', marginTop: 3 }}>
