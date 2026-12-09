@@ -1,6 +1,8 @@
 {
   "name": "app",
   "private": true,
+  "license": "UNLICENSED",
+  "author": "Emanuel Pol",
   "version": "0.0.0",
   "type": "module",
   "scripts": {

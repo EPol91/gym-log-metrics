@@ -328,6 +328,7 @@ export function ProfileScreen({ onEditTemplate, onNewTemplate }: { onEditTemplat
       ))}
 
       <p className="muted" style={{ fontSize: 11, textAlign: 'center', margin: '16px 0 0' }}>ETP Health · versione {__VERSIONE__}</p>
+      <p className="muted" style={{ fontSize: 10, textAlign: 'center', margin: '4px 0 0', opacity: 0.7 }}>© 2026 Emanuel Pol – tutti i diritti riservati</p>
 
       {aperta && (
         <Foglio titolo={TITOLI[aperta]} onClose={() => setAperta(null)}>
