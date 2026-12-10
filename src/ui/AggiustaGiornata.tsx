@@ -68,7 +68,7 @@ function ScenaAggiusta({ a, extra, diary, totale }: { a: Aggiusta; extra: Aggius
       ...a.pasti.map((p) => ({ k: ordine.get(p.mealId) ?? 0, c: { nome: breve(p.nome), tipo: p.fermo ? 'fermo' as const : 'pasto' as const, prima: t3(p.prima), dopo: t3(p.dopo) } })),
     ]
     const out = c.sort((x, y) => x.k - y.k).map((x) => x.c)
-    if (extra) out.push({ nome: 'In più', tipo: 'extra', prima: [0, 0, 0], dopo: t3(extra.macros) })
+    extra?.pasti.forEach((p, i, tutti) => out.push({ nome: tutti.length > 1 ? `In più ${i + 1}` : 'In più', tipo: 'extra', prima: [0, 0, 0], dopo: t3(p.macros) }))
     return out
   }, [a, extra, diary])
   const cop = useMemo(() => copione(colonne, t3(a.piano), t3(totale)), [colonne, a.piano, totale])
@@ -113,7 +113,7 @@ function FoglioAggiusta({ diary, date, onClose }: { diary: DiaryDay; date: strin
   const ex = conE.extra
   const nomi = a.saltati.map((s) => s.nome)
   const totale = a.dopoConExtra
-  const fuori = { protein: senza.piano.protein - senza.dopo.protein, fat: senza.piano.fat - senza.dopo.fat }
+  const fuori = { carbs: senza.piano.carbs - senza.dopo.carbs, protein: senza.piano.protein - senza.dopo.protein, fat: senza.piano.fat - senza.dopo.fat }
 
   // I pasti fermi uno dopo l'altro si mostrano in una riga sola, come nel mockup.
   const blocchi: ({ tipo: 'fermi'; nomi: string[]; gia: boolean } | { tipo: 'pasto'; i: number })[] = []
@@ -207,52 +207,58 @@ function FoglioAggiusta({ diary, date, onClose }: { diary: DiaryDay; date: strin
           })}
 
           {ex && (
-            <div style={{ ...scatola, borderColor: conExtra ? '#4a3d14' : 'var(--line)', background: conExtra ? '#1d1a10' : 'transparent' }}>
-              <div className="row spread" style={{ alignItems: 'baseline' }}>
-                <strong style={{ fontSize: 13.5, color: conExtra ? undefined : 'var(--muted)' }}>Pasto in più · prima di dormire</strong>
-                <span style={{ fontFamily: 'var(--f-numeri)', fontSize: 13, color: 'var(--muted)' }}>{testoTre(ex.macros)}</span>
-              </div>
-              {conExtra && (
-                <div style={{ display: 'grid', gap: 2, marginTop: 5 }}>
-                  {ex.righe.map((r) => {
-                    const ilGrasso = r.foodId === conE.grassoId
-                    return (
-                      <div key={r.foodId} className="row spread" style={{ fontSize: 12.5, gap: 8 }}>
-                        <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {r.nome}
-                          {ilGrasso && conE.opzioniGrasso.length > 1 && (
-                            <button onClick={() => setScegli((v) => !v)}
-                              style={{ marginLeft: 8, background: 'none', border: 0, padding: 0, color: 'var(--gold)', fontSize: 12, textDecoration: 'underline' }}>
-                              cambia
-                            </button>
-                          )}
-                        </span>
-                        <span style={{ color: 'var(--gold)', flex: 'none' }}>{g(r.g)}</span>
-                      </div>
-                    )
-                  })}
-                  {ex.grassiDaScegliere != null && (
-                    <div style={{ fontSize: 12.5, color: 'var(--text)', marginTop: 2 }}>
-                      Ci sono <b style={{ color: 'var(--gold)' }}>{ex.grassiDaScegliere} g di grassi</b> da mettere qui: quale alimento vuoi usare?
-                    </div>
-                  )}
-                  {(scegli || ex.grassiDaScegliere != null) && (
-                    <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginTop: 5 }}>
-                      {conE.opzioniGrasso.map((o) => (
-                        <button key={o.id} className="chip" onClick={() => { setGrassoId(o.id); setScegli(false) }}
-                          style={o.id === conE.grassoId ? { borderColor: 'var(--gold)', color: 'var(--gold)' } : undefined}>
-                          {o.nome}
-                        </button>
-                      ))}
-                      {!conE.opzioniGrasso.length && <span className="muted" style={{ fontSize: 12 }}>Nessun alimento grasso nella libreria.</span>}
+            <div style={{ ...scatola, borderColor: conExtra ? '#4a3d14' : 'var(--line)', background: conExtra ? '#1d1a10' : 'transparent', display: 'grid', gap: 8 }}>
+              {(ex.pasti.length ? ex.pasti : [null]).map((px, k) => (
+                <div key={k}>
+                  <div className="row spread" style={{ alignItems: 'baseline' }}>
+                    <strong style={{ fontSize: 13.5, color: conExtra ? undefined : 'var(--muted)' }}>
+                      Pasto in più · {px?.quando === 'pomeriggio' ? 'pomeriggio' : 'prima di dormire'}
+                    </strong>
+                    {px && <span style={{ fontFamily: 'var(--f-numeri)', fontSize: 13, color: 'var(--muted)' }}>{testoTre(px.macros)}</span>}
+                  </div>
+                  {conExtra && px && (
+                    <div style={{ display: 'grid', gap: 2, marginTop: 5 }}>
+                      {px.righe.map((r) => {
+                        const ilGrasso = r.foodId === conE.grassoId
+                        return (
+                          <div key={r.foodId} className="row spread" style={{ fontSize: 12.5, gap: 8 }}>
+                            <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              {r.nome}
+                              {ilGrasso && k === 0 && conE.opzioniGrasso.length > 1 && (
+                                <button onClick={() => setScegli((v) => !v)}
+                                  style={{ marginLeft: 8, background: 'none', border: 0, padding: 0, color: 'var(--gold)', fontSize: 12, textDecoration: 'underline' }}>
+                                  cambia
+                                </button>
+                              )}
+                            </span>
+                            <span style={{ color: 'var(--gold)', flex: 'none' }}>{g(r.g)}</span>
+                          </div>
+                        )
+                      })}
                     </div>
                   )}
                 </div>
+              ))}
+              {conExtra && ex.grassiDaScegliere != null && (
+                <div style={{ fontSize: 12.5, color: 'var(--text)' }}>
+                  Ci sono <b style={{ color: 'var(--gold)' }}>{ex.grassiDaScegliere} g di grassi</b> da mettere qui: quale alimento vuoi usare?
+                </div>
+              )}
+              {conExtra && (scegli || ex.grassiDaScegliere != null) && (
+                <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                  {conE.opzioniGrasso.map((o) => (
+                    <button key={o.id} className="chip" onClick={() => { setGrassoId(o.id); setScegli(false) }}
+                      style={o.id === conE.grassoId ? { borderColor: 'var(--gold)', color: 'var(--gold)' } : undefined}>
+                      {o.nome}
+                    </button>
+                  ))}
+                  {!conE.opzioniGrasso.length && <span className="muted" style={{ fontSize: 12 }}>Nessun alimento grasso nella libreria.</span>}
+                </div>
               )}
               <button className="row spread" onClick={() => setConExtra((v) => !v)} aria-pressed={conExtra}
-                style={{ width: '100%', marginTop: 6, background: 'none', border: 0, padding: 0, fontSize: 12.5 }}>
+                style={{ width: '100%', background: 'none', border: 0, padding: 0, fontSize: 12.5 }}>
                 <span style={{ color: 'var(--muted)', textAlign: 'left' }}>
-                  {`Senza: restano fuori P ${Math.max(0, n0(fuori.protein))} · G ${Math.max(0, n0(fuori.fat))}`}
+                  {`Senza: restano fuori ${Math.max(0, n0(fuori.carbs)) >= 5 ? `C ${n0(fuori.carbs)} · ` : ''}P ${Math.max(0, n0(fuori.protein))} · G ${Math.max(0, n0(fuori.fat))}`}
                 </span>
                 <span style={{ width: 36, height: 20, borderRadius: 20, flex: 'none', position: 'relative', background: conExtra ? 'var(--gold)' : 'var(--surface-3)' }}>
                   <span style={{ position: 'absolute', top: 2, [conExtra ? 'right' : 'left']: 2, width: 16, height: 16, borderRadius: '50%', background: conExtra ? '#17140a' : 'var(--muted)' }} />
