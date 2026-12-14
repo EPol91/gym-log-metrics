@@ -3,6 +3,7 @@ import { forseBackupAutomatico } from './db/backupAuto'
 import { programmaTutto, programmaIntegratori } from './util/promemoria'
 import { haCirc } from './db/noteCorpo'
 import { aggiornaIntegratori } from './db/integratori'
+import { mandaPrese } from './db/presePerCockpit'
 import { db } from './db/db'
 import { todayLocal, shiftDate } from './util/date'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -108,11 +109,19 @@ function AppScreens() {
     const oggi = todayLocal()
     const prese = await db.integPrese.where('date').anyOf(shiftDate(oggi, -1), oggi).primaryKeys()
     const pasti = await db.meals.where('date').equals(oggi).toArray()
-    return JSON.stringify([oggi, prese, pasti.map((m) => [m.name, m.order, !!m.saltato])])
+    return JSON.stringify([oggi, prese, pasti.map((m) => [m.name, m.order, !!m.saltato, m.ora ?? ''])])
   }, [])
   const conIntegratori = !!firmaInteg
   useEffect(() => { if (firmaInteg) void programmaIntegratori() }, [firmaInteg])
   useEffect(() => { if (conIntegratori && firmaPrese) void programmaIntegratori(true) }, [conIntegratori, firmaPrese])
+  // Le spunte tornano nel Cockpit: poco dopo l'ultima, o subito se lasci l'app.
+  useEffect(() => {
+    if (!conIntegratori || !firmaPrese) return
+    const t = setTimeout(() => { void mandaPrese() }, 8000)
+    const via = () => { if (document.visibilityState === 'hidden') { clearTimeout(t); void mandaPrese() } }
+    document.addEventListener('visibilitychange', via)
+    return () => { clearTimeout(t); document.removeEventListener('visibilitychange', via) }
+  }, [conIntegratori, firmaPrese, firmaInteg])
   // La tabella degli integratori scritta nel Cockpit: all'apertura e al rientro.
   useEffect(() => {
     const leggi = () => { if (document.visibilityState === 'visible') void aggiornaIntegratori() }

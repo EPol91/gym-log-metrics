@@ -14,6 +14,7 @@ import {
   segnaPrese, togliPrese, impostaOraMomento, nomeMomento, momentiDi, istante, PARTENZA, FINE_NOTTE,
   tabellaDiOggi, aggiornaIntegratori, type VoceInteg, type VoceFuori, type EsitoLettura,
 } from '../db/integratori'
+import { preseMandate } from '../db/presePerCockpit'
 import { attivo, accendi, programmaIntegratori, promemoriaDisponibili } from '../util/promemoria'
 import { pushUndo } from '../util/undo'
 import { todayLocal } from '../util/date'
@@ -249,6 +250,12 @@ export function riassuntoIntegratori(celle: Integratore[] | undefined): string {
 export function IntegrazioneSettings() {
   const t = useLiveQuery(tabellaDiOggi, [])
   const [esito, setEsito] = useState<string | null>(null)
+  const [mandate, setMandate] = useState(preseMandate)
+  useEffect(() => {
+    const f = () => setMandate(preseMandate())
+    window.addEventListener('prese-mandate', f)
+    return () => window.removeEventListener('prese-mandate', f)
+  }, [])
   const aggiorna = () => { setEsito('…'); void aggiornaIntegratori(true).then((e) => setEsito(ESITI[e])) }
   if (t === undefined) return null
 
@@ -259,13 +266,17 @@ export function IntegrazioneSettings() {
     { nome: 'Lontano dai pasti', celle: celle.filter((c) => c.pasto === false) },
     { nome: 'Con o senza pasto', celle: celle.filter((c) => c.pasto == null) },
   ].filter((g) => g.celle.length)
-  const quando = t ? new Date(t.at).toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric' }).replace(/\//g, '.') : ''
+  const gma = (iso: string) => new Date(iso).toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric' }).replace(/\//g, '.')
+  const quando = t ? gma(t.at) : ''
 
   return (
     <div className="col" style={{ gap: 14 }}>
       <p className="muted small" style={{ margin: 0, lineHeight: 1.45 }}>
         {t ? `La tua tabella del Cockpit, mandata il ${quando} alle ${oraDi(t.at)}${t.da ? ` da ${t.da}` : ''}. Si cambia lì, in Integrazione.`
           : 'Ancora nessuna tabella: nel Cockpit apri Integrazione e premi «Manda a ETP».'}
+        {t && (mandate
+          ? ` Le spunte tornano lì da sole: ultime il ${gma(mandate)} alle ${oraDi(mandate)}.`
+          : ' Le spunte tornano lì da sole, poco dopo che le segni.')}
       </p>
       {gruppi.map((g) => (
         <div key={g.nome}>

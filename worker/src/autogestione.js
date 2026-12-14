@@ -19,6 +19,11 @@
 // il Cockpit, la legge il telefono. Ogni versione porta l'elenco di quelle da
 // cui nasce: se non c'è dentro l'ultima arrivata, viene da una tabella rimasta
 // indietro (l'altro PC) e non la sostituisce.
+//
+// Posta: foglietti JSON di cui resta solo l'ultimo. Le spunte degli integratori
+// e i risultati del Lab vanno dal telefono al Cockpit; caffe' ed esami fanno il
+// giro al contrario. I kit li scrivono tutti e due: qui si uniscono voce per
+// voce, e di ogni voce vale la modifica piu' recente.
 
 const ORIGINE = 'https://epol91.github.io'
 /** Le tabelle su cui si controlla il calo: oltre il 20% in meno il backup è sospetto. */
@@ -54,6 +59,16 @@ const LIMITE_AVVISI = 200 * 1024
 /** Il portapillole più grande è 12 × 10. */
 const LIMITE_INTEGRATORI = 100 * 1024
 const CELLE_MAX = 120
+/** Foglietti che restano solo nell'ultima versione: chi li scrive, e quanto possono pesare. */
+const POSTA = {
+  prese: { scrive: 'telefono', limite: 200 * 1024 },
+  lab: { scrive: 'telefono', limite: 400 * 1024 },
+  extra: { scrive: 'pc', limite: 300 * 1024 },
+}
+/** Le raccolte che si scrivono da tutte e due le parti. */
+const RACCOLTE = ['kit', 'usi', 'prove']
+const LIMITE_KIT = 1024 * 1024
+const VOCI_MAX = 1000
 
 async function sha1(buf) {
   const h = await crypto.subtle.digest('SHA-1', buf)
@@ -251,6 +266,67 @@ async function consegnaIntegratori(request, env) {
   return rispondi(resto)
 }
 
+/** Il corpo JSON, se e' un oggetto e sta nel limite; se no null. */
+async function corpoJson(request, limite) {
+  const t = await request.text()
+  if (t.length > limite) return null
+  try { const o = JSON.parse(t); return o && typeof o === 'object' && !Array.isArray(o) ? o : null } catch { return null }
+}
+
+/** Chi chiama: il PC col codice, o il telefono. Torna l'errore, o come rispondere. */
+async function chiChiama(request, env) {
+  if (request.headers.has('authorization')) {
+    return lettore(request, env) ? { pc: true, rispondi: jsonLettura } : { no: jsonLettura({ errore: 'codice non valido' }, 401) }
+  }
+  const no = await scrittore(request, env)
+  return no ? { no } : { pc: false, rispondi: (o, st) => json(o, st, { 'cache-control': 'no-store' }) }
+}
+
+/** Un foglietto: lo scrive uno solo dei due, lo leggono tutti e due. */
+async function posta(request, env, nome) {
+  const chi = await chiChiama(request, env)
+  if (chi.no) return chi.no
+  const { scrive, limite } = POSTA[nome], chiave = 'ag:' + nome
+  if (request.method === 'GET') {
+    const v = JSON.parse((await env.WHOOP.get(chiave)) || 'null')
+    return v ? chi.rispondi(v) : chi.rispondi({ errore: 'niente ancora' }, 404)
+  }
+  if ((scrive === 'pc') !== chi.pc) return chi.rispondi({ errore: 'da qui si legge soltanto' }, 403)
+  const o = await corpoJson(request, limite)
+  if (!o) return chi.rispondi({ errore: 'foglio non valido' }, 400)
+  const at = new Date().toISOString()
+  await env.WHOOP.put(chiave, JSON.stringify({ ...o, at }))
+  return chi.rispondi({ ok: true, at })
+}
+
+/**
+ * Kit, kit usati ed esperimenti. Ognuno manda quello che ha e riceve l'unione:
+ * per ogni voce vale `mod` piu' recente, e una voce tolta resta segnata
+ * `tolto`, se no l'altro la rimanderebbe. Niente si perde neanche se KV ridà
+ * per un minuto la versione di prima: chi ce l'ha la rimanda al giro dopo.
+ */
+async function kit(request, env) {
+  const chi = await chiChiama(request, env)
+  if (chi.no) return chi.no
+  const o = await corpoJson(request, LIMITE_KIT)
+  const buone = (a) => a === undefined || (Array.isArray(a) && a.length <= VOCI_MAX && a.every((x) => x && typeof x.id === 'string' && x.id.length < 80 && isoValida(x.mod)))
+  if (!o || !RACCOLTE.every((k) => buone(o[k]))) return chi.rispondi({ errore: 'kit non validi' }, 400)
+  const prima = JSON.parse((await env.WHOOP.get('ag:kit')) || 'null') || {}
+  const unito = {}
+  let cambiato = false
+  for (const k of RACCOLTE) {
+    const m = new Map((prima[k] || []).map((x) => [x.id, x]))
+    for (const x of o[k] || []) {
+      const p = m.get(x.id)
+      if (!p || x.mod > p.mod) { m.set(x.id, x); cambiato = true }
+    }
+    unito[k] = [...m.values()]
+  }
+  const at = cambiato ? new Date().toISOString() : prima.at ?? null
+  if (cambiato) await env.WHOOP.put('ag:kit', JSON.stringify({ ...unito, at }))
+  return chi.rispondi({ ...unito, at })
+}
+
 /** Per il Cockpit: l'ora dell'ultimo invio (il pulsante arancione) o i giorni. */
 async function consegnaCockpit(request, env, chiave) {
   if (!lettore(request, env)) return jsonLettura({ errore: 'codice non valido' }, 401)
@@ -284,6 +360,9 @@ export async function autogestione(request, env, url) {
   if (p === '/autogestione/avvisi' && request.method === 'GET') return consegnaAvvisi(request, env)
   if (p === '/autogestione/integratori' && request.method === 'POST') return riceviIntegratori(request, env)
   if (p === '/autogestione/integratori' && request.method === 'GET') return consegnaIntegratori(request, env)
+  if (p === '/autogestione/kit' && request.method === 'POST') return kit(request, env)
+  const foglio = p.slice('/autogestione/'.length)
+  if (Object.hasOwn(POSTA, foglio) && (request.method === 'GET' || request.method === 'POST')) return posta(request, env, foglio)
   if (p === '/autogestione/stato' && request.method === 'GET') return consegnaCockpit(request, env, 'ag:stato')
   const m = /^\/autogestione\/backup\/([^/]+)$/.exec(p)
   if (m && request.method === 'GET') return consegna(request, env, m[1])
