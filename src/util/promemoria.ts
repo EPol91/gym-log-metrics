@@ -15,6 +15,7 @@ import { ultimoBackup } from '../db/backupAuto'
 import { orariDi, fasceDeiPasti, minuti, oraAdesso } from '../tempo/orari'
 import { haCirc, prossimeCirc } from '../db/noteCorpo'
 import { eFeedback, prossimoFeedback, FEEDBACK_OGNI } from '../rs/feedback'
+import { daPrendere, istante, nomeMomento, type GruppoInteg } from '../db/integratori'
 
 const U = LOCAL_USER_ID
 const SPENTE = 'gymlog.promemoria.spente'
@@ -23,12 +24,13 @@ const VISTE = 'gymlog.promemoria.viste'
 // una notifica letta nella tendina non deve far sparire la card, e viceversa.
 const VIA = 'gymlog.promemoria.via'
 
-export type Tipo = 'mattino' | 'check' | 'ciclo' | 'recupero' | 'peso' | 'whoop' | 'backup' | 'pasto' | 'uscita'
+export type Tipo = 'mattino' | 'check' | 'ciclo' | 'recupero' | 'peso' | 'whoop' | 'backup' | 'pasto' | 'uscita' | 'integratori'
 
 export const PROMEMORIA: { tipo: Tipo; nome: string; nota: string }[] = [
   { tipo: 'mattino', nome: 'Pesata del mattino', nota: 'Ogni mattina all’ora che scegli, se il peso di oggi non c’è.' },
   { tipo: 'check', nome: 'Giorno del check', nota: 'La domenica del feedback a RS, ogni 2 settimane, all’ora della pesata: peso a digiuno, foto delle 4 pose e circonferenze. Alle 11:00 di nuovo, se le circonferenze mancano ancora.' },
   { tipo: 'pasto', nome: 'Ora dei pasti', nota: '15′ dopo la fine della fascia, se il pasto non ha l’ora. Solo nei giorni in cui hai segnato del cibo.' },
+  { tipo: 'integratori', nome: 'Integratori', nota: 'Uno per momento, con gli scomparti da aprire: i pasti all’inizio della fascia, gli altri all’ora che scegli in Cibo → Fuori pasto. Se hai già segnato tutto non arriva.' },
   { tipo: 'uscita', nome: 'Uscita dall’ufficio', nota: 'Nei giorni di lavoro, all’ora d’uscita dei tuoi orari, se non l’hai già segnata.' },
   { tipo: 'ciclo', nome: 'Ciclo a rischio', nota: 'Alle 9:00 del giorno in cui i giorni che restano non bastano più per le sedute che mancano.' },
   { tipo: 'peso', nome: 'Pesata dimenticata', nota: 'Alle 9:00, dopo quattro giorni senza peso. Solo con la pesata del mattino spenta.' },
@@ -38,7 +40,7 @@ export const PROMEMORIA: { tipo: Tipo; nome: string; nota: string }[] = [
 ]
 
 /** Quelle che il telefono consegna da solo, anche ad app chiusa. */
-export const AD_APP_CHIUSA: Tipo[] = ['mattino', 'check', 'pasto', 'uscita', 'ciclo', 'peso', 'whoop', 'backup']
+export const AD_APP_CHIUSA: Tipo[] = ['mattino', 'check', 'pasto', 'integratori', 'uscita', 'ciclo', 'peso', 'whoop', 'backup']
 
 /** L'ora della pesata del mattino: la scegli tu in Promemoria. */
 const ORA_MATTINO = 'gymlog.promemoria.mattino.ora'
@@ -150,6 +152,8 @@ export interface Avviso {
   tipo: Tipo; titolo: string; testo: string
   /** per «Ora dei pasti»: quali pasti sono senza ora */
   pasti?: string[]
+  /** per «Integratori»: quali momenti aspettano */
+  momenti?: string[]
 }
 
 /**
@@ -161,30 +165,38 @@ export interface Avviso {
  */
 export async function avvisiDiOggi(): Promise<Avviso[]> {
   const oggi = todayLocal()
-  const via = pastiMessiVia(oggi)
+  const via = messiVia(PASTI_VIA, oggi)
+  const momentiVia = messiVia(MOMENTI_VIA, oggi)
   return (await tutti())
-    .filter((a) => attivo(a.tipo) && (a.tipo === 'pasto' ? (a.pasti ?? []).some((id) => !via.has(id)) : !messoVia(a.tipo, oggi)))
+    .filter((a) => attivo(a.tipo) && (a.tipo === 'pasto' ? (a.pasti ?? []).some((id) => !via.has(id))
+      : a.tipo === 'integratori' ? (a.momenti ?? []).some((m) => !momentiVia.has(m))
+        : !messoVia(a.tipo, oggi)))
 }
 
-/** Mettilo via fino a domani: oggi l'hai letto. Per i pasti, solo quelli che c'erano. */
+/** Mettilo via fino a domani: oggi l'hai letto. Per pasti e integratori, solo quelli che c'erano. */
 export function mettiVia(t: Tipo, a?: Avviso): void {
   const oggi = todayLocal()
-  if (t === 'pasto') {
-    const via = pastiMessiVia(oggi)
-    for (const id of a?.pasti ?? []) via.add(id)
-    try { localStorage.setItem(PASTI_VIA, JSON.stringify({ data: oggi, ids: [...via] })) } catch { /* ignore */ }
+  if (t === 'pasto' || t === 'integratori') {
+    const chiave = t === 'pasto' ? PASTI_VIA : MOMENTI_VIA
+    const via = messiVia(chiave, oggi)
+    for (const id of (t === 'pasto' ? a?.pasti : a?.momenti) ?? []) via.add(id)
+    try { localStorage.setItem(chiave, JSON.stringify({ data: oggi, ids: [...via] })) } catch { /* ignore */ }
     return
   }
   try { localStorage.setItem(VIA, JSON.stringify({ ...letti(), [t]: oggi })) } catch { /* ignore */ }
 }
 
 const PASTI_VIA = 'gymlog.promemoria.pasti.via'
-function pastiMessiVia(oggi: string): Set<string> {
+const MOMENTI_VIA = 'gymlog.promemoria.integratori.via'
+function messiVia(chiave: string, oggi: string): Set<string> {
   try {
-    const v = JSON.parse(localStorage.getItem(PASTI_VIA) ?? 'null') as { data: string; ids: string[] } | null
+    const v = JSON.parse(localStorage.getItem(chiave) ?? 'null') as { data: string; ids: string[] } | null
     return new Set(v && v.data === oggi ? v.ids : [])
   } catch { return new Set() }
 }
+
+/** «scomparti 3, 7, 9» */
+const scomparti = (g: GruppoInteg) => `${g.scomparti.length === 1 ? 'scomparto' : 'scomparti'} ${g.scomparti.join(', ')}`
 
 async function tutti(): Promise<Avviso[]> {
   const oggi = todayLocal()
@@ -264,6 +276,18 @@ async function tutti(): Promise<Avviso[]> {
         pasti: senza.map((x) => x.m.id),
       })
     }
+  }
+
+  // Integratori: i momenti di oggi gia' arrivati, finche' manca qualcosa.
+  const aspettano = (await daPrendere(oggi, orari.pasti, user?.oreIntegratori ?? {})).filter((g) => istante(oggi, g.ora) <= Date.now())
+  if (aspettano.length) {
+    out.push({
+      tipo: 'integratori',
+      titolo: 'Integratori da segnare',
+      // Solo quanti: in Oggi deve stare in una riga o due, gli scomparti sono in Cibo.
+      testo: aspettano.map((g) => `${nomeMomento(g.momento)} ${g.scomparti.length}`).join(', '),
+      momenti: aspettano.map((g) => `${g.momento}|${g.ora}`),
+    })
   }
 
   // Uscita dall'ufficio: nei giorni di lavoro, da quando dovresti uscire fino a
@@ -478,6 +502,64 @@ export async function programmaTutto(): Promise<void> {
   await programmaUscita()
   await programmaAvvisi()
   await programmaPromemoriaPasti()
+  await programmaIntegratori()
+}
+
+/** Gli integratori: da ieri sera (le ore dopo mezzanotte) a sei giorni avanti, dodici posti al giorno. */
+const ID_INTEG = 7500
+const GIORNI_INTEG = 8
+const POSTI_INTEG = 12
+/** Il posto dipende dalla data e non da «fra quanti giorni»: a mezzanotte non si spostano. */
+const idInteg = (data: string, k: number) =>
+  ID_INTEG + (Math.round(Date.parse(`${data}T12:00:00Z`) / 86_400_000) % GIORNI_INTEG) * POSTI_INTEG + k
+
+/** Una programmazione alla volta: due intrecciate lascerebbero in coda una notifica gia' tolta. */
+let codaInteg: Promise<void> = Promise.resolve()
+
+/**
+ * Programma sul telefono un avviso per momento, con gli scomparti da aprire.
+ *
+ * I pasti all'inizio della fascia, gli altri all'ora scelta in «Fuori pasto».
+ * Oggi solo quello che manca; nei giorni dopo tutto, cosi' arriva anche se non
+ * apri l'app. Si richiama all'avvio, al rientro, e a ogni tabella nuova, ora
+ * cambiata o presa segnata (`soloOggi`: basta rifare oggi).
+ */
+export function programmaIntegratori(soloOggi = false): Promise<void> {
+  codaInteg = codaInteg.then(() => faiIntegratori(soloOggi))
+  return codaInteg
+}
+
+async function faiIntegratori(soloOggi: boolean): Promise<void> {
+  const p = plugin()
+  if (!p) return
+  const oggi = todayLocal()
+  const giorni = Array.from({ length: soloOggi ? 2 : GIORNI_INTEG }, (_, g) => shiftDate(oggi, g - 1))
+  try {
+    await p.cancel({ notifications: giorni.flatMap((g) => Array.from({ length: POSTI_INTEG }, (_, k) => ({ id: idInteg(g, k) }))) })
+    if (!attivo('integratori')) return
+    const user = await getUser()
+    const fasce = orariDi(user).pasti
+    const adesso = Date.now()
+    const da: DaProgrammare[] = []
+    for (const giorno of giorni) {
+      const gruppi = await daPrendere(giorno, fasce, user?.oreIntegratori ?? {})
+      gruppi.slice(0, POSTI_INTEG).forEach((g, k) => {
+        const quando = istante(giorno, g.ora)
+        if (quando <= adesso) return // gia' passata: c'e' l'avviso in Oggi
+        const quali = scomparti(g)
+        da.push({
+          id: idInteg(giorno, k),
+          title: `${nomeMomento(g.momento)}: integratori`,
+          body: `${quali.charAt(0).toUpperCase()}${quali.slice(1)}. Segna in Cibo quando li hai presi.`,
+          schedule: { at: new Date(quando), allowWhileIdle: true },
+        })
+      })
+    }
+    if (!da.length) return
+    const perm = await p.requestPermissions()
+    if (perm?.display && perm.display !== 'granted') { annotaErrore('integratori', `permesso ${perm.display}`); return }
+    await p.schedule({ notifications: da })
+  } catch (e) { annotaErrore('integratori', e) }
 }
 
 /** Le notifiche dei pasti: un numero per fascia, sempre lo stesso, cosi' si sostituiscono. */

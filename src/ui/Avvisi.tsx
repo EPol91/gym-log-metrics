@@ -25,6 +25,7 @@ const DOVE: Partial<Record<Tipo, { testo: string; dove: 'food' | 'health' | 'tra
   whoop: { testo: 'Sincronizza', dove: 'health', sezione: 'vitali' },
   recupero: { testo: 'Allenati', dove: 'train' },
   pasto: { testo: 'Segna', dove: 'food' },
+  integratori: { testo: 'Segna', dove: 'food' },
 }
 
 export function Avvisi({ onGo }: { onGo: (dove: 'food' | 'health' | 'train', sezione?: string) => void }) {

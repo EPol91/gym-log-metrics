@@ -25,6 +25,7 @@ const NOMI: Record<string, string> = {
   habitEntries: 'abitudini svolte', recipes: 'ricette',
   whoopDays: 'giornate WHOOP', whoopWorkouts: 'allenamenti WHOOP',
   dayTemplates: 'giornate tipo',
+  integTabelle: 'tabelle degli integratori', integPrese: 'integratori presi',
 }
 const nome = (t: string) => NOMI[t] ?? t
 

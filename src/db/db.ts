@@ -8,6 +8,7 @@ import type {
   BodyMeasurement, NutritionContext, CardioSession, TrainingPhase, WorkoutTemplate, CardioPreset,
   DailyReadiness, WeeklyGoalChange, Food, FoodLog, SavedMeal, DayType, Meal,
   Habit, HabitEntry, Recipe, WhoopDay, WhoopWorkout, DayTemplate, RsDay, RsCheck,
+  IntegTabella, IntegPresa,
 } from './schema'
 
 export class GymLogDB extends Dexie {
@@ -38,6 +39,8 @@ export class GymLogDB extends Dexie {
   dayTemplates!: Table<DayTemplate, string>
   rsDays!: Table<RsDay, string>
   rsChecks!: Table<RsCheck, string>
+  integTabelle!: Table<IntegTabella, string>
+  integPrese!: Table<IntegPresa, string>
 
   constructor() {
     /*
@@ -185,6 +188,13 @@ export class GymLogDB extends Dexie {
     // che correggi tu, le foto e lo stato verso il coach.
     this.version(15).stores({
       rsChecks: 'id, userId, settimana',
+    })
+
+    // v16 — integratori: le tabelle arrivate dal Cockpit (una per versione) e
+    // le prese segnate da te. Nessuna migrazione: finora non c'era niente.
+    this.version(16).stores({
+      integTabelle: 'id, userId, at',
+      integPrese: 'id, userId, date',
     })
 
   }

@@ -30,6 +30,8 @@ import { copiaPasto } from '../util/appuntiPasto'
 import { FoglioOra } from './FoglioOra'
 import { RiquadroAggiusta } from './AggiustaGiornata'
 import { programmaPromemoriaPasti } from '../util/promemoria'
+import { integratoriDel, dividi } from '../db/integratori'
+import { ContaPasto, FuoriPasto, RiquadroPasto } from './Integratori'
 import { orariDi, fasceDeiPasti, oreDiSolito, propostaOra } from '../tempo/orari'
 import { pianoDi as pianoInUso, giornataDelPiano } from '../rs/piano'
 
@@ -224,6 +226,11 @@ export function DietScreen() {
     : ''
   useEffect(() => { if (firmaOggi) void programmaPromemoriaPasti() }, [firmaOggi])
   const phase = useLiveQuery(getCurrentPhase, [])
+
+  // Gli integratori di quel giorno: quelli col pasto dentro il pasto, gli altri
+  // nella striscia «Fuori pasto». Senza tabella del Cockpit non c'e' niente.
+  const integ = useLiveQuery(() => integratoriDel(date), [date])
+  const { perPasto, fuori: fuoriPasto } = dividi(diary && integ ? integ : [], (diary?.meals ?? []).map((m) => m.meal), orari.pasti, user?.oreIntegratori ?? {})
 
   const activeType = dayTypes.find((d) => d.key === nutri?.dayType)
 
@@ -584,6 +591,8 @@ export function DietScreen() {
         {!t && <p className="muted small" style={{ marginTop: 8, textAlign: 'center' }}>Imposta gli obiettivi con ⚙ qui sopra.</p>}
       </div>
 
+      {fuoriPasto.length > 0 && <FuoriPasto key={date} data={date} voci={fuoriPasto} />}
+
       {/* Barra selezione multipla */}
       {selectMode && (
         <div className="card" style={{ borderColor: 'var(--gold)', padding: '10px 12px' }}>
@@ -679,6 +688,7 @@ export function DietScreen() {
                 </span>
               )}
             </button>
+            {perPasto.has(m.meal.id) && <ContaPasto voci={perPasto.get(m.meal.id)!} />}
             <button className="ghost small" style={{ padding: '4px 10px', flex: 'none' }} onClick={() => setMenuMeal(menuMeal === m.meal.id ? null : m.meal.id)} aria-label="Menu del pasto">⋮</button>
           </div>
 
@@ -747,6 +757,10 @@ export function DietScreen() {
                 } : undefined} />
             )
           })}
+
+          {!pastiChiusi.has(m.meal.id) && perPasto.has(m.meal.id) && (
+            <RiquadroPasto data={date} voci={perPasto.get(m.meal.id)!} />
+          )}
 
           {!pastiChiusi.has(m.meal.id) && <div className="row" style={{ gap: 0 }}>
             <button className="chip" style={{ marginTop: 8 }} onClick={() => setPicking({ id: m.meal.id, name: m.meal.name })}>

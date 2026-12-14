@@ -146,6 +146,44 @@ h1 { font-size: 26px; letter-spacing: .3px; }
 /* Gli strumenti dell'esercizio: tasti quadrati tutti uguali, icona a filo. */
 .strumento { width: 44px; min-width: 34px; height: 38px; padding: 0; border-radius: 12px; display: grid; place-items: center; flex: 0 1 44px; background: var(--surface); color: #cfc9bc; }
 .strumento.on { border-color: var(--gold); color: var(--gold); background: var(--gold-bg); }
+/* Integratori: il riquadro nel pasto, la striscia «Fuori pasto» e il suo foglio. */
+.capsula { color: var(--gold); flex: none; display: block; }
+.spunta-i { width: 22px; height: 22px; flex: none; border-radius: 50%; border: 1.5px dashed #6b5a22; display: grid; place-items: center; font-size: 12px; color: #1a1400; }
+.spunta-i.si { background: var(--gold); border: 1.5px solid var(--gold); }
+.spunta-i.si::after { content: '✓'; font-weight: 800; }
+.conta-caps { display: inline-flex; align-items: center; gap: 3px; flex: none; color: var(--gold-dim); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.scomparto { flex: none; font-size: 10.5px; line-height: 1.5; padding: 0 7px; border-radius: 999px; border: 1px solid var(--line); color: #a39d91; white-space: nowrap; }
+.integ-box { margin: 6px -4px 0; padding: 2px 8px; border-radius: 11px; background: #17140b; border: 1px solid #2e2712; }
+.integ-testa { display: flex; align-items: center; gap: 8px; min-height: 36px; }
+.integ-eti { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; padding: 6px 0; border: 0; border-radius: 0; background: none; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; font-weight: 600; color: var(--gold-dim); }
+.integ-eti:active, .integ-r:active, .tocco-spunta:active, .striscia-fp:active { transform: none; }
+.chip.integ-tutti { flex: none; padding: 4px 11px; font-size: 12px; border-color: #5a4a18; color: var(--gold); background: var(--gold-bg); }
+.integ-r { display: flex; align-items: center; gap: 9px; width: 100%; padding: 6px 0; border: 0; border-top: 1px solid #2a2412; border-radius: 0; background: none; text-align: left; }
+.integ-t { flex: 1; min-width: 0; }
+.integ-t b { display: block; font-weight: 500; font-size: 13.5px; line-height: 1.25; }
+.integ-t i { display: block; font-style: normal; font-weight: 400; font-size: 11.5px; line-height: 1.3; color: var(--muted); }
+.card.striscia-fp { display: block; width: 100%; margin: 0; padding: 9px 12px 8px; text-align: left; border-color: #3a3115; background: linear-gradient(180deg, #1a170e, #141311 60%); }
+.linea-fp { position: relative; display: block; height: 28px; margin: 7px 10px 0; }
+.linea-fp > span { position: absolute; }
+.linea-fp .filo { left: 0; right: 0; top: 5px; height: 2px; border-radius: 2px; background: var(--surface-3); }
+.linea-fp .filo.fatto { right: auto; background: #6b5a22; }
+.linea-fp .adesso { top: -1px; width: 2px; height: 14px; margin-left: -1px; border-radius: 2px; background: #cfc9bc; }
+.linea-fp .pallino { top: 1px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; border: 1.5px solid var(--gold); background: var(--bg); box-sizing: border-box; }
+.linea-fp .pallino.si { background: var(--gold); }
+.linea-fp .scritta { top: 14px; transform: translateX(-50%); font-family: var(--f-numeri); font-weight: 600; font-size: 10.5px; line-height: 1.3; color: var(--muted); }
+.foglio-fp { width: min(520px, 100%); max-height: 86vh; overflow-y: auto; overscroll-behavior: contain; background: linear-gradient(180deg, #1a1814, #121110 40%); border-top: 1px solid #3a3115; border-radius: 20px 20px 0 0; padding: 8px 16px calc(16px + var(--sicuro-basso)); box-shadow: 0 -10px 40px #000a; }
+.fp { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-top: 1px solid var(--line); }
+.fp .t { flex: 1; min-width: 0; }
+.fp .t b { display: block; font-size: 14.5px; font-weight: 600; }
+.fp .t i { display: block; font-style: normal; font-size: 12px; color: var(--muted); margin-top: 1px; }
+.fp .ora-pasto { font-size: 14px; padding: 1px 7px; border-radius: 8px; min-width: 54px; text-align: center; }
+.fp .ora-pasto.grigia { border-color: var(--line); background: var(--surface-2); color: var(--muted); opacity: 1; }
+.tocco-spunta { flex: none; padding: 8px; margin: -8px -8px -8px -8px; border: 0; background: none; border-radius: 50%; }
+.integ-grp { display: flex; align-items: center; gap: 6px; font-size: 10.5px; letter-spacing: .13em; text-transform: uppercase; font-weight: 700; color: var(--gold-dim); margin: 2px 0 4px; }
+.integ-voce { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); }
+.integ-voce .t { flex: 1; min-width: 0; }
+.integ-voce .t b { display: block; font-size: 14px; font-weight: 600; }
+.integ-voce .t i { display: block; font-style: normal; font-size: 12px; color: var(--muted); }
 .eyebrow { font-size: 10.5px; letter-spacing: .13em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
 .muted { color: var(--muted); }
 .small { font-size: 13px; }

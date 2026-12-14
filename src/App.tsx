@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { forseBackupAutomatico } from './db/backupAuto'
-import { programmaTutto } from './util/promemoria'
+import { programmaTutto, programmaIntegratori } from './util/promemoria'
 import { haCirc } from './db/noteCorpo'
 import { aggiornaIntegratori } from './db/integratori'
 import { db } from './db/db'
-import { todayLocal } from './util/date'
+import { todayLocal, shiftDate } from './util/date'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ensureSeed } from './db/seed'
 import { getUser } from './db/repo'
@@ -97,6 +97,22 @@ function AppScreens() {
     document.addEventListener('visibilitychange', rientro)
     return () => document.removeEventListener('visibilitychange', rientro)
   }, [])
+  // Gli avvisi degli integratori seguono la tabella e le ore (tutti i giorni), e
+  // le prese e i pasti saltati (solo oggi e ieri sera: due chiamate al telefono).
+  const firmaInteg = useLiveQuery(async () => {
+    const ultima = await db.integTabelle.orderBy('at').last()
+    const u = await getUser()
+    return ultima ? JSON.stringify([ultima.id, u?.oreIntegratori ?? null]) : ''
+  }, [])
+  const firmaPrese = useLiveQuery(async () => {
+    const oggi = todayLocal()
+    const prese = await db.integPrese.where('date').anyOf(shiftDate(oggi, -1), oggi).primaryKeys()
+    const pasti = await db.meals.where('date').equals(oggi).toArray()
+    return JSON.stringify([oggi, prese, pasti.map((m) => [m.name, m.order, !!m.saltato])])
+  }, [])
+  const conIntegratori = !!firmaInteg
+  useEffect(() => { if (firmaInteg) void programmaIntegratori() }, [firmaInteg])
+  useEffect(() => { if (conIntegratori && firmaPrese) void programmaIntegratori(true) }, [conIntegratori, firmaPrese])
   // La tabella degli integratori scritta nel Cockpit: all'apertura e al rientro.
   useEffect(() => {
     const leggi = () => { if (document.visibilityState === 'visible') void aggiornaIntegratori() }

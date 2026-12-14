@@ -91,6 +91,8 @@ export interface User extends BaseRecord {
   cicliChiusiAMano?: ISODate[]
   /** Lavoro e fasce dei pasti. Assente = quelli di partenza (vedi tempo/orari). */
   orari?: OrariUtente
+  /** A che ora prendi gli integratori fuori pasto, momento per momento: «Pre-Nanna» → «23:30». */
+  oreIntegratori?: Record<string, string>
   /** Il peso a cui vuoi arrivare (Corpo → «da obiettivo»). */
   pesoObiettivo?: number
   /** Le uscite dall'ufficio piu' tardi del solito, giorno per giorno: «HH:MM». */
@@ -158,6 +160,45 @@ export interface RsDay extends BaseRecord {
   /** Stato verso il coach. Serve dal passo dell'invio, ma nasce con la riga. */
   stato?: 'da-inviare' | 'inviato' | 'modificato'
   inviatoAt?: ISODateTime
+}
+
+/** Uno scomparto pieno del portapillole, come lo scrive il Cockpit. */
+export interface Integratore {
+  /** il numero dello scomparto, da 1, riga per riga */
+  n: number
+  nome: string
+  dose: string
+  /** «Colazione», «Pranzo + Cena»…: due momenti uniti da « + » = due volte al giorno */
+  momento: string
+  /** true col pasto, false lontano dai pasti, null non conta */
+  pasto: boolean | null
+}
+
+/**
+ * Una tabella degli integratori arrivata dal Cockpit: l'id e' la sua versione.
+ * Si tengono tutte, perche' ogni giorno si legge con quella che valeva allora.
+ */
+export interface IntegTabella extends BaseRecord {
+  /** quando e' arrivata al Worker, e da quale sede */
+  at: ISODateTime
+  da: string
+  cfg: { cols: number; rows: number; w: number; h: number; etOn: boolean; etC: string[]; etR: string[] }
+  celle: Integratore[]
+}
+
+/**
+ * Un integratore segnato come preso. Nome, dose e scomparto sono quelli di quel
+ * momento: se poi la tabella cambia, la presa resta com'era.
+ */
+export interface IntegPresa extends BaseRecord {
+  date: ISODate
+  momento: string
+  cella: number
+  nome: string
+  dose: string
+  pasto: boolean | null
+  /** quando l'hai segnato */
+  alle: ISODateTime
 }
 
 /**

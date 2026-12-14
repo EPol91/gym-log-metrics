@@ -430,6 +430,7 @@ export async function updateUser(
     uscite?: Record<string, string>
     tagNote?: string[]
     pesoObiettivo?: number
+    oreIntegratori?: Record<string, string>
   },
 ): Promise<void> {
   // Il cambio di obiettivo settimanale va tracciato: il Consistency giudica ogni settimana

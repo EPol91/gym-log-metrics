@@ -14,6 +14,8 @@ import { WhoopSettings } from './WhoopSettings'
 import { CoachSettings } from './CoachSettings'
 import { NotificheSettings, riassuntoNotifiche } from './NotificheSettings'
 import { OrariSettings } from './OrariSettings'
+import { IntegrazioneSettings, riassuntoIntegratori } from './Integratori'
+import { tabellaDiOggi } from '../db/integratori'
 import { orariDi } from '../tempo/orari'
 import { TemplatesSettings } from './TemplatesSettings'
 import { useBloccoScroll, useIndietro } from './useBloccoScroll'
@@ -133,7 +135,7 @@ function MetabolismCard() {
 type Voce =
   | 'dati' | 'fase' | 'metabolismo' | 'acqua'
   | 'obiettivo' | 'recupero' | 'schede' | 'palestre' | 'cuore' | 'suoni'
-  | 'orari' | 'notifiche'
+  | 'orari' | 'integrazione' | 'notifiche'
   | 'coach' | 'ai' | 'whoop'
   | 'backup' | 'csv' | 'storico'
 
@@ -150,6 +152,7 @@ const ICONE: Record<Voce, string> = {
   cuore: 'M3 12h4l2-5 3 10 2-5h7',
   suoni: 'M5 9a4 4 0 0 1 4-4M5 15a4 4 0 0 0 4 4M19 9a4 4 0 0 0-4-4M19 15a4 4 0 0 1-4 4M9 12h6',
   orari: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16ZM12 7.5V12l3 2',
+  integrazione: 'M13.4 4.9a4 4 0 0 1 5.7 5.7l-8.5 8.5a4 4 0 0 1-5.7-5.7ZM9.1 9.1l5.8 5.8',
   notifiche: 'M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15ZM10 20.5a2 2 0 0 0 4 0',
   coach: 'M12 3a6 6 0 0 0-3.5 10.9V17h7v-3.1A6 6 0 0 0 12 3ZM9.5 20.5h5',
   ai: 'M12 3v3M12 18v3M3 12h3M18 12h3M6 6l2 2M16 16l2 2M6 18l2-2M16 8l2-2M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z',
@@ -162,7 +165,7 @@ const ICONE: Record<Voce, string> = {
 const TITOLI: Record<Voce, string> = {
   dati: 'Dati personali', fase: 'Fase', metabolismo: 'Metabolismo', acqua: 'Acqua e sale',
   obiettivo: 'Obiettivo', recupero: 'Recupero predefinito', schede: 'Schede', palestre: 'Palestre', cuore: 'Cuore e zone', suoni: 'Suoni dei timer',
-  orari: 'I tuoi orari', notifiche: 'Notifiche',
+  orari: 'I tuoi orari', integrazione: 'Integrazione', notifiche: 'Notifiche',
   coach: 'Righe del Coach', ai: 'AI', whoop: 'WHOOP',
   backup: 'Backup e invio', csv: 'Importa da Strong / Hevy', storico: 'Importa storico peso',
 }
@@ -170,7 +173,7 @@ const TITOLI: Record<Voce, string> = {
 const GRUPPI: { nome: string; voci: Voce[] }[] = [
   { nome: 'Tu', voci: ['fase', 'metabolismo', 'acqua'] },
   { nome: 'Allenamento', voci: ['obiettivo', 'recupero', 'schede', 'palestre', 'cuore', 'suoni'] },
-  { nome: 'Giornata', voci: ['orari', 'notifiche'] },
+  { nome: 'Giornata', voci: ['orari', 'integrazione', 'notifiche'] },
   { nome: 'Coach e collegamenti', voci: ['coach', 'ai', 'whoop'] },
   { nome: 'Dati', voci: ['backup', 'csv', 'storico'] },
 ]
@@ -219,6 +222,7 @@ export function ProfileScreen({ onEditTemplate, onNewTemplate }: { onEditTemplat
   const schede = useLiveQuery(listTemplates, []) ?? []
   const ultimoWhoop = useLiveQuery(async () => (await db.whoopDays.where('userId').equals(LOCAL_USER_ID).toArray()).map((d) => d.date).sort().pop() ?? null, [])
   const fcWhoop = useLiveQuery(() => restingHrFromWhoop(), [])
+  const tabellaInteg = useLiveQuery(tabellaDiOggi, [])
   const [aperta, setAperta] = useState<Voce | null>(null)
 
   const ultima = misure.length ? misure[misure.length - 1] : null
@@ -252,6 +256,7 @@ export function ProfileScreen({ onEditTemplate, onNewTemplate }: { onEditTemplat
     cuore: { testo: `riposo ${fcWhoop ?? user?.restingHr ?? '—'} · max ${user?.hrMaxMeasured ?? (eta ? 220 - eta : '—')}` },
     suoni: { testo: `${suoni.suono.nome.toLowerCase()} · ${suoni.volume}%` },
     orari: { testo: orari.lavoro ? `lavoro ${orari.lavoro.entrata}–${orari.lavoro.uscita} · ${orari.pasti.length} pasti` : `${orari.pasti.length} pasti` },
+    integrazione: { testo: riassuntoIntegratori(tabellaInteg?.celle), oro: !!tabellaInteg },
     notifiche: { testo: riassuntoNotifiche(), oro: true },
     coach: { testo: `${(user?.coachBlocks ?? COACH_BLOCKS_DEFAULT).length} blocchi accesi` },
     ai: { testo: getApiKey() ? 'Claude · collegata' : 'non collegata' },
@@ -283,6 +288,7 @@ export function ProfileScreen({ onEditTemplate, onNewTemplate }: { onEditTemplat
     cuore: () => <CuoreZone fcWhoop={fcWhoop ?? null} />,
     suoni: () => <SuoniSettings />,
     orari: () => <OrariSettings />,
+    integrazione: () => <IntegrazioneSettings />,
     notifiche: () => <NotificheSettings />,
     coach: () => <CoachSettings />,
     ai: () => <AiSettings />,
