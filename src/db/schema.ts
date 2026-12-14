@@ -201,6 +201,86 @@ export interface IntegPresa extends BaseRecord {
   alle: ISODateTime
 }
 
+// --- Kit: giornate pronte per quando serve -------------------------------------
+
+/** Da dove si legge una voce del kit che si spunta da sola. */
+export type DatoKit = 'pesata' | 'sale' | 'passi' | 'integratori' | 'cena' | 'letto' | 'sonno'
+export type SezioneKit = 'mattino' | 'pasti' | 'integratori' | 'movimento'
+/** Il numero che dice se il kit ha funzionato. Assente = lo dici tu. */
+export type MisuraKit = 'peso' | 'sonno' | 'hrv'
+
+export interface VoceKit {
+  id: string
+  sezione: SezioneKit
+  testo: string
+  /** la riga piccola sotto */
+  sotto?: string
+  dato?: DatoKit
+  /** il limite scritto da te: grammi di sale (massimo), passi e ore di sonno (minimo) */
+  numero?: number
+  /** «entro le 23:00»: per cena e letto */
+  ora?: string
+}
+
+/**
+ * Un kit: lo scrivi tu, qui o nel Cockpit. Viaggia fra i due attraverso il
+ * Worker, e di ogni kit vale la versione con `updatedAt` piu' recente.
+ */
+export interface Kit extends BaseRecord {
+  nome: string
+  icona: 'goccia' | 'luna' | 'foglia' | 'cuore' | 'valigia'
+  giorniMin: number
+  giorniMax: number
+  /** mostra il bicchiere di Cibo, con l'obiettivo d'acqua del tuo piano */
+  acqua: boolean
+  voci: VoceKit[]
+  nota?: string
+  misura?: MisuraKit
+  /** un modello ancora da rivedere: non si avvia finche' non lo salvi tu */
+  bozza?: boolean
+}
+
+export interface ValoriKit { peso?: number; vita?: number; fc?: number; hrv?: number; sonno?: number }
+
+/** Un kit avviato: com'era scritto quel giorno, cosa hai fatto e com'e' andata. */
+export interface KitUso extends BaseRecord {
+  kitId: ID
+  /** la copia del kit all'avvio: cambiarlo dopo non cambia le volte passate */
+  kit: Pick<Kit, 'nome' | 'icona' | 'acqua' | 'voci' | 'nota' | 'misura'>
+  dal: ISODate
+  giorni: number
+  /** perche' l'hai avviato: i tag dei giorni prima */
+  perche?: string
+  /** le voci spuntate a mano, giorno per giorno */
+  segni: Record<ISODate, string[]>
+  /** prima e dopo: si ricalcola finche' arrivano i dati, poi resta */
+  prima?: ValoriKit
+  dopo?: ValoriKit
+  fatte?: number
+  totali?: number
+  /** com'e' andata detto da te: vince sul conto dell'app */
+  giudizio?: 'si' | 'poco' | 'no'
+}
+
+// --- Lab: esperimenti su di te ---------------------------------------------------
+
+export type MisuraLab = 'sonno' | 'profondo' | 'hrv' | 'recupero' | 'peso'
+
+/** Provi una cosa per qualche giorno e la confronti coi giorni prima. */
+export interface Prova extends BaseRecord {
+  nome: string
+  misura: MisuraLab
+  dal: ISODate
+  giorni: number
+  /** fermata prima della fine */
+  fermata?: ISODate
+  prima?: Partial<Record<MisuraLab, number>>
+  durante?: Partial<Record<MisuraLab, number>>
+  /** giorni con il dato, prima e durante */
+  nPrima?: number
+  nDurante?: number
+}
+
 /**
  * Il check settimanale per il coach: il testo (composto e poi corretto da te),
  * le foto e lo stato verso di lui.

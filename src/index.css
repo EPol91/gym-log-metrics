@@ -450,3 +450,47 @@ label.fl { font-size: 12px; color: var(--muted); display: block; margin-bottom: 
 .ap-mobili span { width: 13px; height: 0; border-top-width: 2px; display: inline-block; }
 .ap-dida { font-size: 11.5px; margin: 5px 0 0; line-height: 1.35; min-height: 16px; text-align: center; color: var(--muted); }
 .ap-dida b { color: var(--text); font-weight: 600; }
+
+/* --- Kit: il tasto in Oggi, le righe, la giornata, il prima/dopo, la modifica --- */
+.tasto-kit { position: relative; height: 64px; width: 44px; padding: 0; flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; border: 1px solid var(--line); border-radius: 12px; background: linear-gradient(180deg, #181714, var(--surface) 60%); box-shadow: inset 0 1px 0 #ffffff08; color: var(--gold); }
+.tasto-kit span { font-size: 9px; letter-spacing: .1em; text-transform: uppercase; font-weight: 600; color: var(--muted); }
+.tasto-kit.on { border-color: #6b5a22; background: linear-gradient(180deg, #251f0d, #16130a 70%); }
+.tasto-kit.on span { color: var(--gold); }
+.card.kit-oggi { display: flex; align-items: center; gap: 9px; width: 100%; margin: 0; padding: 9px 12px; text-align: left; font-size: 13.5px; border-color: #4a3e18; background: linear-gradient(180deg, #1a170e, #141311 60%); }
+.card.kit-oggi b, .rc-nome { font-weight: 600; }
+.card.kit-prop { margin: 0; padding: 10px 12px 11px; border-color: #4a3e18; background: linear-gradient(180deg, #1f1a0c, #141311 75%); }
+.num-k { font-family: var(--f-numeri); font-weight: 600; font-size: 15px; color: var(--gold); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rc-kit { border: 1px solid var(--line); border-radius: 14px; padding: 11px 12px; background: linear-gradient(180deg, #181714, var(--surface) 42%); }
+.rc-kit.on { border-color: #4a3e18; background: linear-gradient(180deg, #1d190d, #141311 70%); }
+.rc-testa { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: none; padding: 0; text-align: left; }
+.rc-nome { font-family: var(--f-titoli); font-size: 17px; font-weight: 700; }
+.bozza { font-size: 10.5px; padding: 1px 7px; border-radius: 999px; border: 1px dashed #4a3e18; color: var(--gold); white-space: nowrap; }
+.bozza-p { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--gold); border: 1px dashed #4a3e18; border-radius: 12px; padding: 9px 12px; }
+.mini-k { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: #cfc9bc; margin: 5px 4px 0 0; }
+.kit-nuovo { border: 1px dashed #4a3e18; background: none; color: var(--gold); font-size: 13.5px; padding: 10px; }
+.riga-uso { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; border-top: 1px solid var(--line-soft); border-radius: 0; background: none; padding: 9px 0; text-align: left; font-size: 13px; line-height: 1.35; }
+.barra-k { height: 4px; border-radius: 4px; background: var(--surface-3); margin: 5px 0 9px; overflow: hidden; }
+.barra-k > div { height: 100%; background: var(--gold); }
+.btn-k { padding: 6px 9px; font-size: 13px; flex: none; }
+.sez-k { font-size: 10px; letter-spacing: .13em; text-transform: uppercase; color: var(--gold-dim); font-weight: 700; margin: 11px 0 1px; }
+.it-k { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 0; border: 0; border-top: 1px solid var(--line-soft); border-radius: 0; background: none; text-align: left; font-size: 13.5px; }
+.it-k:disabled { opacity: 1; color: var(--text); }
+.it-k .t { flex: 1; min-width: 0; line-height: 1.3; }
+.it-k .t i { display: block; font-style: normal; font-size: 11.5px; color: var(--muted); }
+.auto-k { font-size: 9.5px; padding: 1px 6px; border-radius: 999px; border: 1px dashed #3a3730; color: #a39d91; flex: none; }
+.lnk-k { border: 0; background: none; padding: 4px 0; font-size: 12.5px; color: var(--muted); text-align: left; }
+.pd-k { display: grid; grid-template-columns: 1fr auto 74px; gap: 8px; align-items: baseline; padding: 8px 0; border-top: 1px solid var(--line); font-size: 13.5px; }
+.eyebrow + .pd-k { border-top: 0; }
+.pd-k .v { font-family: var(--f-numeri); font-size: 16px; color: var(--muted); white-space: nowrap; }
+.pd-k .d { font-family: var(--f-numeri); font-size: 16px; font-weight: 600; text-align: right; white-space: nowrap; }
+.ico-k { width: 42px; height: 42px; padding: 0; display: grid; place-items: center; color: var(--muted); }
+.ico-k.on { color: var(--gold); border-color: var(--gold); background: var(--gold-bg); }
+.passo-k { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.passo-k button { border: 0; border-radius: 0; padding: 6px 11px; background: var(--surface-2); }
+.passo-k b { min-width: 22px; text-align: center; font-family: var(--f-numeri); font-size: 17px; }
+.voce-k { padding: 7px 0; border-top: 1px solid var(--line-soft); }
+.voce-k input { padding: 8px 10px; font-size: 14px; min-width: 0; flex: 1; }
+.voce-k input.n { flex: 0 0 82px; text-align: center; color-scheme: dark; padding: 8px 4px; }
+.voce-k input.sotto { margin-top: 5px; padding: 6px 10px; font-size: 12.5px; color: var(--muted); }
+.via-k { flex: none; width: 32px; height: 32px; padding: 0; border: 0; background: none; color: var(--faint); }
+.piu-k { border: 0; background: none; color: var(--gold); font-size: 12.5px; padding: 7px 0 3px; }

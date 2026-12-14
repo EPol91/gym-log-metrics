@@ -20,6 +20,8 @@ import { usePesoOggi, measurementOn } from './PesoOggi'
 import { FoglioNota } from './NotaCorpo'
 import { CardAutogestione } from './CardAutogestione'
 import { Calendario, DataDiOggi } from './CardCalendario'
+import { CardKit, FoglioKit, TastoKit } from './Kit'
+import { kitAttivo } from '../db/kit'
 import { ScudoRegole } from './ScudoRegole'
 import { useEffect } from 'react'
 
@@ -64,6 +66,7 @@ export function TodayScreen({ onStartWorkout, onResumeWorkout, onOpenCheck, onGo
   const user = useLiveQuery(getUser, [])
   const ongoing = useLiveQuery(getOngoingSession, [])
   const [calendario, setCalendario] = useState(false)
+  const [kit, setKit] = useState<{ id?: string; uso?: string } | null>(null)
   // L'ordine dei riquadri e' una tua scelta, non uno stato temporaneo: sta nel
   // profilo, quindi resiste alla chiusura dell'app e finisce nel backup.
   const ordine = user?.todayCards ?? ORDINE_DEFAULT
@@ -108,11 +111,12 @@ export function TodayScreen({ onStartWorkout, onResumeWorkout, onOpenCheck, onGo
 
   return (
     <div className="col" style={{ gap: 9 }}>
+      {kit && <FoglioKit kit={kit.id} uso={kit.uso} onClose={() => setKit(null)} />}
       <div className="row spread" style={{ alignItems: 'flex-start' }}>
         <div style={{ minWidth: 0 }}>
           {/* La data sta nel quadratino accanto all'anello: qui il nome dell'app. */}
           <div style={{ ...LBL, padding: '2px 0' }}>ETP Health</div>
-          <h1 style={{ fontSize: 'clamp(22px, 7.2vw, 26px)', marginTop: 3 }}>Ciao{nome ? ` ${nome}` : ''}</h1>
+          <h1 style={{ fontSize: 'clamp(22px, 7.2vw, 26px)', lineHeight: 1.05, marginTop: 3 }}>Ciao{nome ? ` ${nome}` : ''}</h1>
         </div>
         <div className="row" style={{ gap: 6, alignItems: 'flex-start', flex: 'none' }}>
         {/* Il calendarietto: giorno, numero, mese. Col tocco apre il calendario.
@@ -120,6 +124,7 @@ export function TodayScreen({ onStartWorkout, onResumeWorkout, onOpenCheck, onGo
         {/* Le regole dell'autogestione: lo scudo, alto quanto il calendarietto. */}
         <ScudoRegole />
         <DataDiOggi onApri={() => setCalendario(true)} altezza={64} />
+        <TastoKit onApri={() => setKit({})} />
         <button onClick={onOpenCheck} aria-label="Check del giorno"
           style={{ textAlign: 'center', flex: '0 0 auto', background: 'none', border: 'none', padding: 0 }}>
           <span className={home?.todayReady == null && vitaliOggi ? 'ring-invito' : undefined}>
@@ -133,6 +138,9 @@ export function TodayScreen({ onStartWorkout, onResumeWorkout, onOpenCheck, onGo
       </div>
 
       {calendario && <Calendario onClose={() => setCalendario(false)} onApriSeduta={(id) => { setCalendario(false); onApriSeduta(id) }} />}
+
+      {/* Il kit in corso; se no la proposta, solo quando i dati la spiegano. */}
+      <CardKit onApri={(id) => void kitAttivo().then((u) => setKit({ id, uso: u?.id }))} />
 
       {home && <CoachCard home={home} />}
 

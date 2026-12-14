@@ -8,7 +8,7 @@ import type {
   BodyMeasurement, NutritionContext, CardioSession, TrainingPhase, WorkoutTemplate, CardioPreset,
   DailyReadiness, WeeklyGoalChange, Food, FoodLog, SavedMeal, DayType, Meal,
   Habit, HabitEntry, Recipe, WhoopDay, WhoopWorkout, DayTemplate, RsDay, RsCheck,
-  IntegTabella, IntegPresa,
+  IntegTabella, IntegPresa, Kit, KitUso, Prova,
 } from './schema'
 
 export class GymLogDB extends Dexie {
@@ -41,6 +41,9 @@ export class GymLogDB extends Dexie {
   rsChecks!: Table<RsCheck, string>
   integTabelle!: Table<IntegTabella, string>
   integPrese!: Table<IntegPresa, string>
+  kit!: Table<Kit, string>
+  kitUsi!: Table<KitUso, string>
+  prove!: Table<Prova, string>
 
   constructor() {
     /*
@@ -195,6 +198,14 @@ export class GymLogDB extends Dexie {
     this.version(16).stores({
       integTabelle: 'id, userId, at',
       integPrese: 'id, userId, date',
+    })
+
+    // v17 — i kit (scritti qui o nel Cockpit), le volte che li hai usati, e gli
+    // esperimenti del Lab. Nessuna migrazione: finora non c'era niente.
+    this.version(17).stores({
+      kit: 'id, userId',
+      kitUsi: 'id, userId, dal',
+      prove: 'id, userId, dal',
     })
 
   }

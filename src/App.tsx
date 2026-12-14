@@ -4,6 +4,7 @@ import { programmaTutto, programmaIntegratori } from './util/promemoria'
 import { haCirc } from './db/noteCorpo'
 import { aggiornaIntegratori } from './db/integratori'
 import { mandaPrese } from './db/presePerCockpit'
+import { aggiornaFiniti, mettiModelli, pariKit } from './db/kit'
 import { db } from './db/db'
 import { todayLocal, shiftDate } from './util/date'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -122,6 +123,22 @@ function AppScreens() {
     document.addEventListener('visibilitychange', via)
     return () => { clearTimeout(t); document.removeEventListener('visibilitychange', via) }
   }, [conIntegratori, firmaPrese, firmaInteg])
+  // I kit si tengono in pari col Cockpit: all'apertura, al rientro e poco dopo ogni modifica.
+  const firmaKit = useLiveQuery(async () => {
+    const righe = (await Promise.all([db.kit.toArray(), db.kitUsi.toArray(), db.prove.toArray()])).flat()
+    return righe.map((r) => r.updatedAt).sort().pop() ?? ''
+  }, [])
+  useEffect(() => {
+    const giro = () => { if (document.visibilityState === 'visible') void (async () => { await mettiModelli(); await aggiornaFiniti(); await pariKit() })() }
+    giro()
+    document.addEventListener('visibilitychange', giro)
+    return () => document.removeEventListener('visibilitychange', giro)
+  }, [])
+  useEffect(() => {
+    if (!firmaKit) return
+    const t = setTimeout(() => { void pariKit(true) }, 5000)
+    return () => clearTimeout(t)
+  }, [firmaKit])
   // La tabella degli integratori scritta nel Cockpit: all'apertura e al rientro.
   useEffect(() => {
     const leggi = () => { if (document.visibilityState === 'visible') void aggiornaIntegratori() }

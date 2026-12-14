@@ -32,6 +32,7 @@ import { RiquadroAggiusta } from './AggiustaGiornata'
 import { programmaPromemoriaPasti } from '../util/promemoria'
 import { integratoriDel, dividi } from '../db/integratori'
 import { ContaPasto, FuoriPasto, RiquadroPasto } from './Integratori'
+import { StrisciaKit } from './Kit'
 import { orariDi, fasceDeiPasti, oreDiSolito, propostaOra } from '../tempo/orari'
 import { pianoDi as pianoInUso, giornataDelPiano } from '../rs/piano'
 
@@ -590,6 +591,8 @@ export function DietScreen() {
         </div>
         {!t && <p className="muted small" style={{ marginTop: 8, textAlign: 'center' }}>Imposta gli obiettivi con ⚙ qui sopra.</p>}
       </div>
+
+      <StrisciaKit data={date} />
 
       {fuoriPasto.length > 0 && <FuoriPasto key={date} data={date} voci={fuoriPasto} />}
 
