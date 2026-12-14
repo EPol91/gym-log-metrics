@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { forseBackupAutomatico } from './db/backupAuto'
 import { programmaTutto } from './util/promemoria'
 import { haCirc } from './db/noteCorpo'
+import { aggiornaIntegratori } from './db/integratori'
 import { db } from './db/db'
 import { todayLocal } from './util/date'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -95,6 +96,13 @@ function AppScreens() {
     const rientro = () => { if (document.visibilityState === 'visible') void programmaTutto() }
     document.addEventListener('visibilitychange', rientro)
     return () => document.removeEventListener('visibilitychange', rientro)
+  }, [])
+  // La tabella degli integratori scritta nel Cockpit: all'apertura e al rientro.
+  useEffect(() => {
+    const leggi = () => { if (document.visibilityState === 'visible') void aggiornaIntegratori() }
+    leggi()
+    document.addEventListener('visibilitychange', leggi)
+    return () => document.removeEventListener('visibilitychange', leggi)
   }, [])
   // Chi salva le letture della fascia lo decide qui: il modulo bluetooth non
   // conosce il database, e cosi' resta buono anche fuori da questa app.

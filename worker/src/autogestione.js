@@ -14,6 +14,11 @@
 //
 // Gli avvisi delle regole fanno il giro al contrario: li scrive il PC (check-in,
 // con AUTOGESTIONE_TOKEN) e li legge il telefono (lo scudo in Oggi).
+//
+// La tabella degli integratori (il portapillole) fa lo stesso giro: la scrive
+// il Cockpit, la legge il telefono. Ogni versione porta l'elenco di quelle da
+// cui nasce: se non c'è dentro l'ultima arrivata, viene da una tabella rimasta
+// indietro (l'altro PC) e non la sostituisce.
 
 const ORIGINE = 'https://epol91.github.io'
 /** Le tabelle su cui si controlla il calo: oltre il 20% in meno il backup è sospetto. */
@@ -46,6 +51,9 @@ const jsonLettura = (obj, status = 200) =>
 const LIMITE_GIORNI = 2 * 1024 * 1024
 /** Gli avvisi della settimana sono pochi kB. */
 const LIMITE_AVVISI = 200 * 1024
+/** Il portapillole più grande è 12 × 10. */
+const LIMITE_INTEGRATORI = 100 * 1024
+const CELLE_MAX = 120
 
 async function sha1(buf) {
   const h = await crypto.subtle.digest('SHA-1', buf)
@@ -189,6 +197,60 @@ async function consegnaAvvisi(request, env) {
   return new Response(v, { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...cors } })
 }
 
+const testo = (v, max) => String(v ?? '').trim().slice(0, max)
+const isoValida = (v) => typeof v === 'string' && v.length < 40 && !Number.isNaN(Date.parse(v))
+
+/** Dal Cockpit: la tabella degli integratori, uno scomparto per cella. */
+async function riceviIntegratori(request, env) {
+  if (!lettore(request, env)) return jsonLettura({ errore: 'codice non valido' }, 401)
+  const corpo = await request.text()
+  if (corpo.length > LIMITE_INTEGRATORI) return jsonLettura({ errore: 'tabella troppo grande' }, 413)
+  let t
+  try { t = JSON.parse(corpo) } catch { t = null }
+  const buona = t && isoValida(t.ver) && Array.isArray(t.storia) && t.storia.every(isoValida) && t.cfg && typeof t.cfg === 'object'
+    && Array.isArray(t.celle) && t.celle.length <= CELLE_MAX
+    && t.celle.every((c) => c && Number.isInteger(c.n) && c.n >= 1 && c.n <= CELLE_MAX && testo(c.nome, 120))
+    && new Set(t.celle.map((c) => c.n)).size === t.celle.length
+  if (!buona) return jsonLettura({ errore: 'tabella non valida' }, 400)
+
+  const prima = JSON.parse((await env.WHOOP.get('ag:integratori')) || 'null')
+  if (prima && prima.ver !== t.ver && !t.storia.includes(prima.ver)) {
+    return jsonLettura({ errore: 'in ETP c\'è una tabella mandata dopo', vecchia: true, ver: prima.ver, at: prima.at, da: prima.da }, 409)
+  }
+  const at = new Date().toISOString()
+  const nomi = (v) => (Array.isArray(v) ? v.slice(0, 12).map((x) => testo(x, 60)) : [])
+  await env.WHOOP.put('ag:integratori', JSON.stringify({
+    ver: t.ver, at, da: testo(t.da, 20), storia: t.storia.slice(-60),
+    cfg: { cols: Number(t.cfg.cols) || 6, rows: Number(t.cfg.rows) || 3, w: Number(t.cfg.w) || 26, h: Number(t.cfg.h) || 16,
+      etOn: !!t.cfg.etOn, etC: nomi(t.cfg.etC), etR: nomi(t.cfg.etR) },
+    celle: t.celle.map((c) => ({ n: c.n, nome: testo(c.nome, 120), dose: testo(c.dose, 120), momento: testo(c.momento, 60),
+      pasto: typeof c.pasto === 'boolean' ? c.pasto : null })),
+  }))
+  return jsonLettura({ ok: true, ver: t.ver, at, celle: t.celle.length })
+}
+
+/**
+ * La tabella degli integratori. Al Cockpit (col codice) con l'ora in cui il
+ * telefono l'ha letta; al telefono senza, e la prima lettura di ogni versione
+ * si segna qui.
+ */
+async function consegnaIntegratori(request, env) {
+  const pc = request.headers.has('authorization')
+  if (pc && !lettore(request, env)) return jsonLettura({ errore: 'codice non valido' }, 401)
+  if (!pc) {
+    const no = await scrittore(request, env)
+    if (no) return no
+  }
+  const rispondi = pc ? jsonLettura : (o, st) => json(o, st, { 'cache-control': 'no-store' })
+  const t = JSON.parse((await env.WHOOP.get('ag:integratori')) || 'null')
+  if (!t) return rispondi({ errore: 'nessuna tabella ancora' }, 404)
+  const letta = JSON.parse((await env.WHOOP.get('ag:integratori-letta')) || 'null')
+  if (pc) return rispondi({ ...t, letta: letta?.ver === t.ver ? letta.at : null })
+  if (letta?.ver !== t.ver) await env.WHOOP.put('ag:integratori-letta', JSON.stringify({ ver: t.ver, at: new Date().toISOString() }))
+  const { storia: _storia, ...resto } = t
+  return rispondi(resto)
+}
+
 /** Per il Cockpit: l'ora dell'ultimo invio (il pulsante arancione) o i giorni. */
 async function consegnaCockpit(request, env, chiave) {
   if (!lettore(request, env)) return jsonLettura({ errore: 'codice non valido' }, 401)
@@ -220,6 +282,8 @@ export async function autogestione(request, env, url) {
   if (p === '/autogestione/giorni' && request.method === 'GET') return consegnaCockpit(request, env, 'ag:giorni')
   if (p === '/autogestione/avvisi' && request.method === 'POST') return riceviAvvisi(request, env)
   if (p === '/autogestione/avvisi' && request.method === 'GET') return consegnaAvvisi(request, env)
+  if (p === '/autogestione/integratori' && request.method === 'POST') return riceviIntegratori(request, env)
+  if (p === '/autogestione/integratori' && request.method === 'GET') return consegnaIntegratori(request, env)
   if (p === '/autogestione/stato' && request.method === 'GET') return consegnaCockpit(request, env, 'ag:stato')
   const m = /^\/autogestione\/backup\/([^/]+)$/.exec(p)
   if (m && request.method === 'GET') return consegna(request, env, m[1])
