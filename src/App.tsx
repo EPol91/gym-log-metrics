@@ -5,6 +5,7 @@ import { haCirc } from './db/noteCorpo'
 import { aggiornaIntegratori } from './db/integratori'
 import { mandaPrese } from './db/presePerCockpit'
 import { aggiornaFiniti, mettiModelli, pariKit } from './db/kit'
+import { mandaLab } from './db/lab'
 import { db } from './db/db'
 import { todayLocal, shiftDate } from './util/date'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -139,6 +140,13 @@ function AppScreens() {
     const t = setTimeout(() => { void pariKit(true) }, 5000)
     return () => clearTimeout(t)
   }, [firmaKit])
+  // Il Lab per il Cockpit: poco dopo l'apertura, e quando cambia un esperimento.
+  const firmaProve = useLiveQuery(async () => (await db.prove.toArray()).map((p) => p.updatedAt).sort().pop() ?? '-', [])
+  useEffect(() => {
+    if (!firmaProve) return
+    const t = setTimeout(() => { void mandaLab() }, 20_000)
+    return () => clearTimeout(t)
+  }, [firmaProve])
   // La tabella degli integratori scritta nel Cockpit: all'apertura e al rientro.
   useEffect(() => {
     const leggi = () => { if (document.visibilityState === 'visible') void aggiornaIntegratori() }

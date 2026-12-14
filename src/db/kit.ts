@@ -369,7 +369,7 @@ export function testoValore(k: keyof ValoriKit, x: number): string {
 // ---------- la proposta in Oggi ----------
 
 /** I tag tuoi che spiegano un peso salito per l'acqua. */
-const SALATI = /salat|sushi|ayce|ristorante|pizza|alcol|pasto libero|serata|piccante/i
+export const SALATI = /salat|sushi|ayce|ristorante|pizza|alcol|pasto libero|serata|piccante/i
 const VIA = 'kit-proposta-via'
 
 export interface Proposta { testo: string; kit: Kit | null; prima: string | null }

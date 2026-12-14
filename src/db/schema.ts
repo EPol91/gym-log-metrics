@@ -274,11 +274,6 @@ export interface Prova extends BaseRecord {
   giorni: number
   /** fermata prima della fine */
   fermata?: ISODate
-  prima?: Partial<Record<MisuraLab, number>>
-  durante?: Partial<Record<MisuraLab, number>>
-  /** giorni con il dato, prima e durante */
-  nPrima?: number
-  nDurante?: number
 }
 
 /**

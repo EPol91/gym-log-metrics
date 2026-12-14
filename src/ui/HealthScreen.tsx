@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { BodyScreen } from './BodyScreen'
 import { HabitsScreen } from './HabitsScreen'
 import { TempoScreen } from './TempoScreen'
+import { IcoLab, LabScreen } from './Lab'
 import { usePersistedState } from '../util/persist'
 import { useEffect, useState } from 'react'
 import { whoopTrend } from '../db/whoop'
@@ -10,7 +11,7 @@ import { todayLocal, shiftDate, lunediDi, etichettaSettimana } from '../util/dat
 import { fmtData } from '../util/format'
 import { BarraFasi, LegendaFasi, FASI, haFasi, fmtMin, aLetto } from './FasiSonno'
 
-type Sub = 'vitali' | 'body' | 'habits' | 'tempo'
+type Sub = 'vitali' | 'body' | 'habits' | 'tempo' | 'lab'
 
 const TABS: { key: Sub; label: string }[] = [
   { key: 'vitali', label: 'Vitali' },
@@ -18,6 +19,8 @@ const TABS: { key: Sub; label: string }[] = [
   { key: 'habits', label: 'Abitudini' },
   // La giornata misurata: quando dormi, lavori, ti alleni e mangi.
   { key: 'tempo', label: 'Tempo' },
+  // Cosa funziona per te: confronti, ritenzione, esperimenti.
+  { key: 'lab', label: 'Lab' },
 ]
 
 /**
@@ -39,7 +42,7 @@ export function HealthScreen({ vai, vaiNonce }: {
     <div className="col" style={{ gap: 10 }}>
       <div className="row" style={{ gap: 6, overflowX: 'auto', paddingBottom: 2 }}>
         {TABS.map((t) => (
-          <button key={t.key} className={sub === t.key ? 'chip on' : 'chip'} onClick={() => setSub(t.key)}>{t.label}</button>
+          <button key={t.key} className={sub === t.key ? 'chip on' : 'chip'} onClick={() => setSub(t.key)} style={t.key === 'lab' ? { display: 'inline-flex', alignItems: 'center', gap: 4 } : undefined}>{t.key === 'lab' && <IcoLab />}{t.label}</button>
         ))}
       </div>
 
@@ -47,6 +50,7 @@ export function HealthScreen({ vai, vaiNonce }: {
       {sub === 'body' && <BodyScreen />}
       {sub === 'habits' && <HabitsScreen />}
       {sub === 'tempo' && <TempoScreen />}
+      {sub === 'lab' && <LabScreen />}
     </div>
   )
 }
