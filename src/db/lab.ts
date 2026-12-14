@@ -205,7 +205,7 @@ function soglia(valori: number[], prove: number[]): number | null {
 /** I tag che sono un effetto, non una cosa che fai: qui non si confrontano. */
 const EFFETTI = /gonfi|ritenz|intestino|malattia|seduta saltata/i
 
-function fattoriSonno(sere: Sera[], x: Letti): Fattore[] {
+function fattoriSonno(sere: Sera[]): Fattore[] {
   const out: (Fattore | null)[] = []
   const con = <T>(f: (s: Sera) => T | undefined) => sere.filter((s) => f(s) != null)
   const taglia = (id: string, f: (s: Sera) => number | undefined, prove: (v: number[]) => number[], nome: (s: number) => string, fonte?: string) => {
@@ -404,7 +404,7 @@ export interface Lab { giorni: number; notti: number; dal: string | null; fattor
 export async function lab(giorni = 90, oggi = todayLocal()): Promise<Lab> {
   const x = await leggi(giorni, oggi)
   const sere = costruisci(x, oggi), con = sere.filter((s) => s.notte.sonno)
-  return { giorni, notti: con.length, dal: con[0]?.data ?? null, fattori: fattoriSonno(sere, x), ritenzione: await ritenzione(sere, x, oggi), prove: await statoProve(oggi) }
+  return { giorni, notti: con.length, dal: con[0]?.data ?? null, fattori: fattoriSonno(sere), ritenzione: await ritenzione(sere, x, oggi), prove: await statoProve(oggi) }
 }
 
 // ---------- col Cockpit ----------
