@@ -1,6 +1,9 @@
-// 🦠RS — il check settimanale.
+// 🦠RS — il check per il coach.
 //
-// I numeri della settimana escono dai tuoi dati, il testo si compone da quei
+// Copre le settimane da un feedback all'altro: una fino al 06.12.2026, due da li'
+// in poi (rs/feedback.ts). Si salva col numero della settimana che lo chiude.
+//
+// I numeri escono dai tuoi dati, il testo si compone da quei
 // numeri, e tu lo correggi prima di mandarlo. Nessun aggettivo inventato: se un
 // dato non c'e', la frase non lo nomina. Il coach su quella riga ci decide.
 //
@@ -13,6 +16,7 @@ import { whoopDay } from '../db/whoop'
 import { passiRs } from './passiEquivalenti'
 import { fmtData } from '../util/format'
 import { settimanaGiorno } from './rs'
+import { eFeedback, FEEDBACK_OGNI } from './feedback'
 import type { RsCheck } from '../db/schema'
 
 const U = LOCAL_USER_ID
@@ -29,7 +33,22 @@ export function giorniDellaSettimana(inizio: string, n: number): string[] {
   })
 }
 
+/** La settimana che chiude il check in cui cade la `n`: quella con la domenica del feedback. */
+export function chiudeCheck(inizio: string, n: number): number {
+  // Il limite serve con la data d'inizio vuota: senza, girerebbe all'infinito.
+  for (let k = n; k < n + FEEDBACK_OGNI / 7; k++) if (eFeedback(giorniDellaSettimana(inizio, k)[6])) return k
+  return n
+}
+
+/** Le settimane coperte dal check che si chiude con la `n`. */
+export function settimaneDelCheck(inizio: string, n: number): number[] {
+  const out = [n]
+  while (out[0] > 1 && !eFeedback(giorniDellaSettimana(inizio, out[0] - 1)[6])) out.unshift(out[0] - 1)
+  return out
+}
+
 export interface NumeriSettimana {
+  settimane: number[]
   giorni: string[]
   pesoMedio: number | null
   delta: number | null
@@ -46,14 +65,17 @@ export interface NumeriSettimana {
 const media = (v: number[]): number | null =>
   v.length ? Math.round((v.reduce((a, b) => a + b, 0) / v.length) * 10) / 10 : null
 
-/** I numeri della settimana, letti dai tuoi dati. */
+/** I numeri del check che si chiude con la settimana `n`, letti dai tuoi dati. */
 export async function numeriSettimana(inizio: string, n: number): Promise<NumeriSettimana> {
-  const giorni = giorniDellaSettimana(inizio, n)
-  const primaSettimana = n > 1 ? giorniDellaSettimana(inizio, n - 1) : []
+  const settimane = settimaneDelCheck(inizio, n)
+  const giorni = settimane.flatMap((k) => giorniDellaSettimana(inizio, k))
+  // Il confronto e' con altrettante settimane subito prima.
+  const prima = settimane.map((k) => k - settimane.length).filter((k) => k >= 1)
+    .flatMap((k) => giorniDellaSettimana(inizio, k))
 
   const misure = await db.bodyMeasurements.where('userId').equals(U).toArray()
   const pesi = misure.filter((m) => giorni.includes(m.date)).map((m) => m.weight)
-  const pesiPrima = misure.filter((m) => primaSettimana.includes(m.date)).map((m) => m.weight)
+  const pesiPrima = misure.filter((m) => prima.includes(m.date)).map((m) => m.weight)
   const pesoMedio = media(pesi)
   const mediaPrima = media(pesiPrima)
 
@@ -82,7 +104,7 @@ export async function numeriSettimana(inizio: string, n: number): Promise<Numeri
   }
 
   return {
-    giorni, pesoMedio,
+    settimane, giorni, pesoMedio,
     delta: pesoMedio != null && mediaPrima != null ? Math.round((pesoMedio - mediaPrima) * 10) / 10 : null,
     aderenza: media(aderenze) != null ? Math.round(media(aderenze)!) : null,
     precisione: media(precisioni) != null ? Math.round(media(precisioni)!) : null,
@@ -98,10 +120,11 @@ export async function numeriSettimana(inizio: string, n: number): Promise<Numeri
 const ore = (h: number) => `${Math.floor(h)}h${String(Math.round((h - Math.floor(h)) * 60)).padStart(2, '0')}`
 
 /** Il testo per il coach, composto dai fatti. Quello che manca non viene nominato. */
-export function testoSettimana(n: number, x: NumeriSettimana): string {
-  const p: string[] = [`Settimana ${n} chiusa.`]
+export function testoSettimana(x: NumeriSettimana): string {
+  const s = x.settimane, piu = s.length > 1
+  const p: string[] = [piu ? `Settimane ${s[0]}-${s[s.length - 1]} chiuse.` : `Settimana ${s[0]} chiusa.`]
   if (x.pesoMedio != null) {
-    p.push(`Peso ${x.pesoMedio} di media${x.delta != null ? `, ${x.delta > 0 ? '+' : ''}${x.delta} sulla scorsa` : ''}.`)
+    p.push(`Peso ${x.pesoMedio} di media${x.delta != null ? `, ${x.delta > 0 ? '+' : ''}${x.delta} ${piu ? `sulle ${s.length} settimane prima` : 'sulla scorsa'}` : ''}.`)
   }
   if (x.aderenza != null) {
     p.push(`Aderenza ${x.aderenza}%${x.precisione != null ? `, precisione ${x.precisione}%` : ''}.`)
@@ -114,10 +137,10 @@ export function testoSettimana(n: number, x: NumeriSettimana): string {
   return p.join(' ')
 }
 
-/** L'intervallo leggibile della settimana: "24.08 – 30.08". */
+/** L'intervallo leggibile del check: "07.12 – 20.12". */
 export function periodo(inizio: string, n: number): string {
-  const g = giorniDellaSettimana(inizio, n)
-  return `${fmtData(g[0]).slice(0, 5)} – ${fmtData(g[6]).slice(0, 5)}`
+  const s = settimaneDelCheck(inizio, n)
+  return `${fmtData(giorniDellaSettimana(inizio, s[0])[0]).slice(0, 5)} – ${fmtData(giorniDellaSettimana(inizio, n)[6]).slice(0, 5)}`
 }
 
 // --- Salvataggio -------------------------------------------------------------

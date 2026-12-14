@@ -236,7 +236,7 @@ function Storico({ rows }: { rows: BodyMeasurement[] }) {
   )
 }
 
-/** Circonferenze: la domenica del check, una sì e una no, mattina a digiuno. Vanno sulla pesata del giorno. */
+/** Circonferenze: la domenica del feedback a RS, mattina a digiuno. Vanno sulla pesata del giorno. */
 function CardCirconferenze({ rows, date }: { rows: BodyMeasurement[]; date: string }) {
   const [v, setV] = useState<Record<string, string>>({})
   const [spiega, setSpiega] = useState<string | null>(null)
@@ -260,7 +260,7 @@ function CardCirconferenze({ rows, date }: { rows: BodyMeasurement[]; date: stri
           : <span className="muted" style={{ fontSize: 11.5 }}>prossime dom. {fmtData(prossime).slice(0, 5)}</span>}
       </div>
       <div className="muted" style={{ fontSize: 11.5, margin: '2px 0 8px' }}>
-        La domenica del check, una sì e una no, mattina a digiuno.{ultima ? ` Ultime il ${fmtData(ultima.date)}.` : ''}
+        La domenica del feedback a RS, ogni 2 settimane, mattina a digiuno.{ultima ? ` Ultime il ${fmtData(ultima.date)}.` : ''}
       </div>
       <div className="grid2" style={{ gap: '7px 8px' }}>
         {CIRC.flatMap((c) => {

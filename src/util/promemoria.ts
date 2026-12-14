@@ -13,7 +13,8 @@ import { cicloDi } from '../scores/consistency'
 import { getUser } from '../db/repo'
 import { ultimoBackup } from '../db/backupAuto'
 import { orariDi, fasceDeiPasti, minuti, oraAdesso } from '../tempo/orari'
-import { domenicaDa, haCirc, prossimeCirc } from '../db/noteCorpo'
+import { haCirc, prossimeCirc } from '../db/noteCorpo'
+import { eFeedback, prossimoFeedback, FEEDBACK_OGNI } from '../rs/feedback'
 
 const U = LOCAL_USER_ID
 const SPENTE = 'gymlog.promemoria.spente'
@@ -26,7 +27,7 @@ export type Tipo = 'mattino' | 'check' | 'ciclo' | 'recupero' | 'peso' | 'whoop'
 
 export const PROMEMORIA: { tipo: Tipo; nome: string; nota: string }[] = [
   { tipo: 'mattino', nome: 'Pesata del mattino', nota: 'Ogni mattina all’ora che scegli, se il peso di oggi non c’è.' },
-  { tipo: 'check', nome: 'Giorno del check', nota: 'La domenica all’ora della pesata: peso a digiuno, foto delle 4 pose e le circonferenze quando toccano. Alle 11:00 di nuovo, se le circonferenze mancano ancora.' },
+  { tipo: 'check', nome: 'Giorno del check', nota: 'La domenica del feedback a RS, ogni 2 settimane, all’ora della pesata: peso a digiuno, foto delle 4 pose e circonferenze. Alle 11:00 di nuovo, se le circonferenze mancano ancora.' },
   { tipo: 'pasto', nome: 'Ora dei pasti', nota: '15′ dopo la fine della fascia, se il pasto non ha l’ora. Solo nei giorni in cui hai segnato del cibo.' },
   { tipo: 'uscita', nome: 'Uscita dall’ufficio', nota: 'Nei giorni di lavoro, all’ora d’uscita dei tuoi orari, se non l’hai già segnata.' },
   { tipo: 'ciclo', nome: 'Ciclo a rischio', nota: 'Alle 9:00 del giorno in cui i giorni che restano non bastano più per le sedute che mancano.' },
@@ -229,7 +230,7 @@ async function tutti(): Promise<Avviso[]> {
   const ultimaPesata = pesate.map((m) => m.date).sort().pop()
   // Quella del mattino, passata l'ora: finche' il peso di oggi non c'e'. Se c'e'
   // lei, quella dei quattro giorni direbbe la stessa cosa due volte.
-  const domenicaDelCheck = attivo('check') && new Date(oggi + 'T12:00:00').getDay() === 0
+  const domenicaDelCheck = attivo('check') && eFeedback(oggi)
   const mattino = attivo('mattino') && !domenicaDelCheck && ultimaPesata !== oggi && minuti(oraAdesso()) >= minuti(oraPesata())
   if (mattino) {
     out.push({ tipo: 'mattino', titolo: 'Registra il peso di oggi', testo: 'Appena sveglio, prima di bere e mangiare.' })
@@ -416,7 +417,7 @@ const POSE = 'frontale, retro, doppio bicipite, laterale'
 const ORA_CIRC = '11:00'
 
 /**
- * Cosa resta da fare la domenica del check. Le foto non si sanno: stanno
+ * Cosa resta da fare la domenica del feedback. Le foto non si sanno: stanno
  * nell'app di RS, quindi si ricordano sempre.
  */
 export async function cosaDelCheck(domenica: string): Promise<{ peso: boolean; circ: boolean }> {
@@ -435,11 +436,11 @@ export function testoCheck(c: { peso: boolean; circ: boolean }): string {
   return t.charAt(0).toUpperCase() + t.slice(1) + '.'
 }
 
-/** Due domeniche alla volta (questa e la prossima), cosi' arriva anche se l'app resta chiusa una settimana. */
+/** Due feedback alla volta (questo e il prossimo), cosi' arriva anche se l'app resta chiusa due settimane. */
 const ID_CHECK = 7400
 
 /**
- * La domenica del check: all'ora della pesata la lista di cosa fare, alle 11
+ * La domenica del feedback: all'ora della pesata la lista di cosa fare, alle 11
  * di nuovo se le circonferenze dovute mancano. Si ricalcola a ogni pesata e
  * misura: fatte le circonferenze, quella delle 11 sparisce.
  */
@@ -449,10 +450,10 @@ export async function programmaCheck(): Promise<void> {
   try {
     await p.cancel({ notifications: [0, 1, 2, 3].map((k) => ({ id: ID_CHECK + k })) })
     if (!attivo('check')) return
-    const prima = domenicaDa(todayLocal())
+    const prima = prossimoFeedback(todayLocal())
     const adesso = Date.now()
     const da: DaProgrammare[] = []
-    for (const [n, domenica] of [prima, shiftDate(prima, 7)].entries()) {
+    for (const [n, domenica] of [prima, prossimoFeedback(shiftDate(prima, FEEDBACK_OGNI))].entries()) {
       const c = await cosaDelCheck(domenica)
       const mattina = new Date(`${domenica}T${oraPesata()}:00`)
       if (mattina.getTime() > adesso) {
@@ -549,7 +550,7 @@ export async function programmaPesataMattino(): Promise<void> {
     for (let k = 0; k < GIORNI_MATTINO; k++) {
       const giorno = shiftDate(oggi, k)
       if (k === 0 && pesatoOggi) continue
-      if (attivo('check') && new Date(giorno + 'T12:00:00').getDay() === 0) continue // la dice il check
+      if (attivo('check') && eFeedback(giorno)) continue // la dice il check
       const quando = new Date(`${giorno}T${ora}:00`)
       if (quando.getTime() <= adesso) continue
       da.push({

@@ -21,7 +21,7 @@ import { cicloValido, indiceGiorno, GIORNI } from '../rs/ciclo'
 import { DayCalendar } from './DayCalendar'
 import { useIndietro } from './useBloccoScroll'
 import { AggiornaPiano } from './AggiornaPiano'
-import { numeriSettimana, testoSettimana, periodo, checkSettimana, salvaCheck, aggiungiFoto, togliFoto, settimanaCorrente } from '../rs/settimana'
+import { numeriSettimana, testoSettimana, periodo, checkSettimana, salvaCheck, aggiungiFoto, togliFoto, settimanaCorrente, chiudeCheck } from '../rs/settimana'
 
 /** Icone dei gruppi: disegnate, non emoji — e il virus resta solo di RS. */
 const ico = (d: React.ReactNode) => (
@@ -498,15 +498,17 @@ function SedutaCard({ date }: { date: string }) {
   )
 }
 
-/** Il check settimanale: i numeri della settimana, il testo, le foto, lo stato. */
+/** Il check per il coach, da un feedback all'altro: i numeri, il testo, le foto, lo stato. */
 function CheckSettimanale({ inizio }: { inizio: string }) {
-  const [n, setN] = useState(() => settimanaCorrente(inizio, todayLocal()))
+  const [n, setN] = useState(() => chiudeCheck(inizio, settimanaCorrente(inizio, todayLocal())))
   const numeri = useLiveQuery(() => numeriSettimana(inizio, n), [inizio, n])
   const salvato = useLiveQuery(() => checkSettimana(n), [n])
   const [testo, setTesto] = useState<string | null>(null)
 
   if (!numeri) return null
-  const composto = testoSettimana(n, numeri)
+  const composto = testoSettimana(numeri)
+  const { settimane } = numeri, quante = settimane.length
+  const prima = settimane[0] - 1, dopo = chiudeCheck(inizio, n + 1)
   const attuale = testo ?? salvato?.testo ?? composto
 
   const riga = (et: string, v: string) => (
@@ -519,11 +521,14 @@ function CheckSettimanale({ inizio }: { inizio: string }) {
   return (
     <div className="col" style={{ gap: 8 }}>
       <div className="row spread" style={{ alignItems: 'center' }}>
-        <button className="chip" disabled={n <= 1} onClick={() => { setN(n - 1); setTesto(null) }}>
-          {n <= 1 ? '‹' : `‹ sett. ${n - 1}`}
+        <button className="chip" disabled={prima < 1} onClick={() => { setN(prima); setTesto(null) }}>
+          {prima < 1 ? '‹' : `‹ sett. ${prima}`}
         </button>
-        <span className="small">Settimana {n} · {periodo(inizio, n)}</span>
-        <button className="chip" onClick={() => { setN(n + 1); setTesto(null) }}>sett. {n + 1} ›</button>
+        <span className="small" style={{ textAlign: 'center' }}>
+          {quante > 1 ? `Settimane ${settimane[0]}-${n}` : `Settimana ${n}`}
+          <span className="muted" style={{ display: 'block' }}>{periodo(inizio, n)}</span>
+        </span>
+        <button className="chip" onClick={() => { setN(dopo); setTesto(null) }}>sett. {dopo} ›</button>
       </div>
 
       {salvato?.stato === 'inviato' && (
@@ -538,9 +543,9 @@ function CheckSettimanale({ inizio }: { inizio: string }) {
       )}
 
       <div className="card" style={{ marginBottom: 0 }}>
-        <label className="fl">La settimana, dai tuoi dati</label>
+        <label className="fl">{quante > 1 ? `Le ${quante} settimane` : 'La settimana'}, dai tuoi dati</label>
         {riga('Peso medio', numeri.pesoMedio != null ? `${numeri.pesoMedio} kg` : '—')}
-        {riga('Variazione sulla scorsa', numeri.delta != null ? `${numeri.delta > 0 ? '+' : ''}${numeri.delta} kg` : '—')}
+        {riga(quante > 1 ? `Variazione sulle ${quante} settimane prima` : 'Variazione sulla scorsa', numeri.delta != null ? `${numeri.delta > 0 ? '+' : ''}${numeri.delta} kg` : '—')}
         {riga('Aderenza alimentare', numeri.aderenza != null ? `${numeri.aderenza}%` : '—')}
         {riga('Precisione sui macro', numeri.precisione != null ? `${numeri.precisione}%` : '—')}
         {riga('Sedute', String(numeri.sedute))}
