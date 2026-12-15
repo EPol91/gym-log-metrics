@@ -119,11 +119,12 @@ export function TodayScreen({ onStartWorkout, onResumeWorkout, onOpenCheck, onGo
           <h1 style={{ fontSize: 'clamp(22px, 7.2vw, 26px)', lineHeight: 1.05, marginTop: 3 }}>Ciao{nome ? ` ${nome}` : ''}</h1>
         </div>
         <div className="row" style={{ gap: 6, alignItems: 'flex-start', flex: 'none' }}>
+        {/* Ordine: calendario, regole, kit, anello. */}
         {/* Il calendarietto: giorno, numero, mese. Col tocco apre il calendario.
             Alto quanto l'anello col suo nome sotto, cosi' i due combaciano. */}
+        <DataDiOggi onApri={() => setCalendario(true)} altezza={64} />
         {/* Le regole dell'autogestione: lo scudo, alto quanto il calendarietto. */}
         <ScudoRegole />
-        <DataDiOggi onApri={() => setCalendario(true)} altezza={64} />
         <TastoKit onApri={() => setKit({})} />
         <button onClick={onOpenCheck} aria-label="Check del giorno"
           style={{ textAlign: 'center', flex: '0 0 auto', background: 'none', border: 'none', padding: 0 }}>
