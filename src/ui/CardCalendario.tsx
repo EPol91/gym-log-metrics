@@ -13,6 +13,7 @@ import { sessionElapsedSec } from '../db/repo'
 import { volume, tonnage } from '../metrics/metrics'
 import { LOCAL_USER_ID } from '../db/seed'
 import { db } from '../db/db'
+import { segno } from '../rs/fonte'
 import type { SetEntry } from '../db/schema'
 import { todayLocal, shiftDate } from '../util/date'
 import { fmtData } from '../util/format'
@@ -124,12 +125,12 @@ export function Calendario({ onClose, onApriSeduta }: {
             const futuro = d > oggi
             // Due sedute in un giorno: il quadratino resta uno — la griglia non
             // si allarga — ma si divide, cosi' si vede che sono due e di chi sono.
-            const rs = gg.some((g) => g.delCoach)
+            const rs = gg.some((g) => g.delCoach && g.fonte === 'RS')
             const cardio = gg.some((g) => g.soloCardio && !g.delCoach)
-            const mie = gg.some((g) => !g.delCoach && !g.soloCardio)
+            const mie = gg.some((g) => (g.delCoach ? g.fonte === 'EP' : !g.soloCardio))
             // Con due sedute diverse nello stesso giorno il quadratino si divide.
             const tinte: string[] = []
-            if (rs) tinte.push('var(--rs)')
+            if (rs) tinte.push('var(--coach)')
             if (mie) tinte.push('var(--gold)')
             if (cardio) tinte.push('var(--cardio)')
             const sfondo = !tinte.length ? 'transparent'
@@ -160,7 +161,7 @@ export function Calendario({ onClose, onApriSeduta }: {
 
         <div className="row" style={{ gap: 12, marginTop: 10, flexWrap: 'wrap' }}>
           <span className="row" style={{ gap: 5 }}>
-            <i style={{ width: 10, height: 10, borderRadius: 3, background: 'var(--rs)' }} />
+            <i style={{ width: 10, height: 10, borderRadius: 3, background: 'var(--coach)' }} />
             <span className="muted" style={{ fontSize: 11 }}>dal coach</span>
           </span>
           <span className="row" style={{ gap: 5 }}>
@@ -212,7 +213,7 @@ async function dettaglio(date: string) {
 }
 
 /** Di chi e' la seduta, in un colore: tuo, del coach, o una corsa. */
-const colore = (g: GiornoCalendario) => g.delCoach ? 'var(--rs)' : g.soloCardio ? 'var(--cardio)' : 'var(--gold)'
+const colore = (g: GiornoCalendario) => g.delCoach ? (g.fonte === 'RS' ? 'var(--coach)' : 'var(--gold)') : g.soloCardio ? 'var(--cardio)' : 'var(--gold)'
 
 /** Cosa hai fatto quel giorno: tutte le sedute, non solo la prima. */
 function DettaglioGiorno({ date, gg, onApriSeduta }: {
@@ -246,7 +247,7 @@ function SedutaDelGiorno({ date, g, sessione, numero, onApriSeduta }: {
   return (
     <div className="card" style={{ marginTop: 12, marginBottom: 0, borderColor: colore(g) }}>
       <div className="row spread" style={{ alignItems: 'baseline' }}>
-        <strong style={{ color: colore(g) }}>{g.nome}</strong>
+        <strong style={{ color: colore(g) }}>{segno(g.nome)}</strong>
         {/* Con due allenamenti in un giorno serve sapere quale stai guardando. */}
         <span className="muted small">{numero ? `${numero} · ` : ''}{fmtData(date)}</span>
       </div>

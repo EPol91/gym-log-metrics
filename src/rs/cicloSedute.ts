@@ -26,11 +26,12 @@ import { LOCAL_USER_ID } from '../db/seed'
 import { todayLocal, daysBetween, shiftDate } from '../util/date'
 import { SEDUTE_RS } from './protocollo'
 import { RS_START_DEFAULT } from './rs'
+import { fonteDi, schedaInPiano, pezziScheda } from './fonte'
 
 const U = LOCAL_USER_ID
 
 /** Quanti giorni dovrebbe durare un giro completo. */
-export const GIORNI_CICLO = 8
+const GIORNI_CICLO = 8
 
 export interface CicloChiuso {
   numero: number
@@ -51,6 +52,8 @@ export interface CicloRs {
   /** Il giorno in cui è cominciato: senza, i numeri sono da prendere per buoni. */
   dal: string
   /** Codici nell'ordine del coach, con lo stato di ciascuno. */
+  /** La scheda dietro ogni codice: il suo nome intero, il template e quanti esercizi ha. */
+  schede: Record<string, { nome: string; focus: string; templateId: string | null; esercizi: number }>
   passi: { codice: string; stato: 'fatta' | 'tocca' | 'scavalcata' | 'dopo'; date?: string }[]
   fatte: number
   totale: number
@@ -77,19 +80,30 @@ type Seduta = { codice: string; date: string }
  * non entrano — questo conta il protocollo, non l'attivita'.
  */
 export async function cicloRs(oggi = todayLocal()): Promise<CicloRs | null> {
-  const ordine = SEDUTE_RS.map((s) => s.codice)
   const utente = await db.users.get(U)
-  const inizioProtocollo = utente?.rsStart ?? RS_START_DEFAULT
-  const chiusureAMano = [...(utente?.cicliChiusiAMano ?? [])].sort()
+  const conta = utente?.pianoFonte
+  const ep = fonteDi(utente) === 'EP'
+  const giorniCiclo = (ep && conta?.giorni) || GIORNI_CICLO
+  // Cambiate le schede, il conto riparte: i cicli di prima erano di altre sedute.
+  const inizioProtocollo = conta?.cicloDal ?? utente?.rsStart ?? RS_START_DEFAULT
+  const chiusureAMano = [...(utente?.cicliChiusiAMano ?? [])].filter((d) => !conta?.cicloDal || d >= conta.cicloDal).sort()
 
   const schede = await db.templates.where('userId').equals(U).toArray()
   // Dalla scheda al codice: il nome e' quello che l'import ha scritto («🦠 D4 · …»).
+  // Con RS l'ordine e' il suo, scritto nel protocollo; con EP e' quello delle tue schede.
   const codiceDi = new Map<string, string>()
-  for (const t of schede) {
-    const s = SEDUTE_RS.find((x) => x.nome === t.name)
-    if (s) codiceDi.set(t.id, s.codice)
+  const perCodice: CicloRs['schede'] = {}
+  if (!ep) for (const s of SEDUTE_RS) perCodice[s.codice] = { nome: s.nome, focus: s.focus, templateId: null, esercizi: s.esercizi.length }
+  for (const t of schede.filter(schedaInPiano)) {
+    const codice = ep ? pezziScheda(t.name)?.codice : SEDUTE_RS.find((x) => x.nome === t.name)?.codice
+    if (!codice) continue
+    codiceDi.set(t.id, codice)
+    perCodice[codice] = { nome: t.name, focus: ep ? t.focus ?? '' : perCodice[codice].focus, templateId: t.id, esercizi: t.items.length }
   }
   if (!codiceDi.size) return null
+  const ordine = ep
+    ? Object.keys(perCodice).sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)))
+    : SEDUTE_RS.map((s) => s.codice)
 
   const sedute: Seduta[] = (await db.sessions.where('userId').equals(U).toArray())
     .filter((s) => s.finishedAt && s.srcTemplateId && codiceDi.has(s.srcTemplateId)
@@ -150,7 +164,7 @@ export async function cicloRs(oggi = todayLocal()): Promise<CicloRs | null> {
   // I cicli chiusi a mano non entrano nella media dei giorni: sono interrotti, e
   // mescolarli falserebbe il «quanto ci metto di solito».
   const completi = tuttiChiusi.filter((c) => !c.aMano)
-  const inTempo = completi.filter((c) => c.giorni <= GIORNI_CICLO).length
+  const inTempo = completi.filter((c) => c.giorni <= giorniCiclo).length
   const giorniMedi = completi.length
     ? Math.round((completi.reduce((a, c) => a + c.giorni, 0) / completi.length) * 10) / 10
     : null
@@ -179,12 +193,13 @@ export async function cicloRs(oggi = todayLocal()): Promise<CicloRs | null> {
   return {
     numero,
     dal,
+    schede: perCodice,
     passi,
     fatte: fatte.size,
     totale: ordine.length,
     giorno,
-    giorniPrevisti: GIORNI_CICLO,
-    oltre: Math.max(0, giorno - GIORNI_CICLO),
+    giorniPrevisti: giorniCiclo,
+    oltre: Math.max(0, giorno - giorniCiclo),
     prossima,
     ultima: ultimaSeduta ? { codice: ultimaSeduta.codice, date: ultimaSeduta.date } : null,
     chiusi: chiusi.slice(0, 4),

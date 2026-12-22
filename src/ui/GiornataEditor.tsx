@@ -21,6 +21,7 @@ import { pianoDi, giornataDelPiano, rigaDelCoach, righeMancanti, macroDelPasto, 
 import { getUser } from '../db/repo'
 import { useBloccoScroll, useIndietro } from './useBloccoScroll'
 import type { DayTemplateItem, DayTemplateMeal, Food, Macros, Recipe } from '../db/schema'
+import { conEp, segno } from '../rs/fonte'
 
 const VUOTO: Macros = { kcal: 0, carbs: 0, protein: 0, fat: 0 }
 
@@ -96,7 +97,7 @@ function TabellaPasto({ nome, tuo, rs }: { nome: string; tuo: Macros; rs: Macros
           <span key={x.k} className="num" style={{ ...val, color: x.c }}>{cifra(x.k, tuo[x.k] ?? 0)}</span>
         ))}
 
-        <span style={{ fontSize: 12, color: 'var(--rs)', fontWeight: 600 }}>🦠 RS</span>
+        <span style={{ fontSize: 12, color: 'var(--rs)', fontWeight: 600 }}>{conEp() ? 'Piano' : '🦠 RS'}</span>
         {COLONNE.map((x) => (
           <span key={x.k} className="num muted" style={val}>{cifra(x.k, rs[x.k] ?? 0)}</span>
         ))}
@@ -146,12 +147,12 @@ function RigaSheet({ it, nome, suo, onGrammi, onSostituisci, onElimina, onClose 
         <strong style={{ display: 'block' }}>{nome}</strong>
         {suo && (
           <p className="muted small" style={{ margin: '2px 0 0' }}>
-            Il coach qui scrive: {suo.alimento} · {suo.g} g
+            {conEp() ? 'Il piano' : 'Il coach'} qui scrive: {suo.alimento} · {suo.g} g
           </p>
         )}
         {tolta && (
           <p className="small" style={{ margin: '2px 0 0', color: 'var(--rs)' }}>
-            Questa riga il coach l'ha tolta dal suo piano (c'era: {originale!.nome} · {originale!.g} g).
+            {conEp() ? 'Questa riga nel piano non c\'è più' : 'Questa riga il coach l\'ha tolta dal suo piano'} (c'era: {originale!.nome} · {originale!.g} g).
           </p>
         )}
 
@@ -172,7 +173,7 @@ function RigaSheet({ it, nome, suo, onGrammi, onSostituisci, onElimina, onClose 
         <div className="row" style={{ gap: 6, marginTop: 10 }}>
           <button className="chip" style={{ flex: 1 }} onClick={onSostituisci}>⇄ Sostituisci</button>
           {/* Torna ai grammi che chiede ADESSO, non a quelli di quando hai importato. */}
-          {cambiata && <button className="chip" style={{ flex: 1 }} onClick={() => { onClose(); onGrammi(suo!.g) }}>↺ Come il coach</button>}
+          {cambiata && <button className="chip" style={{ flex: 1 }} onClick={() => { onClose(); onGrammi(suo!.g) }}>↺ Come {conEp() ? 'nel piano' : 'il coach'}</button>}
         </div>
 
         <div className="row" style={{ gap: 6, marginTop: 10 }}>
@@ -358,12 +359,12 @@ export function GiornataEditor({ templateId, onClose }: { templateId: string; on
     <div className="col">
       <div className="row spread" style={{ alignItems: 'center' }}>
         <button className="ghost small" onClick={onClose}>‹ Giornate</button>
-        <span className="muted small">{modello.modificata ? 'corretta da te' : 'come l\'ha scritta il coach'}</span>
+        <span className="muted small">{modello.modificata ? 'corretta da te' : conEp() ? 'come nel piano' : 'come l\'ha scritta il coach'}</span>
       </div>
 
-      <h2 style={{ margin: '6px 0 0', fontSize: 20 }}>{modello.name}</h2>
+      <h2 style={{ margin: '6px 0 0', fontSize: 20 }}>{segno(modello.name)}</h2>
       <p className="muted small" style={{ margin: 0 }}>
-        Correggi qui gli alimenti e i grammi: «Applica» porterà in Cibo questa versione, non quella del coach.
+        Correggi qui gli alimenti e i grammi: «Applica» porterà in Cibo questa versione, non quella {conEp() ? 'del piano' : 'del coach'}.
       </p>
 
       {pasti.map((m, mi) => {
@@ -402,8 +403,8 @@ export function GiornataEditor({ templateId, onClose }: { templateId: string; on
                       {it.recipeId && it.portions != null
                         ? `${String(it.portions).replace('.', ',')} ${it.portions === 1 ? 'porzione' : 'porzioni'}`
                         : `${it.grams} g`}
-                      {cambiata && suo ? ` · coach: ${suo.alimento} ${suo.g} g` : ''}
-                      {tolta ? ' · il coach l\'ha tolta' : ''}
+                      {cambiata && suo ? ` · ${conEp() ? 'piano' : 'coach'}: ${suo.alimento} ${suo.g} g` : ''}
+                      {tolta ? conEp() ? ' · nel piano non c\'è più' : ' · il coach l\'ha tolta' : ''}
                     </span>
                   </span>
                   <Macro m={macroDi(it, cibi)} />
@@ -419,7 +420,7 @@ export function GiornataEditor({ templateId, onClose }: { templateId: string; on
               if (!mancanti.length) return null
               return (
                 <p className="small" style={{ margin: '7px 0 0', paddingTop: 7, borderTop: '1px solid var(--line)', color: 'var(--rs)', lineHeight: 1.5 }}>
-                  Il coach qui ha anche: {mancanti.map((r) => `${r.alimento} ${r.g} g`).join(' · ')}
+                  {conEp() ? 'Il piano' : 'Il coach'} qui ha anche: {mancanti.map((r) => `${r.alimento} ${r.g} g`).join(' · ')}
                   <span className="muted" style={{ display: 'block', fontSize: 11 }}>
                     Non c'è nella tua versione. Aggiungila se vuoi: non la mette nessuno al posto tuo.
                   </span>
@@ -464,7 +465,7 @@ export function GiornataEditor({ templateId, onClose }: { templateId: string; on
         {piano && (
           <>
             <div className="row spread" style={{ alignItems: 'baseline', marginTop: 8, borderTop: '1px solid var(--line)', paddingTop: 8 }}>
-              <span style={{ fontSize: 13, color: 'var(--rs)' }}>Totale RS · piano del coach</span>
+              <span style={{ fontSize: 13, color: 'var(--rs)' }}>{conEp() ? 'Totale del piano EP' : 'Totale RS · piano del coach'}</span>
               <Macro m={piano} />
             </div>
             <p className="muted small" style={{ margin: '6px 0 0' }}>

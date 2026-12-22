@@ -21,6 +21,8 @@ import { cicloValido, indiceGiorno, GIORNI } from '../rs/ciclo'
 import { DayCalendar } from './DayCalendar'
 import { useIndietro } from './useBloccoScroll'
 import { AggiornaPiano } from './AggiornaPiano'
+import { SezionePiano, vuoleSezionePiano } from './Piano'
+import { conEp, fonteDi } from '../rs/fonte'
 import { numeriSettimana, testoSettimana, periodo, checkSettimana, salvaCheck, aggiungiFoto, togliFoto, settimanaCorrente, chiudeCheck } from '../rs/settimana'
 
 /** Icone dei gruppi: disegnate, non emoji — e il virus resta solo di RS. */
@@ -41,12 +43,13 @@ export function RsScreen() {
   const user = useLiveQuery(getUser, [])
   const [date, setDate] = useState(todayLocal())
   const [impostazioni, setImpostazioni] = useState(false)
-  const [sezione, setSezione] = useState<'giornata'|'allenamento'|'settimana'>('giornata')
+  const [sezione, setSezione] = useState<'piano'|'giornata'|'allenamento'|'settimana'>(() => (vuoleSezionePiano() ? 'piano' : 'giornata'))
   const [inModifica, setInModifica] = useState<RsCampo | null>(null)
   const [calendario, setCalendario] = useState(false)
 
   const inizio = user?.rsStart ?? RS_START_DEFAULT
   const attivo = user?.rsActive ?? true
+  const ep = fonteDi(user) === 'EP'
   const giornata = useLiveQuery(() => computeRs(date), [date])
   const riga = useLiveQuery(() => rsDay(date), [date])
   const dettagli = useLiveQuery(() => dettagliRs(date), [date]) ?? {}
@@ -61,13 +64,13 @@ export function RsScreen() {
     <div className="col rs-tema" style={{ gap: 8 }}>
       <div className="row spread" style={{ alignItems: 'flex-start' }}>
         <div>
-          <p className="muted small" style={{ marginBottom: 2, letterSpacing: '.06em' }}>ETP HEALTH · COACH</p>
-          <h1>🦠RS</h1>
+          <p className="muted small" style={{ marginBottom: 2, letterSpacing: '.06em' }}>{ep ? 'ETP HEALTH · EP' : 'ETP HEALTH · COACH'}</p>
+          <h1>{ep ? 'Piano' : '🦠RS'}</h1>
           <p className="muted small" style={{ marginTop: 2 }}>
             {sg.settimana < 1 ? `Il protocollo inizia il ${fmtData(inizio)}` : sg.label}
           </p>
         </div>
-        <button className="ghost" aria-label="Impostazioni RS" onClick={() => setImpostazioni(true)}
+        <button className="ghost" aria-label={ep ? 'Impostazioni del piano' : 'Impostazioni RS'} onClick={() => setImpostazioni(true)}
           style={{ width: 36, height: 36, padding: 0, display: 'grid', placeItems: 'center' }}>
           {/* Un ingranaggio, non un sole: quello che li distingue e' il corpo
               tondo con i denti attaccati sopra — senza l'anello esterno restano
@@ -83,15 +86,15 @@ export function RsScreen() {
 
       {!attivo && (
         <div className="card" style={{ marginBottom: 0 }}>
-          <p className="small" style={{ margin: 0 }}>🦠RS è spento. La giornata si compila lo stesso, ma niente ti verrà chiesto.</p>
+          <p className="small" style={{ margin: 0 }}>{ep ? 'Il piano è spento.' : '🦠RS è spento.'} La giornata si compila lo stesso, ma niente ti verrà chiesto.</p>
         </div>
       )}
 
-      {/* Tre cose diverse, tre sezioni: la giornata coi suoi campi, la seduta
-          pronta per lui, e il check di fine settimana. */}
+      {/* Una sezione per cosa: il piano, la giornata coi suoi campi, la seduta
+          e il check per il coach, che con EP non serve piu'. */}
       <div className="row" style={{ gap: 6, marginTop: 2 }}>
-        {([['giornata', 'Giornata'], ['allenamento', 'Allenamento'], ['settimana', 'Settimana']] as const).map(([k, et]) => (
-          <button key={k} className={'chip' + (sezione === k ? ' on' : '')} style={{ flex: 1 }}
+        {([['piano', 'Piano'], ['giornata', 'Giornata'], ['allenamento', 'Seduta'], ['settimana', 'Settimana']] as const).filter(([k]) => !(ep && k === 'settimana')).map(([k, et]) => (
+          <button key={k} className={'chip' + (sezione === k ? ' on' : '')} style={{ flex: 1, padding: '7px 4px' }}
             onClick={() => setSezione(k)}>{et}</button>
         ))}
       </div>
@@ -101,9 +104,11 @@ export function RsScreen() {
           onClose={() => setCalendario(false)} />
       )}
 
+      {sezione === 'piano' && <SezionePiano />}
+
       {sezione === 'settimana' && <CheckSettimanale inizio={inizio} />}
 
-      {sezione !== 'settimana' && (
+      {sezione !== 'settimana' && sezione !== 'piano' && (
         <div className="row spread" style={{ marginTop: 2 }}>
           <button className="chip" onClick={() => setDate(shiftDate(date, -1))}>‹ giorno prima</button>
           {/* La data si tocca e apre il calendario, come in Cibo: per tornare a
@@ -148,11 +153,13 @@ export function RsScreen() {
         </div>
       ))}
 
-      <div className="card" style={{ marginTop: 8 }}>
-        <label className="fl">Nota della giornata</label>
-        <p className="small" style={{ margin: 0, lineHeight: 1.55 }}>{riga?.nota || '—'}</p>
-        <NotaTua date={date} attuale={riga?.nota ?? ''} />
-      </div>
+      {sezione !== 'piano' && (
+        <div className="card" style={{ marginTop: 8 }}>
+          <label className="fl">Nota della giornata</label>
+          <p className="small" style={{ margin: 0, lineHeight: 1.55 }}>{riga?.nota || '—'}</p>
+          <NotaTua date={date} attuale={riga?.nota ?? ''} />
+        </div>
+      )}
     </div>
   )
 }
@@ -355,7 +362,7 @@ function RsImpostazioni({ onClose }: { onClose: () => void }) {
     <div className="col rs-tema" style={{ gap: 8 }}>
       <div className="row spread" style={{ alignItems: 'flex-start' }}>
         <div>
-          <p className="muted small" style={{ marginBottom: 2, letterSpacing: '.06em' }}>🦠RS</p>
+          <p className="muted small" style={{ marginBottom: 2, letterSpacing: '.06em' }}>{conEp() ? 'PIANO' : '🦠RS'}</p>
           <h1>Impostazioni</h1>
         </div>
         <button className="ghost" onClick={onClose}
@@ -365,7 +372,7 @@ function RsImpostazioni({ onClose }: { onClose: () => void }) {
       <div className="card" style={{ marginBottom: 0 }}>
         <div className="row spread" style={{ alignItems: 'center' }}>
           <div>
-            <div>Modulo 🦠RS</div>
+            <div>{conEp() ? 'Modulo Piano' : 'Modulo 🦠RS'}</div>
             <p className="muted small" style={{ margin: '2px 0 0' }}>Acceso di default. Spegnilo quando vuoi.</p>
           </div>
           {interruttore(attivo, () => updateUser({ rsActive: !attivo }))}
@@ -376,7 +383,7 @@ function RsImpostazioni({ onClose }: { onClose: () => void }) {
         <label className="fl">Inizio della settimana 1</label>
         <input type="date" value={inizio} onChange={(e) => updateUser({ rsStart: e.target.value })} />
         <p className="muted small" style={{ marginTop: 8 }}>
-          Da qui l'app calcola settimana e giorno come li vuole il coach. Se il conteggio non torna,
+          Da qui l'app calcola settimana e giorno{conEp() ? '' : ' come li vuole il coach'}. Se il conteggio non torna,
           cambia questa data: comanda lei.
         </p>
         <div className="row wrap" style={{ gap: 6, marginTop: 8 }}>
@@ -384,9 +391,10 @@ function RsImpostazioni({ onClose }: { onClose: () => void }) {
         </div>
       </div>
 
-      <CiclizzazioneCard ciclo={cicloValido(user?.rsCiclo)} />
+      {/* Con EP i giorni HIGH arrivano col piano: una fonte sola. */}
+      {!conEp() && <CiclizzazioneCard ciclo={cicloValido(user?.rsCiclo)} />}
 
-      <div className="card" style={{ marginBottom: 0 }}>
+      {!conEp() && <div className="card" style={{ marginBottom: 0 }}>
         <label className="fl">Collegamento al coach</label>
         <div className="row spread" style={{ alignItems: 'center' }}>
           <span className="small">Invio automatico</span>
@@ -396,7 +404,7 @@ function RsImpostazioni({ onClose }: { onClose: () => void }) {
           Tutto è già pronto. Manca solo il permesso di accesso dal suo sistema: quando arriva si
           accende qui, e le giornate partono da sole.
         </p>
-      </div>
+      </div>}
 
       <div className="card" style={{ marginBottom: 0 }}>
         <div className="row spread" style={{ alignItems: 'center' }}>
@@ -405,10 +413,11 @@ function RsImpostazioni({ onClose }: { onClose: () => void }) {
         </div>
       </div>
 
-      <ImportProtocollo />
+      {/* Con EP il piano arriva dal Cockpit: quello del coach qui non si importa piu'. */}
+      {!conEp() && <ImportProtocollo />}
       {/* Il piano alimentare cambia piu' spesso del resto: si aggiorna da qui,
           incollandolo dalla sua app, senza reimportare tutto. */}
-      <AggiornaPiano />
+      {!conEp() && <AggiornaPiano />}
     </div>
   )
 }

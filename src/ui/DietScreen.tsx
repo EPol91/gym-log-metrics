@@ -35,6 +35,7 @@ import { ContaPasto, FuoriPasto, RiquadroPasto } from './Integratori'
 import { StrisciaKit } from './Kit'
 import { orariDi, fasceDeiPasti, oreDiSolito, propostaOra } from '../tempo/orari'
 import { pianoDi as pianoInUso, giornataDelPiano } from '../rs/piano'
+import { conEp, delPiano, segno } from '../rs/fonte'
 
 const shift = shiftDate
 const labelFor = (iso: string) => etichettaGiorno(iso, todayDiet())
@@ -873,10 +874,10 @@ function EditEntrySheet({ entry, piano, onClose, onDelete }: {
               <span className="small" style={{ color: 'var(--rs)' }}>
                 {piano.nome && piano.nome !== entry.food.name
                   ? <>al posto di <strong>{piano.nome}</strong> · {piano.g} g</>
-                  : 'riga del piano del coach'}
+                  : `riga ${delPiano()}`}
               </span>
               <button className="chip" style={{ borderColor: 'var(--rs)', color: 'var(--rs)' }}
-                onClick={() => setSostituendo(true)}>🦠 Sostituisci</button>
+                onClick={() => setSostituendo(true)}>{conEp() ? '⇄' : '🦠'} Sostituisci</button>
             </div>
           ) : (
             <button className="chip" onClick={() => setSostituendo(true)}>⇄ Sostituisci alimento</button>
@@ -1087,7 +1088,7 @@ function TendineGiornata({ dayTypes, scelta, onScegli, terzo }: {
             color: sceltaQui ? colore : 'var(--muted)',
           }}>
           <option value="">—</option>
-          {voci.map((d) => <option key={d.id} value={d.key}>{d.name}</option>)}
+          {voci.map((d) => <option key={d.id} value={d.key}>{segno(d.name)}</option>)}
         </select>
       </label>
     )
@@ -1103,7 +1104,7 @@ function TendineGiornata({ dayTypes, scelta, onScegli, terzo }: {
           il terzo riquadro deve ospitare due tasti che si devono poter centrare
           col pollice. */}
       {tendina(mie, 'LE TUE', 'var(--gold)', 0.8)}
-      {tendina(rs, 'DAL COACH', 'var(--rs)', 1.15)}
+      {tendina(rs, conEp() ? 'PIANO EP' : 'DAL COACH', 'var(--rs)', 1.15)}
       {terzo}
     </div>
   )
@@ -1147,7 +1148,7 @@ function BarraRs({ date, onTuttoSeguito }: { date: string; onTuttoSeguito: (ids:
       <div className="row" style={{ gap: 10, alignItems: 'center', flexWrap: 'nowrap' }}>
         {numero(s.aderenza, `aderenza ${s.pianoOnorato}/${s.pianoTotale}`, s.aderenza == null ? '—' : `${s.aderenza}%`, s.aderenza ?? 0)}
         {numero(s.precisione, 'precisione', s.precisione == null ? '—' : `${s.precisione}%`, s.precisione ?? 0)}
-        {numero(s.versoIlCoach.kcal, `al coach · tu ${Math.round(s.tuoi.kcal)}`, String(Math.round(s.versoIlCoach.kcal)), quotaKcal)}
+        {numero(s.versoIlCoach.kcal, `${conEp() ? 'dal piano' : 'al coach'} · tu ${Math.round(s.tuoi.kcal)}`, String(Math.round(s.versoIlCoach.kcal)), quotaKcal)}
         {daSpuntare.length > 0 && (
           <button className="chip" style={{ flex: 'none', padding: '5px 9px', fontSize: 12 }}
             aria-label={`Segna seguite tutte le ${daSpuntare.length} righe rimaste`}

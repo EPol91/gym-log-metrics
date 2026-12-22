@@ -4,7 +4,6 @@ import { getOngoingSession, listTemplates } from '../db/repo'
 import { db } from '../db/db'
 import { LOCAL_USER_ID } from '../db/seed'
 import { cicloRs } from '../rs/cicloSedute'
-import { SEDUTE_RS } from '../rs/protocollo'
 import { nomeScheda } from '../scores/confronto'
 import { fmtData } from '../util/format'
 import { ExercisesScreen } from './ExercisesScreen'
@@ -34,8 +33,8 @@ async function inCima() {
     return { ongoing, nome: t ? nomeScheda(t.name) : null, serie, ciclo: null, scheda: null, ultima: null }
   }
   const ciclo = await cicloRs()
-  const nomeRs = SEDUTE_RS.find((s) => s.codice === ciclo?.prossima)?.nome
-  const scheda = nomeRs ? schede.find((t) => t.name === nomeRs) ?? null : null
+  const tocca = ciclo?.prossima ? ciclo.schede[ciclo.prossima]?.templateId : null
+  const scheda = tocca ? schede.find((t) => t.id === tocca) ?? null : null
   const ultima = scheda
     ? (await db.sessions.where('userId').equals(LOCAL_USER_ID).toArray())
       .filter((s) => s.finishedAt && s.srcTemplateId === scheda.id)
@@ -87,7 +86,7 @@ export function TrainScreen({ onStartWorkout, onStartScheda, onResumeWorkout, on
       ) : ciclo && ciclo.prossima ? (
         <div className="card eroe-a">
           <div className="row spread">
-            <span className="etichetta-p" style={{ color: scavalcata ? 'var(--rs)' : 'var(--gold)', fontWeight: 600 }}>{scavalcata ? 'Da recuperare' : 'Tocca a te'}</span>
+            <span className="etichetta-p" style={{ color: scavalcata ? 'var(--coach)' : 'var(--gold)', fontWeight: 600 }}>{scavalcata ? 'Da recuperare' : 'Tocca a te'}</span>
             <span className="muted" style={{ fontSize: 12 }}>ciclo · giorno {ciclo.giorno} di {ciclo.giorniPrevisti}</span>
           </div>
           <div className="tit-a">{cima.scheda ? nomeScheda(cima.scheda.name) : ciclo.prossima}</div>

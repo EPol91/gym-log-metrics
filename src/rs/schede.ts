@@ -96,7 +96,7 @@ export async function preparaRevisione(schede: SedutaCoach[]): Promise<Revisione
   const esercizi = new Map((await db.exercises.toArray()).map((e) => [e.id, e]))
   const abbinamenti = u?.rsAbbinamenti ?? {}
   const modelli = (await db.templates.where('userId').equals(U).toArray())
-    .filter((t) => /^🦠\s*D\d+/.test(t.name.trim()))
+    .filter((t) => /^🦠\s*D\d+/.test(t.name.trim()) && !t.fuoriPiano)
     .sort((a, b) => a.name.localeCompare(b.name, 'it', { numeric: true }))
 
   const sedute: SedutaDaRivedere[] = []
@@ -332,7 +332,7 @@ export async function applicaRevisione(rev: Revisione, scelte: Scelta[]): Promis
     const foto: Record<string, { nome: string; ids: string[] }> = {}
     for (const t of await db.templates.where('userId').equals(U).toArray()) {
       const codice = t.name.trim().match(/^🦠\s*(D\d+)/)?.[1]
-      if (codice) foto[codice] = { nome: t.name, ids: [...t.items].sort((a, b) => a.order - b.order).map((x) => x.exerciseId) }
+      if (codice && !t.fuoriPiano) foto[codice] = { nome: t.name, ids: [...t.items].sort((a, b) => a.order - b.order).map((x) => x.exerciseId) }
     }
     const storico = [...(u?.rsSeduteStorico ?? []).filter((x) => x.dal !== oggi), { dal: oggi, sedute: foto }]
       .sort((a, b) => a.dal.localeCompare(b.dal))

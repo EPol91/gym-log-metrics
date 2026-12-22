@@ -6,6 +6,7 @@ import { listDayTypes, updateDayType, addDayType, deleteDayType } from '../db/di
 import { kcalOf, type MacroTargets } from '../scores/nutritionTargets'
 import { parseNum } from '../util/validate'
 import type { DayType } from '../db/schema'
+import { segno } from '../rs/fonte'
 
 /** Scostamento carboidrati per tipo giornata: ON carica, OFF scarica. */
 const PRESET_SHIFT: Record<string, number> = { on: 0.15, off: -0.15, reload: 0.35 }
@@ -35,7 +36,7 @@ function TargetEditor({ d, suggested }: { d: DayType; suggested: MacroTargets | 
       <button className="row spread" style={{ width: '100%', background: 'none', border: 'none', padding: 0, textAlign: 'left' }}
         onClick={() => setOpen((v) => !v)}>
         <span>
-          <strong>{d.name}</strong>
+          <strong>{segno(d.name)}</strong>
           {!d.builtin && <span className="muted small"> · personalizzato</span>}
         </span>
         <span className="muted small">

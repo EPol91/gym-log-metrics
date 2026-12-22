@@ -27,6 +27,13 @@ html[data-nativo="1"] { --sicuro-basso: 0px; }
   --fat: #e74c3c;
   /* 🦠RS parla la lingua del coach: la sua palette, presa dalla sua app. */
   --rs: #E1251B;
+  --rs-chiaro: #ff6b5f;
+  --rs-riga: #e9776d;
+  --rs-codice: #ff8a7f;
+  --rs-bordo: #5a1a14;
+  --rs-fondo: #2a0f0c;
+  /* Quello che e' del coach resta rosso anche quando il piano passa a te. */
+  --coach: #E1251B;
   /* Il cardio ha un colore suo: oro = tuo, rosso = del coach, azzurro = corsa.
      Tre cose diverse meritano tre colori, non due su tre. */
   --cardio: #4fc3f7;
@@ -37,10 +44,20 @@ html[data-nativo="1"] { --sicuro-basso: 0px; }
   color-scheme: dark;
 }
 
+/* Piano EP: comandi tu, e il rosso del coach lascia il posto all'oro. */
+:root[data-piano='EP'] {
+  --rs: var(--gold);
+  --rs-chiaro: var(--gold);
+  --rs-riga: var(--gold-hi);
+  --rs-codice: var(--gold);
+  --rs-bordo: #5a4a18;
+  --rs-fondo: var(--gold-bg);
+}
+
 /* Dentro RS l'oro lascia il posto al rosso: e' il segnale che quello che vedi
    non resta qui, va a lui. Ribaltare le variabili tinge tutti i componenti
    senza doverne riscrivere nemmeno uno. */
-.rs-tema {
+:root:not([data-piano='EP']) .rs-tema {
   --surface: #191919;
   --surface-2: #1F1F1F;
   --line: #2A2A2A;
@@ -53,7 +70,7 @@ html[data-nativo="1"] { --sicuro-basso: 0px; }
 }
 /* Il tasto pieno, in rosso: lo stesso gradiente dell'oro rifatto sul suo colore,
    altrimenti sfumava dal giallo al rosso. */
-.rs-tema button.primary {
+:root:not([data-piano='EP']) .rs-tema button.primary {
   color: #fff;
   background: linear-gradient(180deg, #f0473c, var(--rs) 55%, #b51c14);
   box-shadow: 0 4px 14px #e1251b26, inset 0 1px 0 #ffffff40;
@@ -376,7 +393,7 @@ label.fl { font-size: 12px; color: var(--muted); display: block; margin-bottom: 
 .striscia-a div small { display: block; font-family: var(--f-testo); font-size: 9.5px; letter-spacing: .02em; margin-top: 1px; }
 .striscia-a .fatta { color: var(--good); border: 1px solid #1f4a2c; background: #0f2216; }
 .striscia-a .ora { color: #1a1405; border: 1px solid var(--gold); background: var(--gold); font-weight: 700; }
-.striscia-a .saltata { color: var(--rs); border: 1px solid var(--rs); background: #2a0e0c; }
+.striscia-a .saltata { color: var(--coach); border: 1px solid var(--coach); background: #2a0e0c; }
 .seg-a { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--surface-2); border: 1px solid var(--line); border-radius: 11px; padding: 3px; }
 .seg-a button { border: 0; background: transparent; padding: 7px 0; font-size: 13px; color: var(--muted); border-radius: 8px; }
 .seg-a button.on { background: var(--surface-3); color: var(--text); font-weight: 600; }

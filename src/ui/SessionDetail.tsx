@@ -15,6 +15,7 @@ import { confrontoSeduta, nomeScheda, codiceScheda } from '../scores/confronto'
 import { restingHrFromWhoop } from '../db/whoop'
 import { ExercisePicker } from './ExercisePicker'
 import type { SetEntry, WorkoutType } from '../db/schema'
+import { segno } from '../rs/fonte'
 
 // Riga serie modificabile in-place (dettaglio storico).
 function SetEditRow({ s }: { s: SetEntry }) {
@@ -196,7 +197,7 @@ export function SessionDetail({ sessionId, onBack, onReopen }: {
           <select value={d.session.srcTemplateId ?? ''} style={{ width: '100%' }}
             onChange={(e) => { void setSessionSource(sessionId, e.target.value || null); setPannello(null) }}>
             <option value="">Mia — nessuna scheda</option>
-            {d.templates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+            {d.templates.map((t) => <option key={t.id} value={t.id}>{segno(t.name)}{t.fuoriPiano ? ' · conservata' : ''}</option>)}
           </select>
         </div>
       )}

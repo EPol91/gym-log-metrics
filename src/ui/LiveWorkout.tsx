@@ -26,6 +26,7 @@ import { CardioBlock } from './CardioBlock'
 import { ExercisePicker } from './ExercisePicker'
 import { fmtRest } from '../util/format'
 import type { ExerciseEntry, SetEntry } from '../db/schema'
+import { segno } from '../rs/fonte'
 
 const REST_PRESETS = [60, 90, 120, 150, 180]
 
@@ -620,7 +621,7 @@ function StrumentiEsercizio({ entry, name, settings, inclinazione, foto, peso, i
           tasto 🦠 nella fila non serve piu'. */}
       {!showCoach && coachMostrate.length > 0 && (
         <button onClick={() => { setShowCoach(true); setShowSettings(false) }}
-          style={{ background: 'none', border: 0, padding: 0, borderRadius: 0, fontSize: 12.5, color: '#e9776d', textAlign: 'center', lineHeight: 1.45, ...(affiancate ? { width: '100%' } : {}) }}>
+          style={{ background: 'none', border: 0, padding: 0, borderRadius: 0, fontSize: 12.5, color: 'var(--rs-riga)', textAlign: 'center', lineHeight: 1.45, ...(affiancate ? { width: '100%' } : {}) }}>
           {affiancate ? (
             <span style={{ display: 'grid', gridTemplateColumns: colonne.map((c) => `${c!.lungo}fr`).join(' '), fontSize: 11.5, lineHeight: 1.4, textAlign: 'left' }}>
               {colonne.map((c, i) => (
@@ -629,12 +630,12 @@ function StrumentiEsercizio({ entry, name, settings, inclinazione, foto, peso, i
                   ...(i ? { borderLeft: '1px solid #3a1d1a' } : {}),
                   ...(oggi && c!.codice !== oggi ? { opacity: .5 } : {}),
                 }}>
-                  <span style={{ whiteSpace: 'nowrap', fontWeight: 700, color: '#ff8a7f' }}>🦠 {c!.codice}</span>
+                  <span style={{ whiteSpace: 'nowrap', fontWeight: 700, color: 'var(--rs-codice)' }}>{segno(`🦠 ${c!.codice}`)}</span>
                   {c!.pezzi.map((p, j) => <span key={j} style={p.length <= 24 ? { whiteSpace: 'nowrap' } : undefined}>{p}</span>)}
                 </span>
               ))}
             </span>
-          ) : coachMostrate.join(' · ')}
+          ) : segno(coachMostrate.join(' · '))}
         </button>
       )}
       {showSettings && (

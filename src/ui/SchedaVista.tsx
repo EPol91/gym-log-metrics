@@ -12,6 +12,8 @@ import { allExercises, exerciseHistory } from '../db/repo'
 import { useBloccoScroll, useIndietro } from './useBloccoScroll'
 import { fmtData } from '../util/format'
 import type { SetEntry } from '../db/schema'
+import { segno } from '../rs/fonte'
+import { codiceScheda } from '../scores/confronto'
 
 /** L'ultima volta che hai fatto un esercizio, in due parole. */
 async function ultimaVolta(exerciseId: string): Promise<{ data: string; sets: SetEntry[] } | null> {
@@ -40,8 +42,14 @@ export function SchedaVista({ templateId, onClose, onInizia }: {
   if (!scheda) return null
   const righe = [...scheda.items].sort((a, b) => a.order - b.order)
   const nome = (id: string) => esercizi.find((e) => e.id === id)?.name ?? '—'
-  const note = (id: string) => (esercizi.find((e) => e.id === id)?.settings ?? '')
-    .split('\n').map((r) => r.trim()).filter(Boolean)
+  // Una scheda di un ciclo conservato ha le sue prescrizioni con se', non nelle note.
+  const codice = codiceScheda(scheda.name)
+  const note = (id: string) => {
+    const r = (esercizi.find((e) => e.id === id)?.settings ?? '').split('\n').map((x) => x.trim()).filter(Boolean)
+    if (!scheda.fuoriPiano) return r
+    const sua = scheda.prescrizioni?.[id]
+    return [...(sua ? [`🦠 ${codice} · ${sua}`] : []), ...r.filter((x) => !x.startsWith('🦠'))]
+  }
 
   return createPortal(
     <div onClick={onClose}
@@ -53,7 +61,7 @@ export function SchedaVista({ templateId, onClose, onInizia }: {
           padding: '14px 16px', margin: '0 8px',
         }}>
         <div className="row spread" style={{ alignItems: 'center', marginBottom: 4 }}>
-          <strong style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{scheda.name}</strong>
+          <strong style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{segno(scheda.name)}</strong>
           <button className="ghost" style={{ width: 36, height: 36, padding: 0, display: 'grid', placeItems: 'center', flex: 'none' }} onClick={onClose}>✕</button>
         </div>
         <p className="muted small" style={{ margin: '0 0 10px' }}>
@@ -79,7 +87,7 @@ export function SchedaVista({ templateId, onClose, onInizia }: {
                 )}
               </div>
               {dalCoach.map((r, k) => (
-                <p key={k} className="small" style={{ margin: '3px 0 0 26px', color: 'var(--rs)' }}>{r}</p>
+                <p key={k} className="small" style={{ margin: '3px 0 0 26px', color: 'var(--rs)' }}>{segno(r)}</p>
               ))}
               {mie.length > 0 && (
                 <p className="muted small" style={{ margin: '3px 0 0 26px' }}>⚙ {mie.join(' · ')}</p>

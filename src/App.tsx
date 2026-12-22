@@ -30,6 +30,9 @@ import { Nav, type Tab } from './ui/Nav'
 import { onUpdateReady, applyPwaUpdate } from './util/pwaUpdate'
 import { watchAutoSync } from './db/whoop'
 import { UndoToast } from './ui/UndoToast'
+import { segnaFonte, fonteDi } from './rs/fonte'
+import { leggiPiano } from './rs/pianoEp'
+import { apriSezionePiano } from './ui/Piano'
 
 // Stato di navigazione: unico oggetto → persiste su refresh (sessionStorage) e guida il tasto Back (history API).
 type Nav = { tab: Tab; workingOut: boolean; resumeId: string | null; schedaId?: string | null; analytics: boolean; editTemplate: string | 'new' | null; exercise: string | null; exerciseNew: boolean; check: boolean; seduta: string | null; salute: string | null; salutePasso: number }
@@ -70,6 +73,8 @@ function AppScreens() {
   const navRef = useRef(nav)
   navRef.current = nav
   const user = useLiveQuery(getUser, [])
+  // Chi comanda il piano: da qui colore e testi, prima che si disegni il resto.
+  segnaFonte(fonteDi(user))
   const [updateReady, setUpdateReady] = useState(false)
 
   useEffect(() => { ensureSeed().then(() => setReady(true)) }, [])
@@ -147,9 +152,9 @@ function AppScreens() {
     const t = setTimeout(() => { void mandaLab() }, 20_000)
     return () => clearTimeout(t)
   }, [firmaProve])
-  // La tabella degli integratori scritta nel Cockpit: all'apertura e al rientro.
+  // La tabella degli integratori e il piano approvato, scritti nel Cockpit: all'apertura e al rientro.
   useEffect(() => {
-    const leggi = () => { if (document.visibilityState === 'visible') void aggiornaIntegratori() }
+    const leggi = () => { if (document.visibilityState === 'visible') { void aggiornaIntegratori(); void leggiPiano() } }
     leggi()
     document.addEventListener('visibilitychange', leggi)
     return () => document.removeEventListener('visibilitychange', leggi)
@@ -233,6 +238,7 @@ function AppScreens() {
             onStartWorkout={() => push({ workingOut: true, resumeId: null })}
             onResumeWorkout={(id) => push({ workingOut: true, resumeId: id })}
             onOpenCheck={() => push({ check: true })}
+            onPiano={() => { apriSezionePiano(); push({ tab: 'rs' }) }}
             onGo={(dove, sezione) => push({ tab: dove, seduta: null, salute: sezione ?? null, salutePasso: navRef.current.salutePasso + 1 })}
             onApriSeduta={(id) => push({ tab: 'train', seduta: id })}
           />
@@ -255,7 +261,7 @@ function AppScreens() {
           />
         )}
       </div>
-      <Nav tab={nav.tab} onChange={(t) => push({ tab: t, exercise: null, exerciseNew: false, seduta: null })} />
+      <Nav tab={nav.tab} fonte={fonteDi(user)} onChange={(t) => push({ tab: t, exercise: null, exerciseNew: false, seduta: null })} />
     </div>
   )
 }

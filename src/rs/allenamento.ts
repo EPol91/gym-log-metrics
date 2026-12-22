@@ -11,6 +11,7 @@
 import { db } from '../db/db'
 import { LOCAL_USER_ID } from '../db/seed'
 import { SEDUTE_RS, RINOMINE, nomeAl } from './protocollo'
+import { fonteAl } from './fonte'
 import type { User } from '../db/schema'
 
 const U = LOCAL_USER_ID
@@ -241,8 +242,9 @@ export interface GiornoCalendario {
   alle: string | null
   /** nome della seduta: quella del coach se riconosciuta, altrimenti la tua */
   nome: string
-  /** viene dal protocollo del coach */
+  /** viene dal piano: del coach, o tuo se quel giorno comandava EP */
   delCoach: boolean
+  fonte: 'RS' | 'EP'
   /** seduta di solo cardio: non e' un allenamento coi pesi, e si vede */
   soloCardio: boolean
   serie: number
@@ -271,6 +273,7 @@ export async function calendario(da: string, a: string): Promise<GiornoCalendari
   const inizio = await inizioProtocollo()
   const soloCardio = await templateCardio()
   const storico = await storicoSedute()
+  const utente = await db.users.get(U)
 
   const TIPI: Record<string, string> = {
     push: 'Push', pull: 'Pull', legs: 'Legs', upper: 'Upper',
@@ -295,12 +298,20 @@ export async function calendario(da: string, a: string): Promise<GiornoCalendari
       // (Legs, Push) e' l'ultima spiaggia, non il titolo che meriti.
       nome: g?.nome ?? nomeTuo(s, nomiTpl) ?? TIPI[s.type] ?? s.type,
       delCoach: !!g,
+      fonte: fonteAl(utente, s.date),
       soloCardio: !!s.srcTemplateId && soloCardio.has(s.srcTemplateId),
       serie: mie.reduce((n, e) => n + (serieDi.get(e.id) ?? 0), 0),
     }
   })// Dentro lo stesso giorno contano gli orari: la prima seduta e' quella
   // della mattina, non quella che capita per prima nel database.
   .sort((x, y) => x.date.localeCompare(y.date) || x.dalle.localeCompare(y.dalle))
+}
+
+/** Quante sedute prevedeva il piano quel giorno: con RS cinque, con EP quante ne ha il tuo ciclo. */
+export async function sedutePreviste(date: string): Promise<number> {
+  const u = await db.users.get(U)
+  if (fonteAl(u, date) === 'RS') return 5
+  return Object.keys(fotoAl(u?.rsSeduteStorico ?? [], date)?.sedute ?? {}).length || 5
 }
 
 /**

@@ -14,7 +14,7 @@ import { shiftDate, todayLocal } from '../util/date'
 import { getUser } from '../db/repo'
 import { orariDi, fasceDeiPasti, minuti } from './orari'
 import type { Meal } from '../db/schema'
-import { SEDUTE_RS } from '../rs/protocollo'
+import { pezziScheda } from '../rs/fonte'
 
 const U = LOCAL_USER_ID
 const GIORNI = 90
@@ -178,7 +178,7 @@ export async function imparato(oggi = todayLocal()): Promise<Imparato> {
     .sort((a, b) => a.finishedAt!.localeCompare(b.finishedAt!))
   const ultimaSed = sedOggi[sedOggi.length - 1]
   const nomeScheda = ultimaSed?.srcTemplateId ? (await db.templates.get(ultimaSed.srcTemplateId))?.name : undefined
-  const codice = nomeScheda ? SEDUTE_RS.find((x) => x.nome === nomeScheda)?.codice : undefined
+  const codice = nomeScheda ? pezziScheda(nomeScheda)?.codice : undefined
   const pastiOggi = (await db.meals.where('date').equals(oggi).toArray()).filter((m) => m.userId === U)
   const fasce = fasceDeiPasti(pastiOggi, orari.pasti)
   const cena = pastiOggi.find((m) => fasce.get(m.id)?.indice === orari.pasti.length - 1 && m.ora && !m.saltato)

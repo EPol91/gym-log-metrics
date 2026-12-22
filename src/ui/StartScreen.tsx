@@ -5,7 +5,7 @@ import { listTemplates, deleteTemplate, listGyms, setDefaultGym, addGym, updateT
 import { db } from '../db/db'
 import { LOCAL_USER_ID } from '../db/seed'
 import { cicloRs } from '../rs/cicloSedute'
-import { SEDUTE_RS } from '../rs/protocollo'
+import { schedaInPiano } from '../rs/fonte'
 import { nomeScheda } from '../scores/confronto'
 import { fmtData } from '../util/format'
 import { TemplateEditor } from './TemplateEditor'
@@ -57,16 +57,18 @@ export function StartScreen({
   if (editId) return <TemplateEditor templateId={editId === 'new' ? null : editId} onBack={() => setEditId(null)} />
 
   // I suoi D1…D5 nell'ordine della scheda, poi le tue; il cardio a parte.
-  const tocca = SEDUTE_RS.find((s) => s.codice === ciclo?.prossima)?.nome
-  const delCoach = tutti.filter((t) => t.name.startsWith('🦠')).sort((a, b) => a.name.localeCompare(b.name, 'it'))
+  const tocca = ciclo?.prossima ? ciclo.schede[ciclo.prossima]?.templateId : null
+  const delCoach = tutti.filter(schedaInPiano).sort((a, b) => a.name.localeCompare(b.name, 'it'))
+  // Le schede di un ciclo messo da parte: si vedono e si possono ancora fare, ma il piano non le conta.
+  const conservate = tutti.filter((t) => t.fuoriPiano).sort((a, b) => a.name.localeCompare(b.name, 'it'))
   const mie = tutti.filter((t) => !t.name.startsWith('🦠') && !t.cardio)
   const cardio = tutti.filter((t) => !t.name.startsWith('🦠') && t.cardio)
-  const schede = [...delCoach, ...mie].sort((a, b) => Number(b.name === tocca) - Number(a.name === tocca))
+  const schede = [...delCoach, ...mie].sort((a, b) => Number(b.id === tocca) - Number(a.id === tocca))
 
   const elimina = (t: WorkoutTemplate) => { if (confirm(`Eliminare ${t.name}?`)) deleteWithUndo(`Scheda "${t.name}" eliminata`, () => deleteTemplate(t.id)) }
 
   const riga = (t: WorkoutTemplate, tipo: 'scheda' | 'cardio') => {
-    const ora = t.name === tocca
+    const ora = t.id === tocca
     const sotto = [ora && 'tocca a te', !t.name.startsWith('🦠') && tipo === 'scheda' && 'tua', tipo === 'cardio' ? 'solo cardio' : `${t.items.length} esercizi`, ultime.get(t.id) && `ultima ${ggmm(ultime.get(t.id)!)}`].filter(Boolean).join(' · ')
     return (
       <div key={t.id}>
@@ -142,6 +144,13 @@ export function StartScreen({
         ? <p className="muted small">Nessuna scheda. Creane una o salvane una a fine allenamento.</p>
         : <div className="lista-p">{schede.map((t) => riga(t, 'scheda'))}</div>}
       <button className="ghost small" style={{ alignSelf: 'center', color: 'var(--gold)' }} onClick={() => setEditId('new')}>＋ Nuova scheda</button>
+
+      {conservate.length > 0 && (
+        <details>
+          <summary className="etichetta-p" style={{ margin: '2px 0 4px 4px', cursor: 'pointer' }}>Cicli conservati · {conservate.length} schede</summary>
+          <div className="lista-p">{conservate.map((t) => riga(t, 'scheda'))}</div>
+        </details>
+      )}
 
       {/* Il cardio sta per conto suo: una corsa non e' un allenamento coi pesi. */}
       {cardio.length > 0 && (

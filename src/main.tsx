@@ -23,6 +23,8 @@ import { caricaSceltaSuoni } from './util/suoni'
 import { recuperaSerieInSospeso } from './db/serieInSospeso'
 import { riparaOrdiniSerie, riparaOrdiniEsercizi } from './db/riparaSerie'
 import { pushAvviso } from './util/undo'
+import { getUser } from './db/repo'
+import { fonteDi } from './rs/fonte'
 
 // Dentro il guscio nativo le barre di sistema le compensa gia' l'activity:
 // se le compensasse anche la pagina, il margine finirebbe contato due volte
@@ -37,7 +39,7 @@ initPwaUpdate() // controlla e applica gli aggiornamenti da solo
 // Poi le modifiche del coach che hai detto di portare — dopo, non insieme:
 // scrivono la stessa scheda.
 void pulisciNomiPasti().catch(() => { /* riprova alla prossima apertura */ })
-void allineaCoppieRs()
+const aggiustaSchedeRs = () => allineaCoppieRs()
   .then(portaModificheD5)
   .then((fatto) => { if (fatto) pushAvviso('✓ D5: curl EZ e French press non più in superset, come dice il coach') })
   .then(portaModifiche03_11)
@@ -48,7 +50,8 @@ void allineaCoppieRs()
   .then((fatto) => { if (fatto) pushAvviso('✓ D2: pushdown a 29,5 kg, recupero 120″, come dice il coach') })
   .then(portaModifiche07_12)
   .then((fatto) => { if (fatto) pushAvviso('✓ D5: Vulken al 2° posto da solo, superset Cable Curl + Unilateral') })
-  .catch(() => { /* il database parla alla prossima apertura */ })
+// Con il piano EP comandano le tue schede: qui non si tocca niente.
+void getUser().then((u) => (fonteDi(u) === 'EP' ? undefined : aggiustaSchedeRs())).catch(() => { /* il database parla alla prossima apertura */ })
 // Il tasto indietro del telefono chiude l'ultima finestra aperta, come in
 // qualsiasi altra app: prima non arrivava alla pagina e restavi col pollice
 // costretto alla ✕ in alto.

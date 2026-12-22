@@ -20,6 +20,7 @@ import { todayLocal } from '../util/date'
 import { fmtData } from '../util/format'
 import { settimanaGiorno, RS_START_DEFAULT } from '../rs/rs'
 import type { DayType } from '../db/schema'
+import { conEp, segno } from '../rs/fonte'
 
 const U = LOCAL_USER_ID
 const CHIESTO = 'rs-chiesto'
@@ -85,10 +86,10 @@ export function RsGiorno() {
       const modello = (await db.dayTemplates.where('userId').equals(U).toArray()).find((m) => m.name === scelta!.name)
       if (modello) {
         await applyDayTemplate(modello.id, giorno)
-        setEsito(`${scelta.name} compilata. Spunta quello che mangi.`)
+        setEsito(`${segno(scelta.name)} compilata. Spunta quello che mangi.`)
       }
     } else {
-      setEsito(`${scelta.name} impostata. La giornata aveva già delle righe: non l'ho toccata.`)
+      setEsito(`${segno(scelta.name)} impostata. La giornata aveva già delle righe: non l'ho toccata.`)
     }
     setTimeout(chiudi, 1600)
   }
@@ -100,13 +101,17 @@ export function RsGiorno() {
         borderRadius: 18, padding: 16, margin: '0 8px',
       }}>
         <div className="row" style={{ gap: 10, alignItems: 'center' }}>
-          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--rs)" strokeWidth="1.8" strokeLinecap="round">
+          {conEp() ? (
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--rs)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M8.5 4.5H6.5A1.5 1.5 0 0 0 5 6v13.5A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V6a1.5 1.5 0 0 0-1.5-1.5h-2M9 3h6v3H9zM8.5 11h7M8.5 14.5h7M8.5 18h4" />
+            </svg>
+          ) : <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--rs)" strokeWidth="1.8" strokeLinecap="round">
             <circle cx="12" cy="12" r="5.6" />
             <path d="M18 12h2.6M16.2 7.8l1.9-1.9M12 6V3.4M7.8 7.8L5.9 5.9M6 12H3.4M7.8 16.2l-1.9 1.9M12 18v2.6M16.2 16.2l1.9 1.9" />
             <circle cx="10.2" cy="10.6" r=".95" fill="var(--rs)" stroke="none" />
             <circle cx="13.6" cy="13.2" r=".95" fill="var(--rs)" stroke="none" />
             <circle cx="13.4" cy="9.8" r=".7" fill="var(--rs)" stroke="none" />
-          </svg>
+          </svg>}
           <div>
             <h2 style={{ fontSize: 19 }}>{fmtData(giorno)}</h2>
             <p className="muted small" style={{ margin: '2px 0 0' }}>
@@ -120,7 +125,7 @@ export function RsGiorno() {
           {rsTipi.map((t) => (
             <button key={t.id} className={'chip' + (scelta?.id === t.id ? ' on' : '')}
               style={{ fontSize: 13, padding: '9px 14px' }}
-              onClick={() => setScelta(t)}>{t.name}</button>
+              onClick={() => setScelta(t)}>{segno(t.name)}</button>
           ))}
         </div>
         {scelta && (
@@ -136,7 +141,7 @@ export function RsGiorno() {
           Conferma e compila la giornata
         </button>
         <div className="row" style={{ justifyContent: 'center', marginTop: 10 }}>
-          <button className="chip" onClick={chiudi}>oggi salto RS</button>
+          <button className="chip" onClick={chiudi}>{conEp() ? 'oggi salto' : 'oggi salto RS'}</button>
         </div>
       </div>
     </div>,

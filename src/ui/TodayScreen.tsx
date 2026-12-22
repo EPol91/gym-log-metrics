@@ -3,11 +3,11 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { computeHome } from '../scores/dashboardScores'
 import { getUser, getOngoingSession, upsertMeasurement, todayISO, updateUser, getNutrition } from '../db/repo'
 import { computeDiary, todayDiet, listDayTypes } from '../db/diet'
-import { db } from '../db/db'
 import { whoopDay, whoopStatus, whoopDaysRecent, syncWhoop, lastAutoSync } from '../db/whoop'
 import { STEPS, getHabit, getHabitValue, ensureHabits } from '../db/habits'
-import { cicloRs, chiudiCicloAMano, annullaChiusuraAMano, GIORNI_CICLO } from '../rs/cicloSedute'
-import { SEDUTE_RS } from '../rs/protocollo'
+import { cicloRs, chiudiCicloAMano, annullaChiusuraAMano } from '../rs/cicloSedute'
+import { conEp, comeTitolo, pezziScheda } from '../rs/fonte'
+import { PianoPronto } from './Piano'
 import { useHoldDrag } from './useHoldDrag'
 import { parseNum } from '../util/validate'
 import { fmtOre, fmtData } from '../util/format'
@@ -53,7 +53,9 @@ const ORDINE_DEFAULT = ['vitali', 'nutrizione', 'corpo', 'abitudini', 'autogesti
  * il coach in due righe, sotto i riquadri — che si riordinano tenendoli premuti,
  * come le righe della dieta.
  */
-export function TodayScreen({ onStartWorkout, onResumeWorkout, onOpenCheck, onGo, onApriSeduta }: {
+export function TodayScreen({ onStartWorkout, onResumeWorkout, onOpenCheck, onGo, onPiano, onApriSeduta }: {
+  /** apre la pagina Piano sulla sezione del piano */
+  onPiano: () => void
   onStartWorkout: () => void
   onResumeWorkout: (id: string) => void
   onOpenCheck: () => void
@@ -139,6 +141,9 @@ export function TodayScreen({ onStartWorkout, onResumeWorkout, onOpenCheck, onGo
       </div>
 
       {calendario && <Calendario onClose={() => setCalendario(false)} onApriSeduta={(id) => { setCalendario(false); onApriSeduta(id) }} />}
+
+      {/* Un piano nuovo dal Cockpit che si puo' applicare da oggi. */}
+      <PianoPronto onApri={onPiano} />
 
       {/* Il kit in corso; se no la proposta, solo quando i dati la spiegano. */}
       <CardKit onApri={(id) => void kitAttivo().then((u) => setKit({ id, uso: u?.id }))} />
@@ -305,7 +310,7 @@ function CardNutrizione({ onOpen }: { onOpen: () => void }) {
             padding: '0 8px', fontSize: 10.5, lineHeight: '18px', fontWeight: 600, minWidth: 0,
             overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
             ...(dalCoach
-              ? { color: '#ff6b5f', borderColor: '#5a1a14', background: '#2a0f0c' }
+              ? { color: 'var(--rs-chiaro)', borderColor: 'var(--rs-bordo)', background: 'var(--rs-fondo)' }
               : { color: 'var(--gold)', borderColor: '#5a4a18', background: 'var(--gold-bg)' }),
           }}>{giornata.name.replace('🦠 ', '')}</span>
         )}
@@ -323,8 +328,7 @@ function CardNutrizione({ onOpen }: { onOpen: () => void }) {
 
 /** Il nome della seduta come si legge: «PULL A» diventa «Pull A», «ARMS + BACK C» «Arms + Back C». */
 function titoloSeduta(nome: string): string {
-  return nome.replace('🦠 ', '').split(' · ').slice(1).join(' · ')
-    .split(' ').map((p) => (p.length > 1 ? p[0] + p.slice(1).toLowerCase() : p)).join(' ')
+  return comeTitolo(pezziScheda(nome)?.nome ?? '')
 }
 
 function CardAllenamento({ home, ongoing, onStart, onResume }: {
@@ -344,12 +348,7 @@ function CardAllenamento({ home, ongoing, onStart, onResume }: {
 
   // La seduta che tocca: nome, muscoli e quanti esercizi ha la TUA scheda (che
   // puo' averne uno in piu' o in meno del protocollo).
-  const seduta = SEDUTE_RS.find((s) => s.codice === ciclo?.prossima)
-  const esercizi = useLiveQuery(async () => {
-    if (!seduta) return null
-    const t = (await db.templates.toArray()).find((x) => x.name === seduta.nome)
-    return t?.items.length ?? seduta.esercizi.length
-  }, [seduta?.nome])
+  const seduta = ciclo?.prossima ? ciclo.schede[ciclo.prossima] : undefined
 
   return (
     <div className="card eroe" style={{ marginBottom: 0, padding: '10px 12px 11px' }}>
@@ -358,8 +357,8 @@ function CardAllenamento({ home, ongoing, onStart, onResume }: {
           {/* Una riga sola per il ciclo: numero, giorno e come stai andando. Il
               ritardo o la seduta da recuperare prendono il posto di «nei tempi». */}
           <div className="row spread" style={{ gap: 8 }}>
-            <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 11, fontWeight: 600, color: '#ff6b5f' }}>
-              🦠 Ciclo {ciclo.numero} · giorno {ciclo.giorno} di {ciclo.giorniPrevisti} ·{' '}
+            <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 11, fontWeight: 600, color: 'var(--rs-chiaro)' }}>
+              {conEp() ? '' : '🦠 '}Ciclo {ciclo.numero} · giorno {ciclo.giorno} di {ciclo.giorniPrevisti} ·{' '}
               {scavalcate.length > 0
                 ? <span style={{ color: '#ff6b5f' }}>{scavalcate.map((p) => p.codice).join(', ')} da recuperare</span>
                 : ciclo.oltre > 0
@@ -379,7 +378,7 @@ function CardAllenamento({ home, ongoing, onStart, onResume }: {
           </h2>
           <div className="muted" style={{ fontSize: 12, marginTop: 1 }}>
             {seduta
-              ? `${seduta.focus}${esercizi ? ` · ${esercizi} esercizi` : ''}`
+              ? [seduta.focus, `${seduta.esercizi} esercizi`].filter(Boolean).join(' · ')
               : `${ciclo.fatte} su ${ciclo.totale} · il prossimo parte da domani`}
           </div>
 
@@ -393,7 +392,7 @@ function CardAllenamento({ home, ongoing, onStart, onResume }: {
                   display: 'grid', placeItems: 'center',
                   ...(p.stato === 'fatta' ? { background: 'var(--gold)', color: '#1a1400' }
                     : p.stato === 'tocca' ? { background: 'var(--gold-bg)', border: '1.5px solid var(--gold)', color: 'var(--gold)' }
-                      : p.stato === 'scavalcata' ? { background: '#2a0e0c', border: '1px solid var(--rs)', color: 'var(--rs)' }
+                      : p.stato === 'scavalcata' ? { background: '#2a0e0c', border: '1px solid var(--coach)', color: 'var(--coach)' }
                         : { border: '1px dashed #3a3730', color: 'var(--faint)' }),
                 }}>{p.codice}</span>
               ))}
@@ -466,9 +465,9 @@ function CardAllenamento({ home, ongoing, onStart, onResume }: {
                     Ciclo {c.numero} · {c.dal.slice(8)}.{c.dal.slice(5, 7)}→{c.al.slice(8)}.{c.al.slice(5, 7)} · {c.giorni} giorni ·{' '}
                     {c.aMano
                       ? <span style={{ color: 'var(--muted)' }}>chiuso a mano · {c.fatte.length} su {ciclo.totale}</span>
-                      : c.giorni <= GIORNI_CICLO
+                      : c.giorni <= ciclo.giorniPrevisti
                         ? <span style={{ color: 'var(--good)' }}>nei tempi</span>
-                        : <span style={{ color: '#e0a030' }}>+{c.giorni - GIORNI_CICLO}</span>}
+                        : <span style={{ color: '#e0a030' }}>+{c.giorni - ciclo.giorniPrevisti}</span>}
                     {c.fuoriOrdine.length > 0 && ` · ${c.fuoriOrdine.join(', ')} fuori ordine`}
                   </div>
                 ))}

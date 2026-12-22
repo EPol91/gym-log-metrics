@@ -10,6 +10,7 @@ import { deleteWithUndo } from '../db/trash'
 import { pushUndo } from '../util/undo'
 import { GiornataEditor } from './GiornataEditor'
 import { consiglioGiornata } from '../rs/ciclo'
+import { segno } from '../rs/fonte'
 
 /**
  * Giornate tipo: una giornata alimentare intera salvata come modello e
@@ -96,7 +97,7 @@ export function DayTemplates({ date, onClose }: { date: string; onClose: () => v
             <div className="card" key={t.id} style={{ padding: '11px 12px' }}>
               <div className="row spread" style={{ alignItems: 'center' }}>
                 <span style={{ minWidth: 0 }}>
-                  <strong style={{ fontSize: 15 }}>{t.name}</strong>
+                  <strong style={{ fontSize: 15 }}>{segno(t.name)}</strong>
                   {/* Quale tocca oggi lo dice la ciclizzazione: entrando da qui
                       non devi ricordarti a che punto sei della settimana. */}
                   {consigliate.includes(t.name) && (

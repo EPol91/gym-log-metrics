@@ -14,6 +14,7 @@ import { Info } from './anim'
 import { SceltaTag, ChipTags, ChipAuto, RigaAuto, GuidaMisure, AZZURRO } from './NotaCorpo'
 import { CIRC, haCirc, prossimeCirc, haNota, correggiMisura, salvaNota, listaTag, tagAuto, autoAttivi, whoopPerData, TAG_AUTO, type CircKey, type TagAuto } from '../db/noteCorpo'
 import type { BodyMeasurement, TagNota } from '../db/schema'
+import { conEp } from '../rs/fonte'
 
 const virgola = (n: number) => String(n).replace('.', ',')
 const cm = (v: string) => (v.trim() === '' ? undefined : (parseNum(v, { min: 10, max: 300 }) ?? undefined))
@@ -260,7 +261,7 @@ function CardCirconferenze({ rows, date }: { rows: BodyMeasurement[]; date: stri
           : <span className="muted" style={{ fontSize: 11.5 }}>prossime dom. {fmtData(prossime).slice(0, 5)}</span>}
       </div>
       <div className="muted" style={{ fontSize: 11.5, margin: '2px 0 8px' }}>
-        La domenica del feedback a RS, ogni 2 settimane, mattina a digiuno.{ultima ? ` Ultime il ${fmtData(ultima.date)}.` : ''}
+        {conEp() ? 'La domenica del check' : 'La domenica del feedback a RS'}, ogni 2 settimane, mattina a digiuno.{ultima ? ` Ultime il ${fmtData(ultima.date)}.` : ''}
       </div>
       <div className="grid2" style={{ gap: '7px 8px' }}>
         {CIRC.flatMap((c) => {

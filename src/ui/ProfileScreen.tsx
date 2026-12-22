@@ -30,6 +30,7 @@ import { sceltaCorrente } from '../util/suoni'
 import { db } from '../db/db'
 import { LOCAL_USER_ID } from '../db/seed'
 import type { Phase } from '../db/schema'
+import { schedaInPiano, conEp } from '../rs/fonte'
 
 const PHASES: { key: Phase; label: string; hint: string }[] = [
   { key: 'cut', label: 'Cut', hint: 'definizione' },
@@ -240,7 +241,7 @@ export function ProfileScreen({ onEditTemplate, onNewTemplate }: { onEditTemplat
   const sync = lastAutoSync()
   const backup = ultimoBackup()
   const suoni = sceltaCorrente()
-  const delCoach = schede.filter((t) => t.name.trimStart().startsWith('🦠')).length
+  const delCoach = schede.filter(schedaInPiano).length
   const predefinita = palestre.find((g) => g.isDefault) ?? palestre[0]
   const orari = orariDi(user)
 
@@ -251,7 +252,7 @@ export function ProfileScreen({ onEditTemplate, onNewTemplate }: { onEditTemplat
     acqua: { testo: [user?.waterTarget && `${virgola(user.waterTarget)} L`, user?.saltTarget && `${virgola(user.saltTarget)} g`].filter(Boolean).join(' · ') || 'non impostati' },
     obiettivo: { testo: `${user?.cicloSedute ?? 5} sedute ogni ${user?.cicloGiorni ?? 8} giorni` },
     recupero: { testo: fmtRest(restDefault) },
-    schede: { testo: delCoach ? `${schede.length} · ${delCoach} del coach` : String(schede.length) },
+    schede: { testo: delCoach ? `${schede.length} · ${delCoach} ${conEp() ? 'nel piano' : 'del coach'}` : String(schede.length) },
     palestre: { testo: predefinita?.name ?? 'nessuna' },
     cuore: { testo: `riposo ${fcWhoop ?? user?.restingHr ?? '—'} · max ${user?.hrMaxMeasured ?? (eta ? 220 - eta : '—')}` },
     suoni: { testo: `${suoni.suono.nome.toLowerCase()} · ${suoni.volume}%` },

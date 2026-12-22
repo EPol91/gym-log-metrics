@@ -24,6 +24,9 @@
 // e i risultati del Lab vanno dal telefono al Cockpit; caffe' ed esami fanno il
 // giro al contrario. I kit li scrivono tutti e due: qui si uniscono voce per
 // voce, e di ogni voce vale la modifica piu' recente.
+//
+// Il piano (interruttore RS | EP) lo scrive il Cockpit quando Emanuel lo manda; il
+// telefono risponde con cosa ha applicato (piano-esito).
 
 const ORIGINE = 'https://epol91.github.io'
 /** Le tabelle su cui si controlla il calo: oltre il 20% in meno il backup è sospetto. */
@@ -64,6 +67,9 @@ const POSTA = {
   prese: { scrive: 'telefono', limite: 200 * 1024 },
   lab: { scrive: 'telefono', limite: 400 * 1024 },
   extra: { scrive: 'pc', limite: 300 * 1024 },
+  // Il piano approvato nel Cockpit (interruttore RS | EP), e cosa ne ha fatto il telefono.
+  piano: { scrive: 'pc', limite: 400 * 1024 },
+  'piano-esito': { scrive: 'telefono', limite: 400 * 1024 },
 }
 /** Le raccolte che si scrivono da tutte e due le parti. */
 const RACCOLTE = ['kit', 'usi', 'prove']

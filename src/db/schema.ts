@@ -130,6 +130,10 @@ export interface User extends BaseRecord {
    * coach la cambia, e cambiarla deve costare dieci secondi.
    */
   rsCiclo?: string
+  /** Chi comanda il piano sul telefono. Assente = RS, com'e' sempre stato. */
+  pianoFonte?: PianoFonte
+  /** Il piano di RS com'era quando sei passato a EP: serve per tornare indietro. */
+  pianoRsTenuto?: PianoTenuto
   /**
    * Schermo acceso durante l'allenamento. Non e' comodita': col telefono in
    * standby Android sospende la pagina e la fascia smette di consegnare
@@ -912,6 +916,35 @@ export interface TemplateItem {
   coppia?: string
 }
 
+/** Il piano applicato: da dove viene, da quando, e chi comandava prima. */
+export interface PianoFonte {
+  fonte: 'RS' | 'EP'
+  /** Il numero dell'invio dal Cockpit: uno nuovo si propone, uno gia' applicato no. */
+  n: number
+  dal: ISODate
+  applicato: ISODateTime
+  /** Il ciclo di schede in uso, come l'hai chiamato nel Cockpit. */
+  ciclo?: string
+  /** In quanti giorni va fatto un giro di schede. */
+  giorni?: number
+  /** Da quando si contano i cicli: il giorno in cui sono cambiate le schede. */
+  cicloDal?: ISODate
+  storia: { fonte: 'RS' | 'EP'; n: number; dal: ISODate; ciclo?: string; nota?: string }[]
+}
+
+/** Una riga di scheda come viaggia fra Cockpit e telefono. */
+export interface RigaScheda { id: string | null; nome: string; muscolo?: string; sr: string; coppia?: string | null }
+export interface SchedaPiano { uid: string; codice: string; nome: string; tipo?: string; focus?: string; righe: RigaScheda[] }
+
+export interface PianoTenuto {
+  il: ISODate
+  piano?: PianoRsSalvato
+  ciclo?: string
+  schede: SchedaPiano[]
+  /** Prescrizioni rimaste su esercizi che non stanno piu' in nessuna scheda: tornano anche loro. */
+  sciolte?: { id: string; righe: string[] }[]
+}
+
 /** Template = struttura di una seduta (solo esercizi ordinati, nessun carico). */
 export interface WorkoutTemplate extends BaseRecord {
   name: string
@@ -923,4 +956,10 @@ export interface WorkoutTemplate extends BaseRecord {
    * stai ancora costruendo — solo tu sai quale, quindi lo dici tu.
    */
   cardio?: boolean
+  /** Scheda di un ciclo conservato: resta qui con la sua storia, ma il piano in uso non la conta. */
+  fuoriPiano?: boolean
+  /** I muscoli della seduta, come li hai scritti nel Cockpit: «Upper back · bicipiti». */
+  focus?: string
+  /** Le prescrizioni di quando era in uso (id esercizio → riga): fuori dal piano non stanno piu' nelle note. */
+  prescrizioni?: Record<string, string>
 }

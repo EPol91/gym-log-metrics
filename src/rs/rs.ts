@@ -22,7 +22,7 @@ import { bestE1rm } from '../metrics/metrics'
 import { CAMPI, type RsCampo } from './campi'
 import { statoDieta } from './dieta'
 import { pianoRs, giornataDelPiano } from './piano'
-import { sedutaRs, aderenzaDelCoach } from './allenamento'
+import { sedutaRs, aderenzaDelCoach, sedutePreviste } from './allenamento'
 import { passiRs } from './passiEquivalenti'
 import type { RsDay } from '../db/schema'
 
@@ -199,7 +199,7 @@ async function calcolati(date: string): Promise<Partial<Record<RsCampo, string |
     // tooltip, e questo campo finisce nella sua tabella — deve parlare la sua
     // lingua. Il conto dell'app resta un'altra cosa e non si tocca.
     const seduta = await sedutaRs(date)
-    out.aderenza_logistica = num(await aderenzaDelCoach(date))
+    out.aderenza_logistica = num(await aderenzaDelCoach(date, await sedutePreviste(date)))
     if (seduta?.nome) out.workout = seduta.nome.replace('🦠 ', '')
   }
 

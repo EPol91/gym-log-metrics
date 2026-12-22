@@ -28,7 +28,7 @@ export type Tipo = 'mattino' | 'check' | 'ciclo' | 'recupero' | 'peso' | 'whoop'
 
 export const PROMEMORIA: { tipo: Tipo; nome: string; nota: string }[] = [
   { tipo: 'mattino', nome: 'Pesata del mattino', nota: 'Ogni mattina all’ora che scegli, se il peso di oggi non c’è.' },
-  { tipo: 'check', nome: 'Giorno del check', nota: 'La domenica del feedback a RS, ogni 2 settimane, all’ora della pesata: peso a digiuno, foto delle 4 pose e circonferenze. Alle 11:00 di nuovo, se le circonferenze mancano ancora.' },
+  { tipo: 'check', nome: 'Giorno del check', nota: 'La domenica del check, ogni 2 settimane, all’ora della pesata: peso a digiuno, foto delle 4 pose e circonferenze. Alle 11:00 di nuovo, se le circonferenze mancano ancora.' },
   { tipo: 'pasto', nome: 'Ora dei pasti', nota: '15′ dopo la fine della fascia, se il pasto non ha l’ora. Solo nei giorni in cui hai segnato del cibo.' },
   { tipo: 'integratori', nome: 'Integratori', nota: 'Uno per momento, con gli scomparti da aprire: i pasti all’inizio della fascia, gli altri all’ora che scegli in Cibo → Fuori pasto. Se hai già segnato tutto non arriva.' },
   { tipo: 'uscita', nome: 'Uscita dall’ufficio', nota: 'Nei giorni di lavoro, all’ora d’uscita dei tuoi orari, se non l’hai già segnata.' },

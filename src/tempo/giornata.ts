@@ -12,7 +12,7 @@ import { LOCAL_USER_ID } from '../db/seed'
 import { shiftDate } from '../util/date'
 import { getUser } from '../db/repo'
 import { orariDi, fasceDeiPasti, minuti } from './orari'
-import { SEDUTE_RS } from '../rs/protocollo'
+import { pezziScheda, comeTitolo } from '../rs/fonte'
 
 const U = LOCAL_USER_ID
 
@@ -98,11 +98,11 @@ export async function giornataTempo(data: string): Promise<GiornataTempo> {
   for (const s of sedute) {
     const da = minDa(data, s.startedAt), a = minDa(data, s.finishedAt!)
     const nomeScheda = s.srcTemplateId ? schede.get(s.srcTemplateId) : undefined
-    const rs = nomeScheda ? SEDUTE_RS.find((x) => x.nome === nomeScheda) : undefined
+    const rs = nomeScheda ? pezziScheda(nomeScheda) : null
     blocchi.push({
       tipo: 'allena', dalle: da, alle: a,
       // «D1 · PULL A» si legge «D1 · Pull A», come in Oggi.
-      testo: rs ? `${rs.codice} · ${rs.nome.split(' · ').slice(1).join(' · ').split(' ').map((p) => (p.length > 1 ? p[0] + p.slice(1).toLowerCase() : p)).join(' ')}` : nomeScheda ?? 'Allenamento',
+      testo: rs ? `${rs.codice} · ${comeTitolo(rs.nome)}` : nomeScheda ?? 'Allenamento',
       sotto: `${orario(da)} → ${orario(a)} · ${durata(a - da)}`,
     })
   }
