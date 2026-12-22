@@ -103,7 +103,10 @@ function AppScreens() {
   useEffect(() => {
     const rientro = () => { if (document.visibilityState === 'visible') void programmaTutto() }
     document.addEventListener('visibilitychange', rientro)
-    return () => document.removeEventListener('visibilitychange', rientro)
+    // Con gli avvisi del check-in arrivano anche le date dei viaggi.
+    const arrivati = () => { void programmaTutto() }
+    window.addEventListener('autog-avvisi', arrivati)
+    return () => { document.removeEventListener('visibilitychange', rientro); window.removeEventListener('autog-avvisi', arrivati) }
   }, [])
   // Gli avvisi degli integratori seguono la tabella e le ore (tutti i giorni), e
   // le prese e i pasti saltati (solo oggi e ieri sera: due chiamate al telefono).

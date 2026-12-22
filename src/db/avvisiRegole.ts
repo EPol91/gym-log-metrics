@@ -37,7 +37,10 @@ export interface AvvisiRegole {
   settimana: string
   dal: string
   al: string
+  /** falso quando comanda il piano EP: allora le regole dicono cosa fare, non cosa farebbe l'ombra */
   rs: boolean
+  /** le date dei viaggi, per i promemoria (util/viaggi.ts) */
+  viaggi?: { nome: string; dal: string; al: string }[]
   avvisi: AvvisoRegola[]
   at?: string
 }

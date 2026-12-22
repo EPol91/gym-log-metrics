@@ -5,6 +5,7 @@
 // Cockpit, che ha la stessa data: Autogestione/script/checkin.mjs.
 
 import { daysBetween, shiftDate } from '../util/date'
+import { viaggioDi } from '../util/viaggi'
 
 /** L'ultima domenica del giro settimanale, e la prima di quello a due settimane. */
 export const FEEDBACK_DAL = '2026-12-06'
@@ -13,12 +14,15 @@ export const FEEDBACK_OGNI = 14
 
 const giornoDellaSettimana = (iso: string) => new Date(iso + 'T12:00:00').getDay()
 
-/** Vero se quel giorno e' una domenica di feedback. */
-export function eFeedback(data: string): boolean {
+/** Vero se quella domenica e' nel giro dei feedback, viaggi o no: serve a raggruppare le settimane del check. */
+export function nelGiro(data: string): boolean {
   if (giornoDellaSettimana(data) !== 0) return false
   const d = daysBetween(FEEDBACK_DAL, data)
   return d <= 0 || d % FEEDBACK_OGNI === 0
 }
+
+/** Vero se quel giorno toccano foto e circonferenze. In viaggio no: si va alla domenica dopo del giro. */
+export const eFeedback = (data: string): boolean => nelGiro(data) && !viaggioDi(data)
 
 /** La prima domenica di feedback da `data` in poi (compresa). */
 export function prossimoFeedback(data: string): string {

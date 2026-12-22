@@ -7,6 +7,8 @@
 
 import { useEffect, useState } from 'react'
 import { Foglio } from './NotaCorpo'
+import { viaggioDi } from '../util/viaggi'
+import { todayLocal } from '../util/date'
 import { avvisiSalvati, aggiornaAvvisi, daVedere, type AvvisiRegole, type AvvisoRegola, type Livello } from '../db/avvisiRegole'
 
 /** Gli stessi colori del Cockpit. */
@@ -32,11 +34,12 @@ export function ScudoRegole() {
   if (!a) return null
   const vedere = daVedere(a)
   const fuori = vedere.some((x) => x.livello === 'fuori')
-  const n = vedere.length
+  // In viaggio non si corregge niente: il numero torna col primo check-in dopo.
+  const n = viaggioDi(todayLocal()) ? 0 : vedere.length
 
   return (
     <>
-      <button onClick={() => { setAperto(true); void aggiornaAvvisi(true) }} aria-label={n ? `Regole: ${n} avvisi da vedere` : 'Regole: tutto ok'}
+      <button onClick={() => { setAperto(true); void aggiornaAvvisi(true) }} aria-label={n ? `Regole: ${n} avvisi da vedere` : vedere.length ? 'Regole: in pausa, sei in viaggio' : 'Regole: tutto ok'}
         style={{
           position: 'relative', height: 64, width: 44, padding: 0, flex: '0 0 auto',
           background: 'linear-gradient(180deg, #181714, var(--surface) 60%)', border: '1px solid var(--line)', borderRadius: 12,
@@ -70,6 +73,7 @@ function FoglioRegole({ a, onClose }: { a: AvvisiRegole; onClose: () => void }) 
     if (g) g[1].push(x); else aree.push([x.area, [x]])
   }
   const sett = a.settimana.split('-W')[1]
+  const viaggio = viaggioDi(todayLocal())
   return (
     <Foglio onClose={onClose} alto>
       <div className="row spread" style={{ alignItems: 'flex-start', gap: 8 }}>
@@ -85,10 +89,15 @@ function FoglioRegole({ a, onClose }: { a: AvvisiRegole; onClose: () => void }) 
           </span>
         )}
       </div>
+      {viaggio && (
+        <div style={{ border: '1px solid var(--line)', borderRadius: 13, background: 'var(--surface-2)', padding: '9px 11px', marginBottom: 7, fontSize: 12.5 }}>
+          <b style={{ fontWeight: 600 }}>In viaggio fino al {ggmm(viaggio.al)}.</b> <span className="muted">Niente correzioni: questi avvisi sono di prima di partire.</span>
+        </div>
+      )}
       {aree.map(([area, lista]) => (
         <div key={area}>
           <div className="muted" style={{ fontSize: 10, letterSpacing: '.13em', textTransform: 'uppercase', fontWeight: 600, margin: '4px 0 6px' }}>{area}</div>
-          {lista.map((x) => <Riga key={x.titolo} x={x} />)}
+          {lista.map((x) => <Riga key={x.titolo} x={x} rs={a.rs} />)}
         </div>
       ))}
     </Foglio>
@@ -120,7 +129,7 @@ function Ombra({ x }: { x: AvvisoRegola }) {
 const NUMERO: React.CSSProperties ={ fontFamily: 'var(--f-numeri)', fontWeight: 600, fontVariantNumeric: 'tabular-nums' }
 
 /** Un avviso: titolo e dato; righe e conto sempre; nota, soglia e «l'ombra farebbe» col tocco (aperti se è fuori). */
-function Riga({ x }: { x: AvvisoRegola }) {
+function Riga({ x, rs }: { x: AvvisoRegola; rs: boolean }) {
   const [dettagli, setDettagli] = useState(x.livello === 'fuori')
   const c = COLORE[x.livello]
   const conDettagli = !!(x.soglia || x.ombra)
@@ -139,7 +148,7 @@ function Riga({ x }: { x: AvvisoRegola }) {
       {dettagli && (
         <div style={{ display: 'grid', gridTemplateColumns: '96px 1fr', gap: '3px 8px', fontSize: 11.5, lineHeight: 1.4, marginTop: 6 }}>
           {x.soglia && <><span className="muted">Soglia</span><span>{x.soglia}</span></>}
-          {(x.azione || x.ombra) && <><span className="muted">L'ombra farebbe</span>{x.azione ? <Ombra x={x} /> : <span>{x.ombra}</span>}</>}
+          {(x.azione || x.ombra) && <><span className="muted">{rs ? "L'ombra farebbe" : 'Cosa fare'}</span>{x.azione ? <Ombra x={x} /> : <span>{x.ombra}</span>}</>}
         </div>
       )}
       {x.righe && x.righe.length > 0 && (

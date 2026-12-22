@@ -16,7 +16,7 @@ import { whoopDay } from '../db/whoop'
 import { passiRs } from './passiEquivalenti'
 import { fmtData } from '../util/format'
 import { settimanaGiorno } from './rs'
-import { eFeedback, FEEDBACK_OGNI } from './feedback'
+import { nelGiro, FEEDBACK_OGNI } from './feedback'
 import type { RsCheck } from '../db/schema'
 
 const U = LOCAL_USER_ID
@@ -36,14 +36,14 @@ export function giorniDellaSettimana(inizio: string, n: number): string[] {
 /** La settimana che chiude il check in cui cade la `n`: quella con la domenica del feedback. */
 export function chiudeCheck(inizio: string, n: number): number {
   // Il limite serve con la data d'inizio vuota: senza, girerebbe all'infinito.
-  for (let k = n; k < n + FEEDBACK_OGNI / 7; k++) if (eFeedback(giorniDellaSettimana(inizio, k)[6])) return k
+  for (let k = n; k < n + FEEDBACK_OGNI / 7; k++) if (nelGiro(giorniDellaSettimana(inizio, k)[6])) return k
   return n
 }
 
 /** Le settimane coperte dal check che si chiude con la `n`. */
 export function settimaneDelCheck(inizio: string, n: number): number[] {
   const out = [n]
-  while (out[0] > 1 && !eFeedback(giorniDellaSettimana(inizio, out[0] - 1)[6])) out.unshift(out[0] - 1)
+  while (out[0] > 1 && !nelGiro(giorniDellaSettimana(inizio, out[0] - 1)[6])) out.unshift(out[0] - 1)
   return out
 }
 
