@@ -5,7 +5,7 @@
 import { segnaConsumo } from './consumo'
 
 /** Il modello, in un punto solo: lo usano anche didascalie e traduzioni. */
-export const MODEL = 'claude-opus-5-5'
+export const MODEL = 'claude-opus-5-6'
 const KEY_STORAGE = 'gymlog.ai.apiKey'
 
 export interface AIProvider {
@@ -52,7 +52,7 @@ export function headers(key: string): Record<string, string> {
 }
 
 /**
- * Il testo della risposta. Con Opus 5.5 il ragionamento e' sempre acceso e
+ * Il testo della risposta. Con Opus 5.6 il ragionamento e' sempre acceso e
  * arriva in un blocco a parte prima del testo: il primo blocco non e' piu' la
  * risposta. Si prendono i soli blocchi di testo.
  */
