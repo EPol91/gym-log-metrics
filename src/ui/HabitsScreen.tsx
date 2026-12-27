@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { fmtData } from '../util/format'
-import { todayLocal } from '../util/date'
+import { shiftDate, todayLocal } from '../util/date'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { STEPS, ensureHabits, getHabit, adjustHabitTarget, recentHabitEntries } from '../db/habits'
 import { statoPassi, chiediPermessoPassi, sincronizzaPassi, diagnosticaPonte, diagnosticaPassi, sorgentiPassi, type StatoPassi, type SorgentePassi } from '../util/passi'
+import { registroPassi, ascoltaRegistro, avvisoPassi, quandoLettura, cosaLettura } from '../util/registroPassi'
 import { getUser, updateUser } from '../db/repo'
 import { GraficoPassi } from './GraficoPassi'
 
@@ -75,6 +76,7 @@ export function HabitsScreen() {
         {/* Health Connect esiste solo dentro l'app installata: dal browser
             questa porta non c'e' proprio, e prometterla sarebbe una bugia. */}
         <PassiHealthConnect senzaDati={!ultimo} />
+        <RegistroLetture usaWhoop={!!recent?.some((r) => r.source === 'whoop')} />
       </div>
 
       <GraficoPassi />
@@ -198,6 +200,39 @@ function PassiHealthConnect({ senzaDati }: { senzaDati: boolean }) {
         </>
       )}
       {esito && <p className="muted small" style={{ margin: '8px 0 0', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{esito}</p>}
+    </div>
+  )
+}
+
+/**
+ * L'avviso su ieri e il registro delle letture.
+ *
+ * Il ritardo del WHOOP non si puo' togliere, ma si puo' dire: senza, si riapriva
+ * l'app a vuoto non sapendo se il dato mancava o se era la lettura a non andare.
+ */
+function RegistroLetture({ usaWhoop }: { usaWhoop: boolean }) {
+  const [righe, setRighe] = useState(registroPassi)
+  const [apri, setApri] = useState(false)
+  const scelta = useLiveQuery(async () => (await getUser())?.passiSorgente ?? null, [])
+  useEffect(() => ascoltaRegistro(() => setRighe(registroPassi())), [])
+
+  if (!righe.length) return null
+  // Con una sorgente scelta a mano il WHOOP puo' non c'entrare: non lo si aspetta.
+  const aspetta = usaWhoop && scelta !== undefined && (!scelta || /whoop/i.test(scelta))
+  const avviso = avvisoPassi(righe[0], shiftDate(todayLocal(), -1), aspetta)
+
+  return (
+    <div style={{ marginTop: 10 }}>
+      {avviso && <p className="small" role="status" style={{ margin: '0 0 8px', color: 'var(--gold)' }}>{avviso}</p>}
+      <button className="chip" aria-expanded={apri} onClick={() => setApri(!apri)}>
+        Registro letture {apri ? '▴' : '›'}
+      </button>
+      {apri && righe.map((l) => (
+        <div key={l.dalle} className="small" style={{ padding: '6px 0', borderBottom: '1px solid var(--surface-2)' }}>
+          <div className="muted" style={{ fontVariantNumeric: 'tabular-nums' }}>{quandoLettura(l)}</div>
+          <div>{cosaLettura(l)}</div>
+        </div>
+      ))}
     </div>
   )
 }

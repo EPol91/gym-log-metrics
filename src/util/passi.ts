@@ -11,6 +11,7 @@
 // Qui si legge e basta: nessuna scrittura, nessun dato che esce dal telefono.
 
 import { isNativo } from './fasciaNativa'
+import { annotaLettura, registroPassi, quandoLettura, cosaLettura } from './registroPassi'
 
 interface Health {
   isHealthAvailable(): Promise<{ available: boolean }>
@@ -139,10 +140,6 @@ export async function chiediPermessoPassi(): Promise<{ ok: boolean; motivo?: str
   } catch (e) { return { ok: false, motivo: (e as Error)?.message } }
 }
 
-export async function permessoPassiConcesso(): Promise<boolean> {
-  return (await statoPassi()).stato === 'collegato'
-}
-
 /**
  * I passi giorno per giorno, dal giorno indicato a oggi.
  *
@@ -230,51 +227,54 @@ export function scegliSorgente(
 /** `da` e' l'identificativo dell'app, `nome` come si chiama sul telefono. */
 export interface GiornoPassi { date: string; passi: number; da?: string; nome?: string }
 
-export async function leggiPassi(daISO: string, aISO: string, sorgente?: string): Promise<GiornoPassi[]> {
+/** Cosa e' successo durante una lettura, per il registro. Non cambia il risultato. */
+export interface TracciaLettura { perGiorno?: Map<string, Map<string, number>>; ripiego?: boolean; errore?: string }
+
+/**
+ * A che giornata appartiene un record: quella dove sta il grosso della sua
+ * durata, cioe' il suo punto di mezzo.
+ *
+ * Serve perche' il WHOOP marca il totale del giorno con l'ora in cui e'
+ * COMINCIATA la sua giornata fisiologica, cioe' quando vai a dormire. Nei
+ * dati veri:
+ *   inizio 30/07 01:57 → 7.085 passi = il 30 luglio
+ *   inizio 30/07 23:57 → 8.774 passi = il 31 luglio
+ * Guardando l'inizio, gli 8.774 del 31 finivano sul 30 — che infatti faceva
+ * 15.859, la somma dei due. E' lo stesso scarto dei cicli WHOOP: la giornata
+ * comincia col sonno, non a mezzanotte.
+ *
+ * Il punto di mezzo risolve entrambi i casi senza regole speciali: un record
+ * lungo un giorno cade nella giornata che copre davvero, uno breve del
+ * telefono resta dov'e' — mezzogiorno di un record di trenta secondi e'
+ * ancora mezzogiorno.
+ */
+function giornoDelRecord(x: { startDate: string; endDate?: string; sourceBundleId: string }): string {
+  const a = new Date(x.startDate).getTime()
+  const b = x.endDate ? new Date(x.endDate).getTime() : a
+
+  // Chi ha scritto il record, non quanto vale.
+  //
+  // Il WHOOP tiene UN totale per giornata e lo marca quando quella giornata
+  // e' cominciata per lui: l'addormentamento. Segnato di sera, appartiene al
+  // giorno dopo — la stessa regola dei suoi cicli. Prima decidevo in base al
+  // valore (sopra i mille passi lo trattavo da totale): il totale di OGGI, che
+  // a meta' pomeriggio vale poche centinaia, finiva incollato a ieri sera.
+  if (/whoop/i.test(x.sourceBundleId)) {
+    const d = new Date(a)
+    if (d.getHours() >= 18) d.setDate(d.getDate() + 1)
+    return giornoLocale(d.toISOString())
+  }
+
+  // Gli altri scrivono tanti record brevi all'ora vera: vale il punto di mezzo,
+  // che per un record di trenta secondi e' il momento stesso.
+  return giornoLocale(new Date(a + (b - a) / 2).toISOString())
+}
+
+export async function leggiPassi(daISO: string, aISO: string, sorgente?: string, traccia?: TracciaLettura): Promise<GiornoPassi[]> {
   const h = await health()
   if (!h) return []
   const inizio = new Date(daISO + 'T00:00:00')
   const fine = new Date(aISO + 'T23:59:59')
-
-  /**
-   * A che giornata appartiene un record: quella dove sta il grosso della sua
-   * durata, cioe' il suo punto di mezzo.
-   *
-   * Serve perche' il WHOOP marca il totale del giorno con l'ora in cui e'
-   * COMINCIATA la sua giornata fisiologica, cioe' quando vai a dormire. Nei
-   * dati veri:
-   *   inizio 30/07 01:57 → 7.085 passi = il 30 luglio
-   *   inizio 30/07 23:57 → 8.774 passi = il 31 luglio
-   * Guardando l'inizio, gli 8.774 del 31 finivano sul 30 — che infatti faceva
-   * 15.859, la somma dei due. E' lo stesso scarto dei cicli WHOOP: la giornata
-   * comincia col sonno, non a mezzanotte.
-   *
-   * Il punto di mezzo risolve entrambi i casi senza regole speciali: un record
-   * lungo un giorno cade nella giornata che copre davvero, uno breve del
-   * telefono resta dov'e' — mezzogiorno di un record di trenta secondi e'
-   * ancora mezzogiorno.
-   */
-  const giornoDelRecord = (x: { startDate: string; endDate?: string; value: number; sourceBundleId: string }): string => {
-    const a = new Date(x.startDate).getTime()
-    const b = x.endDate ? new Date(x.endDate).getTime() : a
-
-    // Chi ha scritto il record, non quanto vale.
-    //
-    // Il WHOOP tiene UN totale per giornata e lo marca quando quella giornata
-    // e' cominciata per lui: l'addormentamento. Segnato di sera, appartiene al
-    // giorno dopo — la stessa regola dei suoi cicli. Prima decidevo in base al
-    // valore (sopra i mille passi lo trattavo da totale): il totale di OGGI, che
-    // a meta' pomeriggio vale poche centinaia, finiva incollato a ieri sera.
-    if (/whoop/i.test(x.sourceBundleId)) {
-      const d = new Date(a)
-      if (d.getHours() >= 18) d.setDate(d.getDate() + 1)
-      return giornoLocale(d.toISOString())
-    }
-
-    // Gli altri scrivono tanti record brevi all'ora vera: vale il punto di mezzo,
-    // che per un record di trenta secondi e' il momento stesso.
-    return giornoLocale(new Date(a + (b - a) / 2).toISOString())
-  }
 
   if (h.queryRecords) {
     try {
@@ -324,6 +324,7 @@ export async function leggiPassi(daISO: string, aISO: string, sorgente?: string)
         per.set(g, perGiorno)
       }
 
+      if (traccia) traccia.perGiorno = per
       const oggi = giornoLocale(new Date().toISOString())
       const valore = (g: string) => scegliSorgente(per.get(g), g === oggi, sorgente)
 
@@ -339,7 +340,11 @@ export async function leggiPassi(daISO: string, aISO: string, sorgente?: string)
         }
         return out
       }
-    } catch { /* niente record: si prova l'aggregato qui sotto */ }
+    } catch (e) {
+      // Niente record: si prova l'aggregato qui sotto. Ma il motivo si tiene:
+      // ingoiato, un guasto sembrava un ritardo del WHOOP.
+      if (traccia) traccia.errore = (e as Error)?.message ?? 'record non letti'
+    }
   }
 
   // Ripiego, se nessun giorno ha risposto: una sola domanda su tutto il periodo.
@@ -356,12 +361,31 @@ export async function leggiPassi(daISO: string, aISO: string, sorgente?: string)
       // sommati fanno un numero che non esiste da nessuna parte.
       ...(sorgente ? { dataOrigins: [sorgente] } : {}),
     }), 15_000, 'La lettura dei passi non ha risposto.')
+    if (traccia && r.aggregatedData?.some((x) => x.value > 0)) traccia.ripiego = true
     // Ripiego, usato solo se i record non arrivano. La data si legge comunque
     // in ora locale: in UTC ogni giornata finiva scritta un giorno indietro.
     return (r.aggregatedData ?? [])
       .map((x) => ({ date: giornoLocale(x.startDate), passi: Math.round(x.value) }))
       .filter((x) => x.passi > 0)
   }
+}
+
+/** Ieri, in ora locale. */
+function giornoPrima(): string {
+  const d = new Date()
+  return giornoLocale(new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1, 12).toISOString())
+}
+
+/** Quello che una lettura ha trovato su ieri, sorgente per sorgente. */
+function riassunto(t: TracciaLettura) {
+  const ieri = giornoPrima()
+  let whoop: number | null = null, telefono: number | null = null
+  for (const [k, v] of t.perGiorno?.get(ieri) ?? []) {
+    if (v <= 0) continue
+    if (/whoop/i.test(k)) whoop = Math.round((whoop ?? 0) + v)
+    else telefono = Math.max(telefono ?? 0, Math.round(v))
+  }
+  return { ieri, whoop, telefono, ...(t.ripiego ? { ripiego: true } : {}), ...(t.errore ? { errore: t.errore } : {}) }
 }
 
 /**
@@ -373,7 +397,13 @@ export async function leggiPassi(daISO: string, aISO: string, sorgente?: string)
  * posto: e' setHabitValue a difenderlo, non questa funzione.
  */
 export async function sincronizzaPassi(giorni = 7): Promise<number> {
-  if (!(await permessoPassiConcesso())) return 0
+  const st = await statoPassi()
+  if (st.stato !== 'collegato') {
+    // Nel browser o prima del collegamento non c'e' niente da annotare; se
+    // invece Health Connect non risponde, si'.
+    if (st.stato === 'assente') annotaLettura({ ieri: giornoPrima(), whoop: null, telefono: null, errore: st.motivo })
+    return 0
+  }
   const { setHabitValue, STEPS, ensureHabits } = await import('../db/habits')
   const { todayLocal, shiftDate } = await import('./date')
   const { getUser } = await import('../db/repo')
@@ -381,7 +411,14 @@ export async function sincronizzaPassi(giorni = 7): Promise<number> {
   const da = shiftDate(a, -(giorni - 1))
   // La sorgente scelta nel profilo, se c'e': altrimenti tutte sommate.
   const sorgente = (await getUser())?.passiSorgente
-  const righe = await leggiPassi(da, a, sorgente)
+  const traccia: TracciaLettura = {}
+  let righe: GiornoPassi[]
+  try { righe = await leggiPassi(da, a, sorgente, traccia) }
+  catch (e) {
+    annotaLettura({ ieri: giornoPrima(), whoop: null, telefono: null, errore: (e as Error)?.message ?? 'lettura non riuscita' })
+    throw e
+  }
+  annotaLettura(riassunto(traccia))
   if (!righe.length) return 0
   await ensureHabits()
   const { getHabitValue } = await import('../db/habits')
@@ -446,7 +483,9 @@ export async function diagnosticaPassi(giorni = 3): Promise<string> {
   if (!h) return 'Plugin non disponibile.'
   const righe: string[] = []
   const oggi = new Date()
-  const da = new Date(oggi.getFullYear(), oggi.getMonth(), oggi.getDate() - (giorni - 1), 0, 0, 0, 0)
+  // Un giorno in piu' all'indietro: il WHOOP segna la giornata all'ora in cui
+  // ti addormenti, che spesso e' la sera prima.
+  const da = new Date(oggi.getFullYear(), oggi.getMonth(), oggi.getDate() - giorni, 0, 0, 0, 0)
   const a = new Date(oggi.getFullYear(), oggi.getMonth(), oggi.getDate() + 1, 0, 0, 0, 0)
 
   righe.push(`fuso locale: UTC${-new Date().getTimezoneOffset() / 60 >= 0 ? '+' : ''}${-new Date().getTimezoneOffset() / 60}`)
@@ -455,11 +494,30 @@ export async function diagnosticaPassi(giorni = 3): Promise<string> {
   try {
     const r = await conTempo(h.queryRecords({ startDate: da.toISOString(), endDate: a.toISOString(), dataType: 'steps' }), 20_000, 'record: nessuna risposta')
     const rec = r.records ?? []
-    righe.push(`record: ${rec.length}`)
-    for (const x of rec.slice(0, 12)) {
-      righe.push(`  ${x.startDate} → ${x.endDate ?? '(fine assente)'} = ${x.value} [${x.sourceBundleId}]`)
+    righe.push(`record: ${rec.length}${rec.length >= 1000 ? ' (tetto raggiunto: i più recenti possono mancare)' : ''}`)
+    // Prima il WHOOP, tutto: e' quello che si cerca, e in coda a duecento
+    // righe del telefono non si vedeva mai.
+    const riga = (x: typeof rec[number]) => `  ${x.startDate} → ${x.endDate ?? '(fine assente)'} = ${x.value} [${x.sourceBundleId}]`
+    const w = rec.filter((x) => /whoop/i.test(x.sourceBundleId))
+    righe.push(`WHOOP: ${w.length ? `${w.length} righe` : 'nessuna riga'}`)
+    for (const x of w) righe.push(`${riga(x)} → giorno ${giornoDelRecord(x)}`)
+    const tot = new Map<string, Map<string, number>>()
+    for (const x of rec) {
+      const g = giornoDelRecord(x)
+      const m = tot.get(g) ?? new Map<string, number>()
+      m.set(x.sourceBundleId, (m.get(x.sourceBundleId) ?? 0) + (x.value || 0))
+      tot.set(g, m)
     }
-    if (rec.length > 12) righe.push(`  …e altri ${rec.length - 12}`)
+    righe.push('totale per giorno e per app:')
+    for (let i = 0; i < giorni; i++) {
+      const g = giornoLocale(new Date(oggi.getFullYear(), oggi.getMonth(), oggi.getDate() - i, 12).toISOString())
+      const m = tot.get(g)
+      righe.push(`  ${g}: ${m ? [...m].sort((p, q) => q[1] - p[1]).map(([k, v]) => `${nomeSorgente(k)} ${Math.round(v)}`).join(' · ') : 'niente'}`)
+    }
+    const altri = rec.filter((x) => !/whoop/i.test(x.sourceBundleId))
+    righe.push('prime righe delle altre app:')
+    for (const x of altri.slice(0, 4)) righe.push(riga(x))
+    if (altri.length > 4) righe.push(`  …e altri ${altri.length - 4}`)
   } catch (e) { righe.push(`record: ${(e as Error)?.message}`) }
 
   // Lo stesso giorno, chiesto all'aggregato: se i due numeri non combaciano,
@@ -474,6 +532,11 @@ export async function diagnosticaPassi(giorni = 3): Promise<string> {
       const dettaglio = (r.aggregatedData ?? []).map((x) => `${x.startDate}→${x.endDate}=${Math.round(x.value)}`).join(' | ')
       righe.push(`agg ${giornoLocale(g0.toISOString())}: ${dettaglio || 'vuoto'}`)
     } catch (e) { righe.push(`agg ${giornoLocale(g0.toISOString())}: ${(e as Error)?.message}`) }
+  }
+  const reg = registroPassi()
+  if (reg.length) {
+    righe.push('registro letture:')
+    for (const l of reg) righe.push(`  ${quandoLettura(l)} | ${cosaLettura(l)}`)
   }
   return righe.join('\n')
 }
