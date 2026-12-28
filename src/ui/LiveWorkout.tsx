@@ -24,6 +24,8 @@ import { useWakeLock } from '../util/wakeLock'
 import { Info } from './anim'
 import { CardioBlock } from './CardioBlock'
 import { ExercisePicker } from './ExercisePicker'
+import { FoglioRir, PASSO_KG, RigaKg, StrisciaReps } from './CampiSerie'
+import { RigaFastidio, TastoFastidio } from './Fastidio'
 import { fmtRest } from '../util/format'
 import type { ExerciseEntry, SetEntry } from '../db/schema'
 import { Nome } from './SegnoPiano'
@@ -255,7 +257,7 @@ function VoiceButton({ onFill }: { onFill: (f: VoiceSet) => void }) {
   // capisce dall'icona. Lo spazio liberato resta libero per i tasti nuovi.
   return (
     <>
-      <button className={listening ? 'sel' : 'ghost'} style={{ flex: '0 0 auto', padding: '10px 12px' }}
+      <button className={listening ? 'sel tasto-s' : 'ghost tasto-s'}
         onClick={toggle} aria-label={listening ? 'Sto ascoltando, tocca per fermare' : 'Detta la serie'}>
         {listening ? '●' : '🎤'}
       </button>
@@ -268,26 +270,6 @@ function VoiceButton({ onFill }: { onFill: (f: VoiceSet) => void }) {
         </p>
       )}
     </>
-  )
-}
-
-// Card numerica grande: input scrivibile a mano + tasti − / ＋.
-// `hint` chiarisce cosa vuol dire lasciare il campo vuoto (es. RIR vuoto = 0 = a esaurimento).
-function StepCard({ label, value, onSet, onStep, placeholder = '—', info }: {
-  label: string; value: string; onSet: (v: string) => void; onStep: (dir: number) => void
-  placeholder?: string; info?: string
-}) {
-  return (
-    <div className="card" style={{ flex: 1, minWidth: 0, padding: '6px 6px 8px', textAlign: 'center' }}>
-      <input inputMode="decimal" value={value} placeholder={placeholder} onChange={(e) => onSet(e.target.value)}
-        style={{ width: '100%', fontFamily: 'var(--f-numeri)', fontSize: 30, fontWeight: 600, textAlign: 'center', fontVariantNumeric: 'tabular-nums', padding: '2px 0', background: 'transparent', border: '1px solid transparent' }} />
-      {/* La spiegazione sta in un tooltip inline: aggiungere una riga alzerebbe solo questa card. */}
-      <div className="muted" style={{ fontSize: 11, marginTop: 0 }}>{label}{info && <Info text={info} />}</div>
-      <div className="row" style={{ gap: 5, marginTop: 6 }}>
-        <button style={{ flex: 1, padding: '6px 0', fontSize: 18 }} onClick={() => onStep(-1)}>−</button>
-        <button style={{ flex: 1, padding: '6px 0', fontSize: 18 }} onClick={() => onStep(1)}>＋</button>
-      </div>
-    </div>
   )
 }
 
@@ -332,12 +314,36 @@ function baseScarico(sets: SetEntry[], ultima: SetEntry | null, campo: string): 
 function TastoScarico({ base, onSet }: { base: number | null; onSet: (kg: string) => void }) {
   if (base == null) return null
   return (
-    <button className="ghost" style={{ flex: '0 0 auto', whiteSpace: 'nowrap' }}
+    <button className="ghost tasto-s"
       onClick={() => onSet(String(scarico(base)))}
       aria-label={`Back off: -20% da ${base} kg`}>
-      −20% <span className="muted" style={{ fontSize: 10 }}>da {base}</span>
+      −20%<small>da {kg(base)}</small>
     </button>
   )
+}
+
+/** Il RIR: non si usa quasi mai, quindi e' un tastino e non un riquadro. */
+function TastoRir({ valore, onSet }: { valore: number | null; onSet: (v: number | null) => void }) {
+  const [aperto, setAperto] = useState(false)
+  return (
+    <>
+      <button className={valore != null ? 'sel tasto-s' : 'ghost tasto-s'} onClick={() => setAperto(true)}>RIR{valore != null ? ` ${valore}` : ''}</button>
+      {aperto && <FoglioRir valore={valore} onSet={onSet} onClose={() => setAperto(false)} />}
+    </>
+  )
+}
+
+/**
+ * Da che numeri parte la serie numero `n` (contando da 0): quella di pari numero
+ * della volta scorsa. Se la volta scorsa il carico non cambiava rispetto alla
+ * serie prima, vale quello di OGGI: se sei salito di 2,5, alla seconda non devi
+ * rimetterli. Null = la volta scorsa quella serie non c'era.
+ */
+function partenza(scorsa: SetEntry[], n: number, pesoDiOggi: number | null): { peso: number; reps: number } | null {
+  const s = scorsa[n]
+  if (!s) return null
+  const uguale = n > 0 && scorsa[n - 1].weight === s.weight
+  return { peso: uguale && pesoDiOggi != null ? pesoDiOggi : s.weight, reps: s.reps }
 }
 
 /** Data breve "22 lug" — nello storico la colonna deve restare stretta e su una riga. */
@@ -697,7 +703,8 @@ function EntryCard({ entry, name, settings, inclinazione, foto, sessionId, restS
   onLogged: (sec: number, exerciseId: string, setId?: string) => void; onPrev?: () => void; onNext?: () => void
   onGroup?: () => void
 }) {
-  const sets = useLiveQuery(() => setsOf(entry.id), [entry.id]) ?? []
+  const lette = useLiveQuery(() => setsOf(entry.id), [entry.id])
+  const sets = lette ?? []
   const [w, setW] = useState('')
   const [r, setR] = useState('')
   const [rir, setRir] = useState<number | null>(null)
@@ -729,14 +736,18 @@ function EntryCard({ entry, name, settings, inclinazione, foto, sessionId, restS
   const daFare = prevSets[fatte] ?? prevSets[prevSets.length - 1] ?? hint
 
   useEffect(() => {
-    if (prefilled.current || !prevPronti) return
-    if (daFare) { setW(String(daFare.weight)); setR(String(daFare.reps)); prefilled.current = true }
-  }, [daFare, prevPronti])
+    // Anche le serie di oggi devono essere arrivate: senza, rientrando a meta'
+    // esercizio la seconda serie partirebbe coi numeri della prima.
+    if (prefilled.current || !prevPronti || !lette) return
+    // Rientrando a meta' esercizio: come se non fossi mai uscito.
+    const ultimaOggi = [...lette].reverse().find((s) => !s.isWarmup)
+    const da = partenza(prevSets, fatte, ultimaOggi?.weight ?? null)
+      ?? (ultimaOggi ? { peso: ultimaOggi.weight, reps: ultimaOggi.reps } : daFare && { peso: daFare.weight, reps: daFare.reps })
+    if (da) { setW(String(da.peso)); setR(String(da.reps)); prefilled.current = true }
+  }, [daFare, prevPronti, lette]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const canAdd = parseNum(w, { min: 0 }) != null && parseNum(r, { min: 1, int: true }) != null
-  const stepKg = (d: number) => setW((v) => String(Math.max(0, +(((v === '' ? 0 : +v) + d * 2.5)).toFixed(2))))
-  const stepRep = (d: number) => setR((v) => String(Math.max(1, (v === '' ? 0 : +v) + d)))
-  const stepRir = (d: number) => setRir((v) => d > 0 ? (v == null ? 0 : Math.min(6, v + 1)) : (v == null || v <= 0 ? null : v - 1))
+  const stepKg = (d: number) => setW((v) => String(Math.max(0, +((parseNum(v, { min: 0 }) ?? 0) + d * PASSO_KG).toFixed(2))))
 
   function fillFromVoice(f: VoiceSet) {
     if (f.weight != null) setW(String(f.weight))
@@ -755,6 +766,8 @@ function EntryCard({ entry, name, settings, inclinazione, foto, sessionId, restS
       const id = await addSet(entry.id, { weight: wn, reps: rn, rir: rirToSave, isWarmup: warmup, restSec: warmup ? undefined : restSec })
       setGuasto(null)
       setRir(null); setWarmup(false)
+      const dopo = warmup ? null : partenza(prevSets, fatte + 1, wn)
+      if (dopo) { setW(String(dopo.peso)); setR(String(dopo.reps)) }
       if (!warmup) onLogged(restSec, entry.exerciseId, id)
     } catch (e) {
       // Kg e reps restano dove sono: ritocchi il tasto e basta.
@@ -791,9 +804,10 @@ function EntryCard({ entry, name, settings, inclinazione, foto, sessionId, restS
         isFirst={isFirst} isLast={isLast} onGroup={onGroup}
         storicoAperto={storico.aperto} onStorico={storico.cambia} />
       {storico.aperto && <HistoryPanel history={storico.righe} />}
+      <RigaFastidio entry={entry} />
 
       {/* Tabella set */}
-      <div className="card" style={{ padding: '4px 12px 8px' }}>
+      <div className="card" style={{ padding: '4px 12px 8px', margin: 0 }}>
         <div style={SROW_TESTA}>
           <span>Set</span><span>Prec.</span><span>Kg</span><span>Reps</span><span />
         </div>
@@ -814,24 +828,20 @@ function EntryCard({ entry, name, settings, inclinazione, foto, sessionId, restS
         </div>
       </div>
 
-      {/* Card numeriche grandi: scrivibili + tasti */}
-      <div className="row" style={{ gap: 8, alignItems: 'stretch' }}>
-        <StepCard label="kg" value={w} onSet={setW} onStep={stepKg} />
-        <StepCard label="reps" value={r} onSet={setR} onStep={stepRep} />
-        <StepCard label="RIR" value={rir == null ? '' : String(rir)} onStep={stepRir}
-          placeholder="0" info="RIR = ripetizioni che ti restavano nel serbatoio. Se lo lasci vuoto vale 0, cioè serie portata a esaurimento."
-          onSet={(v) => { const n = parseNum(v, { min: 0, max: 10, int: true }); setRir(v.trim() === '' ? null : (n ?? rir)) }} />
-      </div>
+      {/* I kg coi tasti grandi, le reps a striscia: un tocco e fatto. */}
+      <RigaKg valore={w} onSet={setW} onPasso={stepKg} scorsa={daFare?.weight ?? null} warmup={warmup} />
+      <StrisciaReps valore={r} onSet={setR} scorsa={daFare?.reps ?? null} />
 
       {/* Barra recupero (sotto le card, come nel mockup) */}
       {restNode}
 
-      {/* Riscaldamento · back off · voce. Tasti piccoli in fila: il resto della
-          riga resta libero per quello che verra' dopo. */}
+      {/* Riscaldamento · back off · voce · RIR, e a destra il fastidio. */}
       <div className="row" style={{ gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-        <button className={warmup ? 'sel' : 'ghost'} style={{ flex: '0 0 auto' }} onClick={() => setWarmup((v) => !v)}>Risc.</button>
+        <button className={warmup ? 'sel tasto-s' : 'ghost tasto-s'} onClick={() => setWarmup((v) => !v)}>Risc.</button>
         <TastoScarico base={baseScarico(sets, daFare, w)} onSet={setW} />
         <VoiceButton onFill={fillFromVoice} />
+        <TastoRir valore={rir} onSet={setRir} />
+        <TastoFastidio entry={entry} name={name} onNext={onNext} />
       </div>
 
       {guasto && <AvvisoSerie testo={guasto} />}
@@ -962,6 +972,7 @@ function GroupExercise({ entry, name, settings, inclinazione, foto, values, onCh
           isFirst={isFirst} isLast={isLast} nelGruppo onUngroup={onUngroup}
           storicoAperto={storico.aperto} onStorico={storico.cambia} />
       </div>
+      <RigaFastidio entry={entry} />
 
       {sets.length > 0 && (
         <div style={{ marginTop: 6 }}>
@@ -979,12 +990,7 @@ function GroupExercise({ entry, name, settings, inclinazione, foto, values, onCh
 
       <div className="row" style={{ gap: 6, marginTop: 8 }}>
         <div style={{ flex: 1 }}>
-          {/* Nel superset lo spazio e' quello che e': il tasto sta appeso
-              all'etichetta del kg, non aggiunge una riga al giro. */}
-          <div className="row spread" style={{ alignItems: 'baseline', gap: 4 }}>
-            <label className="fl" style={{ margin: 0 }}>kg</label>
-            <TastoScarico base={baseScarico(sets, prev, values.w)} onSet={(kg) => onChange({ ...values, w: kg })} />
-          </div>
+          <label className="fl">kg</label>
           <input inputMode="decimal" value={values.w} onChange={(e) => onChange({ ...values, w: e.target.value })}
             style={{ textAlign: 'center', fontFamily: 'var(--f-numeri)', fontSize: 22, fontWeight: 600, padding: '6px 4px', fontVariantNumeric: 'tabular-nums' }} />
         </div>
@@ -993,15 +999,12 @@ function GroupExercise({ entry, name, settings, inclinazione, foto, values, onCh
           <input inputMode="numeric" value={values.r} onChange={(e) => onChange({ ...values, r: e.target.value })}
             style={{ textAlign: 'center', fontFamily: 'var(--f-numeri)', fontSize: 22, fontWeight: 600, padding: '6px 4px', fontVariantNumeric: 'tabular-nums' }} />
         </div>
-        <div style={{ flex: 1 }}>
-          <label className="fl">RIR</label>
-          <input inputMode="numeric" value={values.rir == null ? '' : String(values.rir)} placeholder="0"
-            onChange={(e) => {
-              const n = parseNum(e.target.value, { min: 0, max: 10, int: true })
-              onChange({ ...values, rir: e.target.value.trim() === '' ? null : (n ?? values.rir) })
-            }}
-            style={{ textAlign: 'center', fontFamily: 'var(--f-numeri)', fontSize: 22, fontWeight: 600, padding: '6px 4px', fontVariantNumeric: 'tabular-nums' }} />
-        </div>
+      </div>
+      {/* Nel giro kg e reps si scrivono: due strisce non ci stanno. I tastini sono gli stessi. */}
+      <div className="row" style={{ gap: 6, marginTop: 8 }}>
+        <TastoScarico base={baseScarico(sets, prev, values.w)} onSet={(kg) => onChange({ ...values, w: kg })} />
+        <TastoRir valore={values.rir} onSet={(rir) => onChange({ ...values, rir })} />
+        <TastoFastidio entry={entry} name={name} />
       </div>
     </div>
   )

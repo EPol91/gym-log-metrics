@@ -11,7 +11,7 @@ export function UndoToast() {
   return createPortal(
     <div style={{
       position: 'fixed', left: '50%', transform: 'translateX(-50%)',
-      bottom: 'calc(76px + env(safe-area-inset-bottom, 0px))', zIndex: 1100,
+      ...(action.alto ? { top: 'calc(8px + env(safe-area-inset-top, 0px))' } : { bottom: 'calc(76px + env(safe-area-inset-bottom, 0px))' }), zIndex: 1100,
       width: 'min(480px, calc(100% - 24px))',
       background: 'var(--surface-2)', border: '1px solid var(--line)', borderRadius: 12,
       padding: '10px 12px', display: 'flex', alignItems: 'center', gap: 10,
@@ -20,7 +20,7 @@ export function UndoToast() {
       <span className="small" style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
         {action.label}
       </span>
-      {action.run && <button className="chip on" style={{ flex: 'none' }} onClick={() => runUndo()}>Annulla</button>}
+      {action.run && <button className="chip on" style={{ flex: 'none' }} onClick={() => runUndo()}>{action.tasto ?? 'Annulla'}</button>}
       <button className="ghost small" style={{ flex: 'none', padding: '4px 8px' }} onClick={clearUndo}>✕</button>
     </div>,
     document.body,

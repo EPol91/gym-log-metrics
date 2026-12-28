@@ -7,7 +7,7 @@ import { bestE1rm } from '../metrics/metrics'
 import { snapshotAndDelete, type Trash } from './trash'
 import { annota, conferma } from './serieInSospeso'
 import type {
-  WorkoutSession, WorkoutType, ExerciseEntry, SetEntry, Exercise,
+  WorkoutSession, WorkoutType, ExerciseEntry, Fastidio, SetEntry, Exercise,
   ReadinessCheck, MuscleGroup, TrainingPhase, Phase, Unit, WorkoutTemplate,
   CardioSession, CardioMethod, CardioType, KcalMethod, NutritionContext, NutritionDayType, NutritionStatus,
   ActivityLevel, BmrFormula, CoachBlock, OrariUtente, TagNota } from './schema'
@@ -556,6 +556,45 @@ export async function sostituisciEsercizio(entryId: string, nuovoId: string): Pr
       updatedAt: nowISO(),
     })
   })
+}
+
+/** Segna (o toglie, con null) il fastidio sull'esercizio che stai facendo in questa voce. */
+export async function setFastidio(entryId: string, f: Fastidio | null): Promise<void> {
+  await db.transaction('rw', db.exerciseEntries, async () => {
+    const e = await db.exerciseEntries.get(entryId)
+    if (!e) throw new Error('Esercizio non trovato.')
+    const resto = (e.fastidi ?? []).filter((x) => x.exerciseId !== (f?.exerciseId ?? e.exerciseId))
+    const fastidi = f ? [...resto, f] : resto
+    await db.exerciseEntries.update(entryId, { fastidi: fastidi.length ? fastidi : undefined, updatedAt: nowISO() })
+  })
+}
+
+/** Dopo quante volte senza segnarlo un fastidio smette di comparire sopra l'esercizio. */
+const VOLTE_FASTIDIO = 3
+
+/**
+ * L'ultimo fastidio su questo esercizio, se e' delle ultime tre volte che l'hai
+ * fatto prima di questa seduta. Piu' vecchio e' acqua passata.
+ */
+export async function fastidioScorso(exerciseId: string, sessionId: string): Promise<(Fastidio & { date: string }) | null> {
+  const qui = await db.sessions.get(sessionId)
+  if (!qui) return null
+  const voci = await db.exerciseEntries.filter((e) => e.exerciseId === exerciseId || !!e.fastidi?.some((f) => f.exerciseId === exerciseId)).toArray()
+  const sedute = new Map((await db.sessions.bulkGet([...new Set(voci.map((e) => e.sessionId))])).filter((s) => !!s).map((s) => [s.id, s]))
+  const volte = [...sedute.values()].filter((s) => s.id !== sessionId && s.startedAt < qui.startedAt)
+    .sort((a, b) => b.startedAt.localeCompare(a.startedAt)).slice(0, VOLTE_FASTIDIO)
+  for (const s of volte) {
+    const f = voci.filter((e) => e.sessionId === s.id).flatMap((e) => e.fastidi ?? []).find((x) => x.exerciseId === exerciseId)
+    if (f) return { ...f, date: s.date }
+  }
+  return null
+}
+
+/** I punti gia' segnati, dal piu' recente: di solito e' sempre lo stesso. */
+export async function puntiFastidio(): Promise<string[]> {
+  const voci = await db.exerciseEntries.filter((e) => !!e.fastidi?.length).toArray()
+  voci.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+  return [...new Set(voci.flatMap((e) => (e.fastidi ?? []).map((f) => f.dove)))].slice(0, 4)
 }
 
 /**

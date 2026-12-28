@@ -14,6 +14,7 @@ import { parseNum } from '../util/validate'
 import { confrontoSeduta, nomeScheda, codiceScheda } from '../scores/confronto'
 import { restingHrFromWhoop } from '../db/whoop'
 import { ExercisePicker } from './ExercisePicker'
+import { FastidioSegnato } from './Fastidio'
 import type { SetEntry, WorkoutType } from '../db/schema'
 import { segno } from '../rs/fonte'
 
@@ -82,7 +83,7 @@ async function load(sessionId: string) {
   for (const e of entries) {
     const sets = await db.sets.where({ entryId: e.id }).sortBy('order')
     allSets = allSets.concat(sets)
-    items.push({ entryId: e.id, name: exNames.get(e.exerciseId) ?? '—', sets })
+    items.push({ entryId: e.id, name: exNames.get(e.exerciseId) ?? '—', sets, fastidi: e.fastidi ?? [] })
   }
   // Da quale scheda viene: e' il nome vero della seduta, e decide anche il
   // colore nel calendario. "Pull" e' il tipo, non come si chiama.
@@ -238,6 +239,7 @@ export function SessionDetail({ sessionId, onBack, onReopen }: {
                   ))}
                 </div>
               )}
+              {it.fastidi.map((f) => <FastidioSegnato key={f.exerciseId} f={f} />)}
             </div>
           )
         })}

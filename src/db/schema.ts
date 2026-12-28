@@ -456,7 +456,18 @@ export interface ExerciseEntry extends BaseRecord {
    * cambia; la prescrizione del coach resta quella dell'originale.
    */
   alPostoDi?: ID
+  /** I fastidi segnati in questa seduta: uno per esercizio (vedi `Fastidio`). */
+  fastidi?: Fastidio[]
 }
+
+/** Cosa hai dovuto fare, non quanto fa male. Si salva la parola: chi legge il backup la capisce senza dizionario. */
+export type LivelloFastidio = 'lo sento' | 'mi limita' | 'mi ferma'
+
+/**
+ * Un fastidio su un esercizio. Porta con se' l'esercizio: se dopo lo
+ * sostituisci, il fastidio resta di quello che te l'ha dato, non del nuovo.
+ */
+export interface Fastidio { exerciseId: ID; livello: LivelloFastidio; dove: string }
 
 /** Una serie. RPE opzionale (fallback su e1RM). PR è derivato → NON salvato qui, calcolato. */
 export interface SetEntry extends BaseRecord {
