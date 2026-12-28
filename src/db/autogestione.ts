@@ -12,7 +12,7 @@ import { LOCAL_USER_ID } from './seed'
 import { targetsAl } from './targetStorico'
 import { tagAuto, autoAttivi } from './noteCorpo'
 import { PASSI_AL_MINUTO } from '../rs/passiEquivalenti'
-import type { CardioType } from './schema'
+import type { CardioType, LivelloFastidio } from './schema'
 import { todayLocal } from '../util/date'
 
 const INVII = 'autog-invii'
@@ -85,18 +85,25 @@ export interface GiornoRiepilogo {
   /** il cardio del giorno per tipo, con i passi equivalenti per RS (stessa regola della scheda RS) */
   cardio?: { tipo: string; minuti: number; passi: number }[]
   passiEquivalenti?: number
+  /** gli esercizi con almeno una serie di lavoro: dicono quando un fastidio NON c'era */
+  esercizi?: string[]
+  fastidi?: { esercizio: string; livello: LivelloFastidio; dove: string }[]
 }
 
 export async function riepilogoGiorni(): Promise<GiornoRiepilogo[]> {
   const U = LOCAL_USER_ID
   const tieni = <T extends { userId: string; deleted?: boolean; date: string }>(r: T[]) => r.filter((x) => x.userId === U && !x.deleted && x.date >= DAL)
-  const [misure, nutri, tipi, abitudini, whoop, cardio] = await Promise.all([
+  const [misure, nutri, tipi, abitudini, whoop, cardio, sedute, voci, serie, esercizi] = await Promise.all([
     db.bodyMeasurements.where('userId').equals(U).toArray(),
     db.nutrition.where('userId').equals(U).toArray(),
     db.dayTypes.where('userId').equals(U).toArray(),
     db.habitEntries.where('userId').equals(U).toArray(),
     db.whoopDays.where('userId').equals(U).toArray(),
     db.cardio.where('userId').equals(U).toArray(),
+    db.sessions.where('userId').equals(U).toArray(),
+    db.exerciseEntries.where('userId').equals(U).toArray(),
+    db.sets.where('userId').equals(U).toArray(),
+    db.exercises.where('userId').equals(U).toArray(),
   ])
   const giorni = new Map<string, GiornoRiepilogo>()
   const g = (data: string) => { let x = giorni.get(data); if (!x) { x = { data }; giorni.set(data, x) } return x }
@@ -140,6 +147,22 @@ export async function riepilogoGiorni(): Promise<GiornoRiepilogo[]> {
     const x = g(data)
     x.cardio = [...m].map(([tipo, minuti]) => ({ tipo, minuti: Math.round(minuti), passi: Math.round(minuti * (PASSI_AL_MINUTO[tipo as CardioType] ?? 0)) }))
     x.passiEquivalenti = x.cardio.reduce((s, v) => s + v.passi, 0)
+  }
+
+  // I fastidi segnati nelle sedute, con gli esercizi fatti quel giorno: il Cockpit
+  // avvisa se ti limitano, ti fermano o si ripetono.
+  const giornoDi = new Map(tieni(sedute).map((s) => [s.id, s.date]))
+  const nomeDi = new Map(esercizi.map((e) => [e.id, e.name]))
+  const conSerie = new Set(serie.filter((s) => !s.deleted && !s.isWarmup).map((s) => s.entryId))
+  for (const v of voci) {
+    const data = giornoDi.get(v.sessionId)
+    if (!data || v.deleted) continue
+    const fastidi = (v.fastidi ?? []).map((f) => ({ esercizio: nomeDi.get(f.exerciseId) ?? '?', livello: f.livello, dove: f.dove }))
+    const fatti = [...(conSerie.has(v.id) ? [nomeDi.get(v.exerciseId) ?? '?'] : []), ...fastidi.map((f) => f.esercizio)]
+    if (!fatti.length) continue
+    const x = g(data)
+    x.esercizi = [...new Set([...(x.esercizi ?? []), ...fatti])]
+    if (fastidi.length) x.fastidi = [...(x.fastidi ?? []), ...fastidi]
   }
 
   return [...giorni.values()].sort((a, b) => a.data.localeCompare(b.data))
