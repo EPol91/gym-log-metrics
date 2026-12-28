@@ -588,6 +588,8 @@ export function listDayTemplates() {
       // Le giornate del coach restano nell'ordine del protocollo (LOW ON, LOW
       // OFF, HIGH ON, HIGH OFF) invece di ballare secondo l'ultimo uso.
       const rsA = a.name.startsWith('🦠'), rsB = b.name.startsWith('🦠')
+      if (!!a.conservata !== !!b.conservata) return a.conservata ? 1 : -1
+      if (a.conservata && b.conservata) return ORDINE_RS.indexOf(a.name.replace('RS ·', '🦠')) - ORDINE_RS.indexOf(b.name.replace('RS ·', '🦠'))
       if (rsA !== rsB) return rsA ? 1 : -1
       if (rsA && rsB) return ORDINE_RS.indexOf(a.name) - ORDINE_RS.indexOf(b.name)
       return (b.lastUsedAt ?? '').localeCompare(a.lastUsedAt ?? '') || a.name.localeCompare(b.name, 'it')
@@ -659,7 +661,8 @@ export async function sincronizzaObiettivo(id: string): Promise<void> {
   // la tua versione l'hai corretta. Seguire i tuoi totali voleva dire che,
   // aggiornando il piano, bastava riaprire la giornata per tornare ai numeri
   // vecchi. La differenza fra te e lui la mostrano l'editor e il confronto.
-  if (tipo.name.startsWith('🦠')) return
+  // Lo stesso per le copie di RS tenute da parte: il loro obiettivo e' quello che era.
+  if (tipo.name.startsWith('🦠') || tipo.conservata) return
 
   const cibi = new Map((await db.foods.where('userId').equals(U).toArray()).map((f) => [f.id, f]))
   const tot = { kcal: 0, carbs: 0, protein: 0, fat: 0 }

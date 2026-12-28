@@ -306,7 +306,7 @@ async function nutritionLine(): Promise<CoachLine | null> {
   // 2) Calorie che vanno contro la fase.
   const fase = (await db.phases.where('userId').equals(U).toArray()).find((p) => !p.endDate)
   const tipi = await db.dayTypes.where('userId').equals(U).toArray()
-  const target = tipi.map((t) => t.targets.kcal).filter((k) => k > 0).sort((a, b) => a - b)
+  const target = tipi.filter((t) => !t.conservata).map((t) => t.targets.kcal).filter((k) => k > 0).sort((a, b) => a - b)
   if (fase && giorniPieni.length >= 2 && target.length) {
     const mediaKcal = giorniPieni.reduce((a, [, v]) => a + v.kcal, 0) / giorniPieni.length
     const minimo = target[0], massimo = target[target.length - 1]

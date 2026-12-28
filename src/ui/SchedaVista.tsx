@@ -14,6 +14,7 @@ import { fmtData } from '../util/format'
 import type { SetEntry } from '../db/schema'
 import { segno } from '../rs/fonte'
 import { codiceScheda } from '../scores/confronto'
+import { Nome } from './SegnoPiano'
 
 /** L'ultima volta che hai fatto un esercizio, in due parole. */
 async function ultimaVolta(exerciseId: string): Promise<{ data: string; sets: SetEntry[] } | null> {
@@ -61,7 +62,7 @@ export function SchedaVista({ templateId, onClose, onInizia }: {
           padding: '14px 16px', margin: '0 8px',
         }}>
         <div className="row spread" style={{ alignItems: 'center', marginBottom: 4 }}>
-          <strong style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{segno(scheda.name)}</strong>
+          <strong style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{scheda.fuoriPiano ? segno(scheda.name) : <Nome testo={scheda.name} />}</strong>
           <button className="ghost" style={{ width: 36, height: 36, padding: 0, display: 'grid', placeItems: 'center', flex: 'none' }} onClick={onClose}>✕</button>
         </div>
         <p className="muted small" style={{ margin: '0 0 10px' }}>
@@ -87,7 +88,7 @@ export function SchedaVista({ templateId, onClose, onInizia }: {
                 )}
               </div>
               {dalCoach.map((r, k) => (
-                <p key={k} className="small" style={{ margin: '3px 0 0 26px', color: 'var(--rs)' }}>{segno(r)}</p>
+                <p key={k} className="small" style={{ margin: '3px 0 0 26px', color: 'var(--rs)' }}>{scheda.fuoriPiano ? segno(r) : <Nome testo={r} />}</p>
               ))}
               {mie.length > 0 && (
                 <p className="muted small" style={{ margin: '3px 0 0 26px' }}>⚙ {mie.join(' · ')}</p>

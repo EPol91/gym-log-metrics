@@ -9,7 +9,8 @@ import { pushUndo } from '../util/undo'
 import { parseNum } from '../util/validate'
 import type { DiaryEntry } from '../db/diet'
 import { FoodPicker } from './FoodPicker'
-import { conEp, delPiano } from '../rs/fonte'
+import { delPiano } from '../rs/fonte'
+import { Nome } from './SegnoPiano'
 
 /**
  * Modifica di una riga-ricetta già nel diario.
@@ -97,7 +98,7 @@ export function RecipeEntrySheet({ entry, piano, onClose, onDelete }: {
                   : `Riga ${delPiano()}`}
               </span>
               <button className="chip" style={{ flex: 'none', borderColor: 'var(--rs)', color: 'var(--rs)' }}
-                onClick={() => setSostituendo(true)}>{conEp() ? '⇄' : '🦠'} Sostituisci</button>
+                onClick={() => setSostituendo(true)}><Nome testo="🦠 Sostituisci" /></button>
             </div>
           </div>
         ) : (

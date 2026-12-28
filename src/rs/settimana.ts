@@ -1,4 +1,4 @@
-// 🦠RS — il check per il coach.
+// 🦠RS — il check per il coach. Con EP, il tuo riepilogo della settimana.
 //
 // Copre le settimane da un feedback all'altro: una fino al 06.12.2026, due da li'
 // in poi (rs/feedback.ts). Si salva col numero della settimana che lo chiude.
@@ -33,17 +33,31 @@ export function giorniDellaSettimana(inizio: string, n: number): string[] {
   })
 }
 
+/** Vero se in quella domenica il piano e' tuo (EP): la settimana sta da sola, senza il giro del coach. */
+export type Tua = (domenica: string) => boolean
+const maiTua: Tua = () => false
+
 /** La settimana che chiude il check in cui cade la `n`: quella con la domenica del feedback. */
-export function chiudeCheck(inizio: string, n: number): number {
+export function chiudeCheck(inizio: string, n: number, tua: Tua = maiTua): number {
   // Il limite serve con la data d'inizio vuota: senza, girerebbe all'infinito.
-  for (let k = n; k < n + FEEDBACK_OGNI / 7; k++) if (nelGiro(giorniDellaSettimana(inizio, k)[6])) return k
+  for (let k = n; k < n + FEEDBACK_OGNI / 7; k++) {
+    const domenica = giorniDellaSettimana(inizio, k)[6]
+    // La prima settimana tua: se ce n'era una del coach rimasta a meta' giro, si chiude li'.
+    if (tua(domenica)) return k > n ? k - 1 : k
+    if (nelGiro(domenica)) return k
+  }
   return n
 }
 
 /** Le settimane coperte dal check che si chiude con la `n`. */
-export function settimaneDelCheck(inizio: string, n: number): number[] {
+export function settimaneDelCheck(inizio: string, n: number, tua: Tua = maiTua): number[] {
   const out = [n]
-  while (out[0] > 1 && !nelGiro(giorniDellaSettimana(inizio, out[0] - 1)[6])) out.unshift(out[0] - 1)
+  if (tua(giorniDellaSettimana(inizio, n)[6])) return out
+  while (out[0] > 1) {
+    const prima = giorniDellaSettimana(inizio, out[0] - 1)[6]
+    if (nelGiro(prima) || tua(prima)) break
+    out.unshift(out[0] - 1)
+  }
   return out
 }
 
@@ -66,8 +80,8 @@ const media = (v: number[]): number | null =>
   v.length ? Math.round((v.reduce((a, b) => a + b, 0) / v.length) * 10) / 10 : null
 
 /** I numeri del check che si chiude con la settimana `n`, letti dai tuoi dati. */
-export async function numeriSettimana(inizio: string, n: number): Promise<NumeriSettimana> {
-  const settimane = settimaneDelCheck(inizio, n)
+export async function numeriSettimana(inizio: string, n: number, tua: Tua = maiTua): Promise<NumeriSettimana> {
+  const settimane = settimaneDelCheck(inizio, n, tua)
   const giorni = settimane.flatMap((k) => giorniDellaSettimana(inizio, k))
   // Il confronto e' con altrettante settimane subito prima.
   const prima = settimane.map((k) => k - settimane.length).filter((k) => k >= 1)
@@ -138,8 +152,8 @@ export function testoSettimana(x: NumeriSettimana): string {
 }
 
 /** L'intervallo leggibile del check: "07.12 – 20.12". */
-export function periodo(inizio: string, n: number): string {
-  const s = settimaneDelCheck(inizio, n)
+export function periodo(inizio: string, n: number, tua: Tua = maiTua): string {
+  const s = settimaneDelCheck(inizio, n, tua)
   return `${fmtData(giorniDellaSettimana(inizio, s[0])[0]).slice(0, 5)} – ${fmtData(giorniDellaSettimana(inizio, n)[6]).slice(0, 5)}`
 }
 

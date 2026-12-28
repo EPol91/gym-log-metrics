@@ -317,6 +317,9 @@ label.fl { font-size: 12px; color: var(--muted); display: block; margin-bottom: 
 .pallino.mio { background: var(--text); }
 .pallino.vuoto { background: transparent; border: 1px dashed #4a4a4a; width: 8px; height: 8px; }
 .tab-icon { line-height: 0; display: block; }
+.ennea { flex: none; display: block; }
+/* Il segno di EP dentro un testo: sempre oro, come il virus restava sempre verde. */
+.segno-ep { display: inline-block; vertical-align: -.24em; margin-right: .34em; color: var(--gold); line-height: 0; }
 
 /* Profilo: testata, gruppi a elenco e il foglio a tutto schermo di ogni voce. */
 .testa-p { width: 100%; display: flex; gap: 13px; align-items: center; padding: 14px; border-radius: 18px; border: 1px solid var(--line);

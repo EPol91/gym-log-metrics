@@ -21,7 +21,8 @@ import { pianoDi, giornataDelPiano, rigaDelCoach, righeMancanti, macroDelPasto, 
 import { getUser } from '../db/repo'
 import { useBloccoScroll, useIndietro } from './useBloccoScroll'
 import type { DayTemplateItem, DayTemplateMeal, Food, Macros, Recipe } from '../db/schema'
-import { conEp, segno } from '../rs/fonte'
+import { conEp } from '../rs/fonte'
+import { Nome } from './SegnoPiano'
 
 const VUOTO: Macros = { kcal: 0, carbs: 0, protein: 0, fat: 0 }
 
@@ -97,7 +98,7 @@ function TabellaPasto({ nome, tuo, rs }: { nome: string; tuo: Macros; rs: Macros
           <span key={x.k} className="num" style={{ ...val, color: x.c }}>{cifra(x.k, tuo[x.k] ?? 0)}</span>
         ))}
 
-        <span style={{ fontSize: 12, color: 'var(--rs)', fontWeight: 600 }}>{conEp() ? 'Piano' : '🦠 RS'}</span>
+        <span style={{ fontSize: 12, color: 'var(--rs)', fontWeight: 600 }}><Nome testo={conEp() ? '🦠 EP' : '🦠 RS'} /></span>
         {COLONNE.map((x) => (
           <span key={x.k} className="num muted" style={val}>{cifra(x.k, rs[x.k] ?? 0)}</span>
         ))}
@@ -359,10 +360,10 @@ export function GiornataEditor({ templateId, onClose }: { templateId: string; on
     <div className="col">
       <div className="row spread" style={{ alignItems: 'center' }}>
         <button className="ghost small" onClick={onClose}>‹ Giornate</button>
-        <span className="muted small">{modello.modificata ? 'corretta da te' : conEp() ? 'come nel piano' : 'come l\'ha scritta il coach'}</span>
+        <span className="muted small">{modello.conservata ? 'di RS, conservata' : modello.modificata ? 'corretta da te' : conEp() ? 'come nel piano' : 'come l\'ha scritta il coach'}</span>
       </div>
 
-      <h2 style={{ margin: '6px 0 0', fontSize: 20 }}>{segno(modello.name)}</h2>
+      <h2 style={{ margin: '6px 0 0', fontSize: 20 }}><Nome testo={modello.name} /></h2>
       <p className="muted small" style={{ margin: 0 }}>
         Correggi qui gli alimenti e i grammi: «Applica» porterà in Cibo questa versione, non quella {conEp() ? 'del piano' : 'del coach'}.
       </p>

@@ -21,6 +21,7 @@ import { fmtData } from '../util/format'
 import { settimanaGiorno, RS_START_DEFAULT } from '../rs/rs'
 import type { DayType } from '../db/schema'
 import { conEp, segno } from '../rs/fonte'
+import { Enneagramma, Nome } from './SegnoPiano'
 
 const U = LOCAL_USER_ID
 const CHIESTO = 'rs-chiesto'
@@ -102,9 +103,7 @@ export function RsGiorno() {
       }}>
         <div className="row" style={{ gap: 10, alignItems: 'center' }}>
           {conEp() ? (
-            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--rs)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M8.5 4.5H6.5A1.5 1.5 0 0 0 5 6v13.5A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V6a1.5 1.5 0 0 0-1.5-1.5h-2M9 3h6v3H9zM8.5 11h7M8.5 14.5h7M8.5 18h4" />
-            </svg>
+            <Enneagramma size={30} sfumato />
           ) : <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--rs)" strokeWidth="1.8" strokeLinecap="round">
             <circle cx="12" cy="12" r="5.6" />
             <path d="M18 12h2.6M16.2 7.8l1.9-1.9M12 6V3.4M7.8 7.8L5.9 5.9M6 12H3.4M7.8 16.2l-1.9 1.9M12 18v2.6M16.2 16.2l1.9 1.9" />
@@ -125,7 +124,7 @@ export function RsGiorno() {
           {rsTipi.map((t) => (
             <button key={t.id} className={'chip' + (scelta?.id === t.id ? ' on' : '')}
               style={{ fontSize: 13, padding: '9px 14px' }}
-              onClick={() => setScelta(t)}>{segno(t.name)}</button>
+              onClick={() => setScelta(t)}><Nome testo={t.name} /></button>
           ))}
         </div>
         {scelta && (

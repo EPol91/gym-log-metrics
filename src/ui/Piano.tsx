@@ -12,12 +12,13 @@ import { getUser } from '../db/repo'
 import { fmtData } from '../util/format'
 import { todayLocal } from '../util/date'
 import { targetsAl } from '../db/targetStorico'
-import { fonteDi, schedaInPiano, segno, pezziScheda, comeTitolo, type Fonte } from '../rs/fonte'
+import { fonteDi, schedaInPiano, pezziScheda, comeTitolo, type Fonte } from '../rs/fonte'
 import {
   pianoArrivato, daApplicare, anteprimaPiano, applicaPianoArrivato, leggiPiano, EVENTO_PIANO, type PianoArrivato, type CambioScheda,
 } from '../rs/pianoEp'
 import { cicloValido, GIORNI } from '../rs/ciclo'
 import type { GiornataPianoRs } from '../db/schema'
+import { Nome, SegnoEp } from './SegnoPiano'
 
 const APRI = 'rs-apri-piano'
 /** Chi arriva da Oggi vuole il piano, non la giornata. */
@@ -95,7 +96,7 @@ export function SezionePiano() {
           const m = targetsAl(t, oggi)
           return (
             <div key={t.id} className="row spread" style={{ padding: '6px 0', borderBottom: '1px solid var(--line)', alignItems: 'baseline' }}>
-              <span style={{ fontSize: 13.5 }}>{segno(t.name)}</span>
+              <span style={{ fontSize: 13.5 }}><Nome testo={t.name} /></span>
               <span className="small" style={{ fontVariantNumeric: 'tabular-nums' }}><strong>{Math.round(m.kcal)}</strong> <span className="muted">kcal · {macro(m)}</span></span>
             </div>
           )
@@ -110,7 +111,7 @@ export function SezionePiano() {
           const p = pezziScheda(t.name)
           return (
             <div key={t.id} className="row spread" style={{ padding: '6px 0', borderBottom: '1px solid var(--line)' }}>
-              <span style={{ fontSize: 13.5 }}><strong style={{ color: 'var(--rs)' }}>{p?.codice}</strong> {comeTitolo(p?.nome ?? t.name)}</span>
+              <span style={{ fontSize: 13.5 }}><strong style={{ color: 'var(--rs)' }}><SegnoEp />{p?.codice}</strong> {comeTitolo(p?.nome ?? t.name)}</span>
               <span className="muted small">{t.items.length} esercizi</span>
             </div>
           )
@@ -194,6 +195,7 @@ function Arrivo({ piano }: { piano: PianoArrivato }) {
 
       <p className="muted small" style={{ margin: '10px 0' }}>
         Diario, pasti e sedute già fatte non si toccano.
+        {piano.fonte === 'EP' ? ' Giornate tipo e obiettivi di RS restano in Cibo, con scritto «RS».' : ''}
       </p>
       <button className="primary" style={{ width: '100%' }} disabled={!a.pronto || occupato} onClick={() => void applica()}>
         {occupato ? 'Applico…' : a.pronto ? 'Applica' : `Si applica dal ${fmtData(piano.dal)}`}

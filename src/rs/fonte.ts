@@ -3,7 +3,8 @@
 // La fonte la decide l'interruttore nel Cockpit; qui cambia solo quando sul
 // telefono tocchi «Applica» (vedi pianoEp.ts). Il 🦠 dentro i nomi resta il
 // segno interno di «giornata o scheda del piano», chiunque lo comandi: quello
-// che si legge a schermo passa da `segno()`, che con EP il 🦠 non lo mostra.
+// che si legge a schermo passa da `<Nome>` (ui/SegnoPiano), che con EP al posto
+// del 🦠 disegna l'enneagramma, o da `segno()` dove ci va solo testo.
 
 import type { User, WorkoutTemplate } from '../db/schema'
 
@@ -36,7 +37,12 @@ export function segnaFonte(f: Fonte) {
   if (document.documentElement.dataset.piano !== f) document.documentElement.dataset.piano = f
 }
 export const conEp = (): boolean => typeof document !== 'undefined' && document.documentElement.dataset.piano === 'EP'
-/** Un nome o una riga del piano, come si legge a schermo. */
+/** Un nome o una riga del piano in solo testo (tendine, messaggi): con EP senza 🦠. */
 export const segno = (testo: string): string => (conEp() ? testo.replace(/🦠\s*/g, '') : testo)
+/**
+ * Le giornate e gli obiettivi di RS tenuti da parte si vedono solo mentre comandi
+ * tu: con RS sarebbero il doppione di quelli in uso.
+ */
+export const siVede = (x: { conservata?: boolean }): boolean => !x.conservata || conEp()
 /** «riga del piano del coach» o «riga del tuo piano». */
 export const delPiano = (): string => (conEp() ? 'del tuo piano' : 'del piano del coach')

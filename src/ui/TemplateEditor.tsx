@@ -5,6 +5,7 @@ import { getTemplate, createTemplate, updateTemplate, allExercises } from '../db
 import { codiceScheda } from '../scores/confronto'
 import { ExercisePicker } from './ExercisePicker'
 import type { TemplateItem, WorkoutType } from '../db/schema'
+import { conEp } from '../rs/fonte'
 
 const TYPES: { key: WorkoutType; label: string }[] = [
   { key: 'push', label: 'Push' }, { key: 'pull', label: 'Pull' }, { key: 'legs', label: 'Legs' },
@@ -44,6 +45,9 @@ export function TemplateEditor({ templateId, onBack }: { templateId: string | nu
     }
   }, [tpl, loaded, templateId])
 
+  // Con EP il 🦠 davanti al nome non si vede e non si cancella: ci si riconosce la scheda del piano.
+  const interno = conEp() ? name.match(/^🦠\s*/u)?.[0] ?? '' : ''
+  const nudo = name.slice(interno.length)
   const codice = codiceScheda(name)
   const nomeDi = (id: string) => exercises.find((e) => e.id === id)?.name ?? '—'
   const rigaCoach = (id: string) => {
@@ -110,12 +114,12 @@ export function TemplateEditor({ templateId, onBack }: { templateId: string | nu
       <div className="barra-s">
         <button className="ind" style={{ color: 'var(--muted)' }} onClick={onBack}>Annulla</button>
         <span className="tit">Scheda</span>
-        <button className="ind" style={{ fontWeight: 700, opacity: name.trim() ? 1 : 0.4 }} disabled={!name.trim()} onClick={save}>Salva</button>
+        <button className="ind" style={{ fontWeight: 700, opacity: nudo.trim() ? 1 : 0.4 }} disabled={!nudo.trim()} onClick={save}>Salva</button>
       </div>
 
       <div className="campo-a">
         <label>Nome</label>
-        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="es. Push A" />
+        <input value={nudo} onChange={(e) => setName(interno + e.target.value)} placeholder="es. Push A" />
       </div>
 
       {!cardio && (

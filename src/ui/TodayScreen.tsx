@@ -6,7 +6,7 @@ import { computeDiary, todayDiet, listDayTypes } from '../db/diet'
 import { whoopDay, whoopStatus, whoopDaysRecent, syncWhoop, lastAutoSync } from '../db/whoop'
 import { STEPS, getHabit, getHabitValue, ensureHabits } from '../db/habits'
 import { cicloRs, chiudiCicloAMano, annullaChiusuraAMano } from '../rs/cicloSedute'
-import { conEp, comeTitolo, pezziScheda } from '../rs/fonte'
+import { comeTitolo, pezziScheda } from '../rs/fonte'
 import { PianoPronto } from './Piano'
 import { useHoldDrag } from './useHoldDrag'
 import { parseNum } from '../util/validate'
@@ -24,6 +24,7 @@ import { CardKit, FoglioKit, TastoKit } from './Kit'
 import { kitAttivo } from '../db/kit'
 import { ScudoRegole } from './ScudoRegole'
 import { useEffect } from 'react'
+import { Nome } from './SegnoPiano'
 
 const LBL: React.CSSProperties = { fontSize: 10.5, letterSpacing: '.13em', textTransform: 'uppercase', color: 'var(--muted)', fontWeight: 600 }
 // Numeri da tabellone: stretti, si leggono da lontano e stanno nella mezza riga.
@@ -358,7 +359,7 @@ function CardAllenamento({ home, ongoing, onStart, onResume }: {
               ritardo o la seduta da recuperare prendono il posto di «nei tempi». */}
           <div className="row spread" style={{ gap: 8 }}>
             <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 11, fontWeight: 600, color: 'var(--rs-chiaro)' }}>
-              {conEp() ? '' : '🦠 '}Ciclo {ciclo.numero} · giorno {ciclo.giorno} di {ciclo.giorniPrevisti} ·{' '}
+              <Nome testo="🦠 " />Ciclo {ciclo.numero} · giorno {ciclo.giorno} di {ciclo.giorniPrevisti} ·{' '}
               {scavalcate.length > 0
                 ? <span style={{ color: '#ff6b5f' }}>{scavalcate.map((p) => p.codice).join(', ')} da recuperare</span>
                 : ciclo.oltre > 0

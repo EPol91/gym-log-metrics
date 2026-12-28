@@ -1,11 +1,13 @@
 import type { ReactNode } from 'react'
+import { Enneagramma } from './SegnoPiano'
 
 // Cinque voci piu' 🦠RS. Il criterio: Oggi = adesso, Salute = andamento.
 // Corpo, abitudini, storico e analisi stanno dentro Salute; la libreria
 // esercizi dentro Allena; le ricette dentro Cibo.
 //
 // RS e' l'unica voce senza etichetta: e' il ponte verso il coach, non una
-// sezione tua, e il virus si riconosce da solo.
+// sezione tua, e il virus si riconosce da solo. Quando il piano passa a te
+// diventa EP, con l'enneagramma e l'oro.
 export type Tab = 'today' | 'train' | 'food' | 'health' | 'rs' | 'profile'
 
 // Icone disegnate, non emoji: stesso tratto per tutte e prendono il colore della
@@ -35,16 +37,13 @@ const ICONS: Record<Tab, ReactNode> = {
   profile: ico(<><circle cx="12" cy="8" r="3.6" /><path d="M4.6 20.5c.6-3.7 3.7-5.6 7.4-5.6s6.8 1.9 7.4 5.6" /></>),
 }
 
-/** Con EP la voce non e' piu' il ponte verso il coach: e' il tuo piano. */
-const PIANO = ico(<path d="M8.5 4.5H6.5A1.5 1.5 0 0 0 5 6v13.5A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V6a1.5 1.5 0 0 0-1.5-1.5h-2M9 3h6v3H9zM8.5 11h7M8.5 14.5h7M8.5 18h4" />)
-
 export function Nav({ tab, onChange, fonte }: { tab: Tab; onChange: (t: Tab) => void; fonte: 'RS' | 'EP' }) {
   const items: { key: Tab; label: string }[] = [
     { key: 'today', label: 'Oggi' },
     { key: 'food', label: 'Cibo' },
     { key: 'train', label: 'Allena' },
     { key: 'health', label: 'Salute' },
-    { key: 'rs', label: fonte === 'EP' ? 'Piano' : 'RS' },
+    { key: 'rs', label: fonte },
     { key: 'profile', label: 'Profilo' },
   ]
   return (
@@ -56,7 +55,7 @@ export function Nav({ tab, onChange, fonte }: { tab: Tab; onChange: (t: Tab) => 
           onClick={() => onChange(it.key)}
           aria-label={it.key === 'rs' ? it.label : undefined}
         >
-          <span className="tab-icon">{it.key === 'rs' && fonte === 'EP' ? PIANO : ICONS[it.key]}</span>
+          <span className="tab-icon">{it.key === 'rs' && fonte === 'EP' ? <Enneagramma /> : ICONS[it.key]}</span>
           {it.label && <span className="tab-label">{it.label}</span>}
         </button>
       ))}

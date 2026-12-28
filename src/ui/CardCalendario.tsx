@@ -17,6 +17,7 @@ import { segno } from '../rs/fonte'
 import type { SetEntry } from '../db/schema'
 import { todayLocal, shiftDate } from '../util/date'
 import { fmtData } from '../util/format'
+import { Nome } from './SegnoPiano'
 
 // Due lettere: con la singola, lunedi' e martedi' erano la stessa M.
 const GIORNI = ['Lu', 'Ma', 'Me', 'Gi', 'Ve', 'Sa', 'Do']
@@ -247,7 +248,7 @@ function SedutaDelGiorno({ date, g, sessione, numero, onApriSeduta }: {
   return (
     <div className="card" style={{ marginTop: 12, marginBottom: 0, borderColor: colore(g) }}>
       <div className="row spread" style={{ alignItems: 'baseline' }}>
-        <strong style={{ color: colore(g) }}>{segno(g.nome)}</strong>
+        <strong style={{ color: colore(g) }}>{g.fonte === 'EP' ? <Nome testo={g.nome} /> : segno(g.nome)}</strong>
         {/* Con due allenamenti in un giorno serve sapere quale stai guardando. */}
         <span className="muted small">{numero ? `${numero} · ` : ''}{fmtData(date)}</span>
       </div>

@@ -6,7 +6,8 @@ import { listDayTypes, updateDayType, addDayType, deleteDayType } from '../db/di
 import { kcalOf, type MacroTargets } from '../scores/nutritionTargets'
 import { parseNum } from '../util/validate'
 import type { DayType } from '../db/schema'
-import { segno } from '../rs/fonte'
+import { segno, siVede } from '../rs/fonte'
+import { Nome } from './SegnoPiano'
 
 /** Scostamento carboidrati per tipo giornata: ON carica, OFF scarica. */
 const PRESET_SHIFT: Record<string, number> = { on: 0.15, off: -0.15, reload: 0.35 }
@@ -36,8 +37,8 @@ function TargetEditor({ d, suggested }: { d: DayType; suggested: MacroTargets | 
       <button className="row spread" style={{ width: '100%', background: 'none', border: 'none', padding: 0, textAlign: 'left' }}
         onClick={() => setOpen((v) => !v)}>
         <span>
-          <strong>{segno(d.name)}</strong>
-          {!d.builtin && <span className="muted small"> · personalizzato</span>}
+          <strong><Nome testo={d.name} /></strong>
+          {!d.builtin && !d.conservata && <span className="muted small"> · personalizzato</span>}
         </span>
         <span className="muted small">
           {set.kcal > 0 ? `${set.kcal} kcal · C: ${set.carbs}, P: ${set.protein}, G: ${set.fat}` : 'da impostare'} {open ? '▾' : '›'}
@@ -57,7 +58,7 @@ function TargetEditor({ d, suggested }: { d: DayType; suggested: MacroTargets | 
 
           <div className="row" style={{ gap: 6, marginTop: 8 }}>
             {suggested && <button className="ghost" style={{ flex: 1 }} onClick={applySuggestion}>Proponi</button>}
-            {!d.builtin && <button className="ghost" style={{ flex: 'none' }} onClick={() => { if (confirm(`Eliminare "${d.name}"?`)) deleteWithUndo(`"${d.name}" eliminato`, () => deleteDayType(d.id)) }}>🗑</button>}
+            {!d.builtin && <button className="ghost" style={{ flex: 'none' }} onClick={() => { if (confirm(`Eliminare "${segno(d.name)}"?`)) deleteWithUndo(`"${segno(d.name)}" eliminato`, () => deleteDayType(d.id)) }}>🗑</button>}
             <button className="primary" style={{ flex: 2 }}
               onClick={() => updateDayType(d.id, { targets: { kcal, protein: pn, carbs: cn, fat: fn }, manual: true })}>
               Salva
@@ -98,7 +99,14 @@ export function DietTargets({ onBack, suggested }: { onBack: () => void; suggest
         </p>
       )}
 
-      {dayTypes.map((d) => <TargetEditor key={d.id} d={d} suggested={suggested} />)}
+      {dayTypes.filter((d) => !d.conservata).map((d) => <TargetEditor key={d.id} d={d} suggested={suggested} />)}
+
+      {dayTypes.some((d) => d.conservata && siVede(d)) && (
+        <>
+          <p className="muted small" style={{ margin: '6px 0 0' }}>Di RS, conservati com'erano. Comanda il piano EP.</p>
+          {dayTypes.filter((d) => d.conservata).map((d) => <TargetEditor key={d.id} d={d} suggested={null} />)}
+        </>
+      )}
 
       <button className="ghost" onClick={async () => {
         const name = prompt('Nome del nuovo tipo di giornata (es. Refeed, Gara)')?.trim()

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { useIndietro } from './useBloccoScroll'
 import { fmtData } from '../util/format'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -10,7 +10,8 @@ import { deleteWithUndo } from '../db/trash'
 import { pushUndo } from '../util/undo'
 import { GiornataEditor } from './GiornataEditor'
 import { consiglioGiornata } from '../rs/ciclo'
-import { segno } from '../rs/fonte'
+import { segno, siVede } from '../rs/fonte'
+import { Nome } from './SegnoPiano'
 
 /**
  * Giornate tipo: una giornata alimentare intera salvata come modello e
@@ -21,7 +22,7 @@ import { segno } from '../rs/fonte'
  */
 export function DayTemplates({ date, onClose }: { date: string; onClose: () => void }) {
   useIndietro(onClose)
-  const modelli = useLiveQuery(listDayTemplates, []) ?? []
+  const modelli = (useLiveQuery(listDayTemplates, []) ?? []).filter(siVede)
   const diario = useLiveQuery(() => computeDiary(date), [date])
   const [esito, setEsito] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -91,13 +92,17 @@ export function DayTemplates({ date, onClose }: { date: string; onClose: () => v
           </p>
         </div>
       ) : (
-        modelli.map((t) => {
+        modelli.map((t, i) => {
           const righe = t.meals.reduce((a, m) => a + m.items.length, 0)
           return (
-            <div className="card" key={t.id} style={{ padding: '11px 12px' }}>
+            <Fragment key={t.id}>
+            {t.conservata && !modelli[i - 1]?.conservata && (
+              <p className="muted small" style={{ margin: '6px 0 0' }}>Di RS, conservate com'erano. Comanda il piano EP.</p>
+            )}
+            <div className="card" style={{ padding: '11px 12px' }}>
               <div className="row spread" style={{ alignItems: 'center' }}>
                 <span style={{ minWidth: 0 }}>
-                  <strong style={{ fontSize: 15 }}>{segno(t.name)}</strong>
+                  <strong style={{ fontSize: 15 }}><Nome testo={t.name} /></strong>
                   {/* Quale tocca oggi lo dice la ciclizzazione: entrando da qui
                       non devi ricordarti a che punto sei della settimana. */}
                   {consigliate.includes(t.name) && (
@@ -111,7 +116,7 @@ export function DayTemplates({ date, onClose }: { date: string; onClose: () => v
                   </span>
                 </span>
                 <button className="chip on" style={{ flex: 'none' }} disabled={busy}
-                  onClick={() => applica(t.id, t.name)}>Applica</button>
+                  onClick={() => applica(t.id, segno(t.name))}>Applica</button>
               </div>
 
               <div className="row" style={{ gap: 6, marginTop: 8 }}>
@@ -120,12 +125,12 @@ export function DayTemplates({ date, onClose }: { date: string; onClose: () => v
                     giorno in Cibo e' lavoro buttato. */}
                 <button className="chip" onClick={() => setModifica(t.id)}>✎ Modifica</button>
                 <button className="chip" onClick={async () => {
-                  const n = prompt('Nuovo nome', t.name)?.trim()
-                  if (n) await renameDayTemplate(t.id, n)
+                  const visto = segno(t.name), n = prompt('Nuovo nome', visto)?.trim()
+                  if (n && n !== visto) await renameDayTemplate(t.id, visto !== t.name ? `🦠 ${n}` : n)
                 }}>Rinomina</button>
                 <button className="chip" style={{ color: '#e57373' }} onClick={async () => {
-                  if (!confirm(`Eliminare la giornata tipo "${t.name}"?`)) return
-                  await deleteWithUndo(`Giornata tipo "${t.name}" eliminata`, () => deleteDayTemplate(t.id))
+                  if (!confirm(`Eliminare la giornata tipo "${segno(t.name)}"?`)) return
+                  await deleteWithUndo(`Giornata tipo "${segno(t.name)}" eliminata`, () => deleteDayTemplate(t.id))
                 }}>🗑 Elimina</button>
               </div>
 
@@ -135,6 +140,7 @@ export function DayTemplates({ date, onClose }: { date: string; onClose: () => v
                 {t.modificata && <span style={{ color: 'var(--rs)' }}> · ✎ corretta da te</span>}
               </div>
             </div>
+            </Fragment>
           )
         })
       )}

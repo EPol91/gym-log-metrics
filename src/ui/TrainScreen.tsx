@@ -11,6 +11,7 @@ import { HistoryScreen } from './HistoryScreen'
 import { AnalisiAllenamenti } from './AnalisiAllenamenti'
 import { MappaMuscoli } from './MappaMuscoli'
 import { usePersistedState } from '../util/persist'
+import { SegnoEp } from './SegnoPiano'
 
 type Sezione = 'esercizi' | 'storico' | 'analisi'
 
@@ -89,7 +90,7 @@ export function TrainScreen({ onStartWorkout, onStartScheda, onResumeWorkout, on
             <span className="etichetta-p" style={{ color: scavalcata ? 'var(--coach)' : 'var(--gold)', fontWeight: 600 }}>{scavalcata ? 'Da recuperare' : 'Tocca a te'}</span>
             <span className="muted" style={{ fontSize: 12 }}>ciclo · giorno {ciclo.giorno} di {ciclo.giorniPrevisti}</span>
           </div>
-          <div className="tit-a">{cima.scheda ? nomeScheda(cima.scheda.name) : ciclo.prossima}</div>
+          <div className="tit-a"><SegnoEp />{cima.scheda ? nomeScheda(cima.scheda.name) : ciclo.prossima}</div>
           <div className="muted" style={{ fontSize: 12.5, marginTop: 2 }}>
             {[cima.scheda && `${cima.scheda.items.length} esercizi`, cima.ultima && `ultima ${ggmm(cima.ultima)}`].filter(Boolean).join(' · ')}
           </div>

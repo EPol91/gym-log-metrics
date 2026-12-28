@@ -22,8 +22,10 @@ import { DayCalendar } from './DayCalendar'
 import { useIndietro } from './useBloccoScroll'
 import { AggiornaPiano } from './AggiornaPiano'
 import { SezionePiano, vuoleSezionePiano } from './Piano'
-import { conEp, fonteDi } from '../rs/fonte'
-import { numeriSettimana, testoSettimana, periodo, checkSettimana, salvaCheck, aggiungiFoto, togliFoto, settimanaCorrente, chiudeCheck } from '../rs/settimana'
+import { conEp, fonteAl, fonteDi, segno } from '../rs/fonte'
+import type { User } from '../db/schema'
+import { numeriSettimana, testoSettimana, periodo, checkSettimana, salvaCheck, aggiungiFoto, togliFoto, settimanaCorrente, chiudeCheck, giorniDellaSettimana, type Tua } from '../rs/settimana'
+import { Enneagramma, Nome } from './SegnoPiano'
 
 /** Icone dei gruppi: disegnate, non emoji — e il virus resta solo di RS. */
 const ico = (d: React.ReactNode) => (
@@ -64,13 +66,15 @@ export function RsScreen() {
     <div className="col rs-tema" style={{ gap: 8 }}>
       <div className="row spread" style={{ alignItems: 'flex-start' }}>
         <div>
-          <p className="muted small" style={{ marginBottom: 2, letterSpacing: '.06em' }}>{ep ? 'ETP HEALTH · EP' : 'ETP HEALTH · COACH'}</p>
-          <h1>{ep ? 'Piano' : '🦠RS'}</h1>
+          <p className="muted small" style={{ marginBottom: 2, letterSpacing: '.06em' }}>{ep ? 'ETP HEALTH · AUTOGESTIONE' : 'ETP HEALTH · COACH'}</p>
+          {ep
+            ? <h1 style={{ display: 'flex', alignItems: 'center', gap: 9 }}><Enneagramma size={34} tratto={0.95} sfumato />EP</h1>
+            : <h1>🦠RS</h1>}
           <p className="muted small" style={{ marginTop: 2 }}>
             {sg.settimana < 1 ? `Il protocollo inizia il ${fmtData(inizio)}` : sg.label}
           </p>
         </div>
-        <button className="ghost" aria-label={ep ? 'Impostazioni del piano' : 'Impostazioni RS'} onClick={() => setImpostazioni(true)}
+        <button className="ghost" aria-label={ep ? 'Impostazioni EP' : 'Impostazioni RS'} onClick={() => setImpostazioni(true)}
           style={{ width: 36, height: 36, padding: 0, display: 'grid', placeItems: 'center' }}>
           {/* Un ingranaggio, non un sole: quello che li distingue e' il corpo
               tondo con i denti attaccati sopra — senza l'anello esterno restano
@@ -86,14 +90,14 @@ export function RsScreen() {
 
       {!attivo && (
         <div className="card" style={{ marginBottom: 0 }}>
-          <p className="small" style={{ margin: 0 }}>{ep ? 'Il piano è spento.' : '🦠RS è spento.'} La giornata si compila lo stesso, ma niente ti verrà chiesto.</p>
+          <p className="small" style={{ margin: 0 }}>{ep ? 'EP è spento.' : '🦠RS è spento.'} La giornata si compila lo stesso, ma niente ti verrà chiesto.</p>
         </div>
       )}
 
-      {/* Una sezione per cosa: il piano, la giornata coi suoi campi, la seduta
-          e il check per il coach, che con EP non serve piu'. */}
+      {/* Una sezione per cosa: il piano, la giornata coi suoi campi, la seduta e
+          la settimana — con RS il check per il coach, con EP il tuo riepilogo. */}
       <div className="row" style={{ gap: 6, marginTop: 2 }}>
-        {([['piano', 'Piano'], ['giornata', 'Giornata'], ['allenamento', 'Seduta'], ['settimana', 'Settimana']] as const).filter(([k]) => !(ep && k === 'settimana')).map(([k, et]) => (
+        {([['piano', 'Piano'], ['giornata', 'Giornata'], ['allenamento', 'Seduta'], ['settimana', 'Settimana']] as const).map(([k, et]) => (
           <button key={k} className={'chip' + (sezione === k ? ' on' : '')} style={{ flex: 1, padding: '7px 4px' }}
             onClick={() => setSezione(k)}>{et}</button>
         ))}
@@ -106,7 +110,7 @@ export function RsScreen() {
 
       {sezione === 'piano' && <SezionePiano />}
 
-      {sezione === 'settimana' && <CheckSettimanale inizio={inizio} />}
+      {sezione === 'settimana' && <CheckSettimanale key={ep ? 'EP' : 'RS'} inizio={inizio} user={user} />}
 
       {sezione !== 'settimana' && sezione !== 'piano' && (
         <div className="row spread" style={{ marginTop: 2 }}>
@@ -137,7 +141,7 @@ export function RsScreen() {
         </div>
       )}
 
-      {sezione === 'allenamento' && <SedutaCard date={date} />}
+      {sezione === 'allenamento' && <SedutaCard date={date} user={user} />}
 
       {sezione === 'giornata' && giornata && GRUPPI.map((g) => (
         <div key={g.key}>
@@ -362,7 +366,7 @@ function RsImpostazioni({ onClose }: { onClose: () => void }) {
     <div className="col rs-tema" style={{ gap: 8 }}>
       <div className="row spread" style={{ alignItems: 'flex-start' }}>
         <div>
-          <p className="muted small" style={{ marginBottom: 2, letterSpacing: '.06em' }}>{conEp() ? 'PIANO' : '🦠RS'}</p>
+          <p className="muted small" style={{ marginBottom: 2, letterSpacing: '.06em' }}><Nome testo={conEp() ? '🦠 EP' : '🦠RS'} /></p>
           <h1>Impostazioni</h1>
         </div>
         <button className="ghost" onClick={onClose}
@@ -372,7 +376,7 @@ function RsImpostazioni({ onClose }: { onClose: () => void }) {
       <div className="card" style={{ marginBottom: 0 }}>
         <div className="row spread" style={{ alignItems: 'center' }}>
           <div>
-            <div>{conEp() ? 'Modulo Piano' : 'Modulo 🦠RS'}</div>
+            <div>{conEp() ? 'Modulo EP' : 'Modulo 🦠RS'}</div>
             <p className="muted small" style={{ margin: '2px 0 0' }}>Acceso di default. Spegnilo quando vuoi.</p>
           </div>
           {interruttore(attivo, () => updateUser({ rsActive: !attivo }))}
@@ -476,7 +480,7 @@ function ImportProtocollo() {
 }
 
 /** L'allenamento del giorno, nel formato del coach. */
-function SedutaCard({ date }: { date: string }) {
+function SedutaCard({ date, user }: { date: string; user?: User }) {
   const s = useLiveQuery(() => sedutaRs(date), [date])
   if (!s) return null
   return (
@@ -484,7 +488,7 @@ function SedutaCard({ date }: { date: string }) {
       <div className="row spread" style={{ alignItems: 'center' }}>
         <label className="fl" style={{ margin: 0 }}>Allenamento</label>
         <span className="small" style={{ color: 'var(--gold)' }}>
-          {s.nome ?? 'seduta tua'}{s.aderenzaLogistica != null ? ` · ${s.aderenzaLogistica}%` : ''}
+          {!s.nome ? 'seduta tua' : conEp() && fonteAl(user, date) === 'RS' ? segno(s.nome) : <Nome testo={s.nome} />}{s.aderenzaLogistica != null ? ` · ${s.aderenzaLogistica}%` : ''}
         </span>
       </div>
       {s.esercizi.filter((e) => e.serie.length).map((e, i) => (
@@ -507,17 +511,23 @@ function SedutaCard({ date }: { date: string }) {
   )
 }
 
-/** Il check per il coach, da un feedback all'altro: i numeri, il testo, le foto, lo stato. */
-function CheckSettimanale({ inizio }: { inizio: string }) {
-  const [n, setN] = useState(() => chiudeCheck(inizio, settimanaCorrente(inizio, todayLocal())))
-  const numeri = useLiveQuery(() => numeriSettimana(inizio, n), [inizio, n])
+/**
+ * Con RS il check per il coach, da un feedback all'altro: i numeri, il testo, le
+ * foto, lo stato. Con EP il tuo riepilogo: una settimana alla volta, le tue note,
+ * niente invio. Le settimane chiuse col coach restano com'erano.
+ */
+function CheckSettimanale({ inizio, user }: { inizio: string; user?: User }) {
+  const tua: Tua = (domenica) => fonteAl(user, domenica) === 'EP'
+  const [n, setN] = useState(() => chiudeCheck(inizio, settimanaCorrente(inizio, todayLocal()), tua))
+  const mia = tua(giorniDellaSettimana(inizio, n)[6])
+  const numeri = useLiveQuery(() => numeriSettimana(inizio, n, tua), [inizio, n, mia])
   const salvato = useLiveQuery(() => checkSettimana(n), [n])
   const [testo, setTesto] = useState<string | null>(null)
 
   if (!numeri) return null
   const composto = testoSettimana(numeri)
   const { settimane } = numeri, quante = settimane.length
-  const prima = settimane[0] - 1, dopo = chiudeCheck(inizio, n + 1)
+  const prima = settimane[0] - 1, dopo = chiudeCheck(inizio, n + 1, tua)
   const attuale = testo ?? salvato?.testo ?? composto
 
   const riga = (et: string, v: string) => (
@@ -535,17 +545,17 @@ function CheckSettimanale({ inizio }: { inizio: string }) {
         </button>
         <span className="small" style={{ textAlign: 'center' }}>
           {quante > 1 ? `Settimane ${settimane[0]}-${n}` : `Settimana ${n}`}
-          <span className="muted" style={{ display: 'block' }}>{periodo(inizio, n)}</span>
+          <span className="muted" style={{ display: 'block' }}>{periodo(inizio, n, tua)}</span>
         </span>
         <button className="chip" onClick={() => { setN(dopo); setTesto(null) }}>sett. {dopo} ›</button>
       </div>
 
-      {salvato?.stato === 'inviato' && (
+      {!mia && salvato?.stato === 'inviato' && (
         <div className="card" style={{ marginBottom: 0, borderColor: 'var(--good)' }}>
           <span className="small" style={{ color: 'var(--good)' }}>✓ Inviato</span>
         </div>
       )}
-      {salvato?.stato === 'modificato' && (
+      {!mia && salvato?.stato === 'modificato' && (
         <div className="card" style={{ marginBottom: 0, borderColor: 'var(--gold)' }}>
           <p className="small" style={{ margin: 0 }}>Modificato dopo l'invio: il coach ha ancora la versione di prima.</p>
         </div>
@@ -564,7 +574,7 @@ function CheckSettimanale({ inizio }: { inizio: string }) {
       </div>
 
       <div className="card" style={{ marginBottom: 0 }}>
-        <label className="fl">Testo per il coach</label>
+        <label className="fl">{mia ? 'Le mie note' : 'Testo per il coach'}</label>
         <textarea rows={6} value={attuale} onChange={(e) => setTesto(e.target.value)} />
         <div className="row" style={{ gap: 6, marginTop: 8 }}>
           <button className="chip" onClick={() => { setTesto(composto); salvaCheck(n, composto) }}>↺ Ricomponi</button>
@@ -596,10 +606,10 @@ function CheckSettimanale({ inizio }: { inizio: string }) {
         )}
       </div>
 
-      <button className="primary" style={{ width: '100%' }} disabled
+      {!conEp() && <button className="primary" style={{ width: '100%' }} disabled
         title="Serve il collegamento al coach">
         Invia il check — in attesa del collegamento
-      </button>
+      </button>}
     </div>
   )
 }

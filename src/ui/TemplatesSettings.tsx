@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { deleteWithUndo } from '../db/trash'
 import { listTemplates, deleteTemplate } from '../db/repo'
 import { segno } from '../rs/fonte'
+import { Nome } from './SegnoPiano'
 
 export function TemplatesSettings({ onEdit, onNew }: { onEdit: (id: string) => void; onNew: () => void }) {
   const templates = useLiveQuery(listTemplates, []) ?? []
@@ -18,10 +19,10 @@ export function TemplatesSettings({ onEdit, onNew }: { onEdit: (id: string) => v
           {templates.map((t) => (
             <div className="row spread" key={t.id}>
               <button className="ghost" style={{ flex: 1, textAlign: 'left' }} onClick={() => onEdit(t.id)}>
-                {segno(t.name)} <span className="muted small">· {t.items.length} esercizi{t.fuoriPiano ? ' · conservata' : ''}</span>
+                {t.fuoriPiano ? segno(t.name) : <Nome testo={t.name} />} <span className="muted small">· {t.items.length} esercizi{t.fuoriPiano ? ' · conservata' : ''}</span>
               </button>
               <button className="ghost small" onClick={() => onEdit(t.id)}>✎</button>
-              <button className="ghost small" onClick={() => { if (confirm(`Eliminare ${t.name}?`)) deleteWithUndo(`Scheda "${t.name}" eliminata`, () => deleteTemplate(t.id)) }}>✕</button>
+              <button className="ghost small" onClick={() => { if (confirm(`Eliminare ${segno(t.name)}?`)) deleteWithUndo(`Scheda "${segno(t.name)}" eliminata`, () => deleteTemplate(t.id)) }}>✕</button>
             </div>
           ))}
         </div>

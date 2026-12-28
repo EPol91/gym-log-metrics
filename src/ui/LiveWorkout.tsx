@@ -26,7 +26,7 @@ import { CardioBlock } from './CardioBlock'
 import { ExercisePicker } from './ExercisePicker'
 import { fmtRest } from '../util/format'
 import type { ExerciseEntry, SetEntry } from '../db/schema'
-import { segno } from '../rs/fonte'
+import { Nome } from './SegnoPiano'
 
 const REST_PRESETS = [60, 90, 120, 150, 180]
 
@@ -630,12 +630,12 @@ function StrumentiEsercizio({ entry, name, settings, inclinazione, foto, peso, i
                   ...(i ? { borderLeft: '1px solid #3a1d1a' } : {}),
                   ...(oggi && c!.codice !== oggi ? { opacity: .5 } : {}),
                 }}>
-                  <span style={{ whiteSpace: 'nowrap', fontWeight: 700, color: 'var(--rs-codice)' }}>{segno(`🦠 ${c!.codice}`)}</span>
+                  <span style={{ whiteSpace: 'nowrap', fontWeight: 700, color: 'var(--rs-codice)' }}><Nome testo={`🦠 ${c!.codice}`} /></span>
                   {c!.pezzi.map((p, j) => <span key={j} style={p.length <= 24 ? { whiteSpace: 'nowrap' } : undefined}>{p}</span>)}
                 </span>
               ))}
             </span>
-          ) : segno(coachMostrate.join(' · '))}
+          ) : <Nome testo={coachMostrate.join(' · ')} />}
         </button>
       )}
       {showSettings && (

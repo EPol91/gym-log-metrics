@@ -10,7 +10,8 @@
 // vanno fra i cicli conservati, con le loro prescrizioni. Niente si cancella.
 //
 // Passando a EP si tiene una copia del piano di RS com'era sul telefono: se
-// giri l'interruttore indietro, torna quella.
+// giri l'interruttore indietro, torna quella. Le sue giornate tipo e i suoi
+// obiettivi restano anche visibili in Cibo, come «RS · LOW ON» e le altre.
 
 import { db, newId, nowISO } from '../db/db'
 import { LOCAL_USER_ID } from '../db/seed'
@@ -18,6 +19,7 @@ import { WORKER, deviceId } from '../db/whoop'
 import { collegato } from '../db/autogestione'
 import { todayLocal } from '../util/date'
 import { fonteDi, schedaInPiano, pezziScheda, type Fonte } from './fonte'
+import { conVersione } from '../db/targetStorico'
 import { pianoDi, applicaPiano, confrontaPiano, type ConfrontoGiornata } from './piano'
 import { cicloValido } from './ciclo'
 import type {
@@ -281,6 +283,33 @@ async function scriviSchede(lista: SchedaPiano[], ts: string, sciolte: { id: str
   return { altroCiclo: eraNelPiano.size !== uids.size || [...uids].some((x) => !eraNelPiano.has(x)), foto }
 }
 
+/**
+ * Uscendo da RS, le sue quattro giornate restano a portata di mano: obiettivi e
+ * giornate tipo copiati com'erano, col nome «RS · LOW ON». Sono copie a parte,
+ * senza 🦠: si scelgono in Cibo come le tue, ma il piano resta quello di EP.
+ */
+async function conservaGiornateRs(ts: string, oggi: string): Promise<void> {
+  const tipi = await db.dayTypes.where('userId').equals(U).toArray()
+  const modelli = await db.dayTemplates.where('userId').equals(U).toArray()
+  for (const [i, chiave] of CHIAVI.entries()) {
+    const tipo = tipi.find((t) => t.key === chiave)
+    if (!tipo) continue
+    const id = `tenuta-${chiave}`, name = tipo.name.replace(/^🦠\s*/u, 'RS · ')
+    const gia = tipi.find((t) => t.id === id)
+    await db.dayTypes.put({
+      id, userId: U, createdAt: gia?.createdAt ?? ts, updatedAt: ts, key: id, name, order: 100 + i, manual: true, conservata: true,
+      ...(gia ? conVersione(gia, tipo.targets, oggi) : { targets: tipo.targets }),
+    })
+    const modello = modelli.find((m) => m.name === tipo.name)
+    if (modello) {
+      await db.dayTemplates.put({
+        id, userId: U, createdAt: modelli.find((m) => m.id === id)?.createdAt ?? ts, updatedAt: ts, name, meals: modello.meals, conservata: true,
+        ...(modello.modificata ? { modificata: true } : {}),
+      })
+    }
+  }
+}
+
 /** Applica il foglio: tutto o niente. Il diario e le sedute fatte non si toccano. */
 export async function applicaPianoArrivato(p: PianoArrivato): Promise<void> {
   const oggi = todayLocal(), ts = nowISO()
@@ -296,6 +325,8 @@ export async function applicaPianoArrivato(p: PianoArrivato): Promise<void> {
     const tenuto = p.fonte === 'EP' && fonteDi(u) === 'RS'
       ? { il: oggi, piano: { aggiornato: u?.rsPiano?.aggiornato ?? oggi, giornate: pianoDi(u), ...(u?.rsPiano?.pubblicato ? { pubblicato: u.rsPiano.pubblicato } : {}) }, ciclo: cicloValido(u?.rsCiclo), schede: adesso, sciolte: await righeSciolte(adesso) }
       : null
+
+    if (tenuto) await conservaGiornateRs(ts, oggi)
 
     const cambia = (await confrontaPiano(c.giornate)).some((g) => g.cambiata)
     if (cambia) await applicaPiano(c.giornate, p.fonte === 'RS' ? u?.pianoRsTenuto?.piano?.pubblicato : null, oggi)

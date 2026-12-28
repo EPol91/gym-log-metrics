@@ -13,6 +13,7 @@ import { SchedaVista } from './SchedaVista'
 import { getPosition, distanceMeters, fmtDistance, isGeoSupported } from '../util/geo'
 import { PesoOggi } from './PesoOggi'
 import type { WorkoutTemplate, WorkoutType } from '../db/schema'
+import { SegnoEp } from './SegnoPiano'
 
 const TYPES: { key: WorkoutType; label: string }[] = [
   { key: 'push', label: 'Push' }, { key: 'pull', label: 'Pull' }, { key: 'legs', label: 'Legs' },
@@ -74,13 +75,13 @@ export function StartScreen({
       <div key={t.id}>
         <div className="riga-s" style={ora ? { background: '#17150f' } : undefined}>
           <button className="play-a" style={{ ...(ora ? { background: 'var(--gold)', color: '#1a1405' } : {}), ...(tipo === 'cardio' ? { color: 'var(--cardio)', background: 'var(--cardio-bg)' } : {}) }}
-            aria-label={`Inizia ${t.name}`} onClick={() => onTemplate(t.id)}>{tipo === 'cardio' ? '♥' : '▶'}</button>
+            aria-label={`Inizia ${nomeScheda(t.name)}`} onClick={() => onTemplate(t.id)}>{tipo === 'cardio' ? '♥' : '▶'}</button>
           <button className="nome-a" onClick={() => onTemplate(t.id)}>
-            <b style={{ color: ora ? 'var(--gold)' : undefined }}>{nomeScheda(t.name)}</b>
+            <b style={{ color: ora ? 'var(--gold)' : undefined }}>{schedaInPiano(t) && <SegnoEp />}{nomeScheda(t.name)}</b>
             <span className="sotto">{sotto}</span>
           </button>
-          {tipo === 'scheda' && <button className="icona-a" aria-label={`Vedi ${t.name}`} onClick={() => setVedi(t.id)}>👁</button>}
-          <button className="icona-a senza" aria-label={`Altro su ${t.name}`} onClick={() => setMenu(menu === t.id ? null : t.id)}>⋯</button>
+          {tipo === 'scheda' && <button className="icona-a" aria-label={`Vedi ${nomeScheda(t.name)}`} onClick={() => setVedi(t.id)}>👁</button>}
+          <button className="icona-a senza" aria-label={`Altro su ${nomeScheda(t.name)}`} onClick={() => setMenu(menu === t.id ? null : t.id)}>⋯</button>
         </div>
         {menu === t.id && (
           <div className="row" style={{ gap: 6, padding: '0 12px 10px', flexWrap: 'wrap', background: ora ? '#17150f' : undefined }}>

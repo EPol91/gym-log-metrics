@@ -35,7 +35,8 @@ import { ContaPasto, FuoriPasto, RiquadroPasto } from './Integratori'
 import { StrisciaKit } from './Kit'
 import { orariDi, fasceDeiPasti, oreDiSolito, propostaOra } from '../tempo/orari'
 import { pianoDi as pianoInUso, giornataDelPiano } from '../rs/piano'
-import { conEp, delPiano, segno } from '../rs/fonte'
+import { conEp, delPiano, segno, siVede } from '../rs/fonte'
+import { Nome } from './SegnoPiano'
 
 const shift = shiftDate
 const labelFor = (iso: string) => etichettaGiorno(iso, todayDiet())
@@ -877,7 +878,7 @@ function EditEntrySheet({ entry, piano, onClose, onDelete }: {
                   : `riga ${delPiano()}`}
               </span>
               <button className="chip" style={{ borderColor: 'var(--rs)', color: 'var(--rs)' }}
-                onClick={() => setSostituendo(true)}>{conEp() ? '⇄' : '🦠'} Sostituisci</button>
+                onClick={() => setSostituendo(true)}><Nome testo="🦠 Sostituisci" /></button>
             </div>
           ) : (
             <button className="chip" onClick={() => setSostituendo(true)}>⇄ Sostituisci alimento</button>
@@ -1061,7 +1062,7 @@ function TendineGiornata({ dayTypes, scelta, onScegli, terzo }: {
   terzo?: React.ReactNode
 }) {
   const rs = dayTypes.filter((d) => d.name.startsWith('🦠'))
-  const mie = dayTypes.filter((d) => !d.name.startsWith('🦠'))
+  const mie = dayTypes.filter((d) => !d.name.startsWith('🦠') && (siVede(d) || d.key === scelta))
   const attiva = dayTypes.find((d) => d.key === scelta) ?? null
 
   /**
@@ -1072,7 +1073,7 @@ function TendineGiornata({ dayTypes, scelta, onScegli, terzo }: {
    * spingevano i pasti a seicento pixel dall'alto. Cosi' si capisce uguale e
    * non costa niente.
    */
-  const tendina = (voci: DayType[], etichetta: string, colore: string, quanto: number) => {
+  const tendina = (voci: DayType[], etichetta: React.ReactNode, colore: string, quanto: number) => {
     if (!voci.length) return null
     const sceltaQui = voci.some((v) => v.key === scelta)
     return (
@@ -1088,7 +1089,13 @@ function TendineGiornata({ dayTypes, scelta, onScegli, terzo }: {
             color: sceltaQui ? colore : 'var(--muted)',
           }}>
           <option value="">—</option>
-          {voci.map((d) => <option key={d.id} value={d.key}>{segno(d.name)}</option>)}
+          {voci.filter((d) => !d.conservata).map((d) => <option key={d.id} value={d.key}>{segno(d.name)}</option>)}
+          {/* Le giornate di RS restano sceglibili anche quando comanda EP. */}
+          {voci.some((d) => d.conservata) && (
+            <optgroup label="Di RS, conservate">
+              {voci.filter((d) => d.conservata).map((d) => <option key={d.id} value={d.key}>{d.name}</option>)}
+            </optgroup>
+          )}
         </select>
       </label>
     )
@@ -1104,7 +1111,7 @@ function TendineGiornata({ dayTypes, scelta, onScegli, terzo }: {
           il terzo riquadro deve ospitare due tasti che si devono poter centrare
           col pollice. */}
       {tendina(mie, 'LE TUE', 'var(--gold)', 0.8)}
-      {tendina(rs, conEp() ? 'PIANO EP' : 'DAL COACH', 'var(--rs)', 1.15)}
+      {tendina(rs, conEp() ? <Nome testo="🦠 PIANO EP" /> : 'DAL COACH', 'var(--rs)', 1.15)}
       {terzo}
     </div>
   )

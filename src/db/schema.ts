@@ -590,6 +590,8 @@ export interface DayTemplate extends BaseRecord {
    * le tue correzioni valgono piu' di una copia fresca del piano.
    */
   modificata?: boolean
+  /** Copia di una giornata di RS, tenuta quando il piano e' passato a EP (vedi DayType). */
+  conservata?: boolean
 }
 
 export type MealKey = 'colazione' | 'pranzo' | 'cena' | 'spuntino'
@@ -759,6 +761,8 @@ export interface DayType extends BaseRecord {
   manual?: boolean
   order: number
   builtin?: boolean
+  /** Copia di una giornata di RS, tenuta quando il piano e' passato a EP: si usa come le tue, non e' il piano. */
+  conservata?: boolean
 }
 
 /**
