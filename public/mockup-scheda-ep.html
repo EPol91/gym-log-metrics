@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scheda EP</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Figtree:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a09; --surface: #141311; --surface-2: #1c1b18; --line: #2a2824; --line-soft: #201f1c;
+    --text: #f3f1ec; --muted: #8f8a80; --oro: #d4af37; --oro-hi: #ead27a; --oro-dim: #b8952f; --oro-bg: #231e0e;
+    --acc: var(--oro); --acc-hi: var(--oro-hi); --acc-dim: var(--oro-dim); --acc-bg: var(--oro-bg); --good: #5bc27a;
+    --f-titoli: 'Playfair Display', Georgia, serif; --f-num: 'Barlow Condensed', sans-serif;
+  }
+  body.rs { --acc: #E1251B; --acc-hi: #f0473c; --acc-dim: #b51c14; --acc-bg: #2a0e0c; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { background: #050505; color: var(--text); font-family: 'Figtree', system-ui, sans-serif; -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  svg.s { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; display: inline-block; vertical-align: -.12em; flex: none; }
+  /* La fascia del mockup: sta fuori dall'app. */
+  .scelta { width: 384px; max-width: 100%; margin: 0 auto; padding: 8px 10px; display: flex; gap: 6px; height: 66px; }
+  .scelta button { flex: 1; min-width: 0; padding: 5px 0 4px; border-radius: 10px; border: 1px solid #2e2c28; background: #100f0e; color: #8f8a80; font-size: 10.5px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }
+  .scelta button svg { font-size: 21px; }
+  .scelta button.on { border-color: #d4af37; color: #d4af37; background: #231e0e; }
+  .scelta button.r.on { border-color: #E1251B; color: #ff6b5f; background: #2a0e0c; }
+  .tel { width: 384px; height: 740px; margin: 0 auto; background: var(--bg); position: relative; overflow: hidden; }
+  @media (min-width: 500px) { body { padding: 20px 0 40px; height: auto; } .tel { border-radius: 26px; box-shadow: 0 0 0 9px #000, 0 0 0 10px #2e2c28, 0 26px 70px #000c; margin-top: 14px; } }
+  @media (max-width: 499px) { .tel { width: 100%; height: calc(100dvh - 66px); } }
+  .app { height: 100%; overflow-y: auto; padding: 16px 16px 84px; display: flex; flex-direction: column; gap: 8px; scrollbar-width: none; }
+  .app::-webkit-scrollbar { display: none; }
+  .app > * { flex: none; }
+  h1 { font-family: var(--f-titoli); font-size: 26px; margin: 0; letter-spacing: .3px; font-weight: 700; display: flex; align-items: center; gap: 9px; line-height: 1.25; }
+  h1 svg { color: var(--acc); font-size: 25px; }
+  p { margin: 0; } .m { color: var(--muted); } .p { font-size: 13px; }
+  .riga { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .card { background: linear-gradient(180deg, #181714, var(--surface) 42%); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; box-shadow: inset 0 1px 0 #ffffff08; }
+  .fl { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  .chip { font-size: 12px; font-weight: 500; padding: 5px 13px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); color: var(--muted); }
+  .chip.on { background: var(--acc-bg); border-color: var(--acc); color: var(--acc); }
+  .sez { display: flex; gap: 6px; } .sez .chip { flex: 1; padding: 7px 4px; }
+  .v { padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 13.5px; } .v:last-child { border-bottom: 0; }
+  .v b.n { color: var(--acc); font-weight: 500; font-variant-numeric: tabular-nums; text-align: right; }
+  .a { color: var(--acc); } .n { font-variant-numeric: tabular-nums; }
+  .cod { color: var(--acc); font-weight: 700; white-space: nowrap; }
+  .cod svg { margin-right: 3px; }
+  .cod + span { margin-left: 5px; }
+  .gr { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin: 10px 0 0; }
+  .pal { width: 6px; height: 6px; border-radius: 50%; background: var(--acc); flex: none; } .pal.vuoto { width: 8px; height: 8px; background: none; border: 1px dashed #4a4a4a; } .pal.mio { background: var(--text); }
+  textarea { width: 100%; background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; color: var(--text); font: inherit; font-size: 14px; line-height: 1.45; padding: 10px; resize: none; }
+  .pri { width: 100%; padding: 12px; border-radius: 10px; font-weight: 700; border: 1px solid var(--acc); color: #1a1400; background: linear-gradient(180deg, var(--acc-hi), var(--acc) 55%, var(--acc-dim)); }
+  body.rs .pri { color: #fff; } .pri:disabled { opacity: .4; }
+  .giri { display: flex; gap: 4px; margin-top: 8px; } .giri span { flex: 1; text-align: center; font-size: 10px; color: var(--muted); } .giri b { display: block; font-size: 11.5px; color: var(--text); } .giri b.h { color: var(--acc); }
+  .nav { position: absolute; left: 0; right: 0; bottom: 0; display: flex; background: #0e0d0bf2; border-top: 1px solid var(--line-soft); padding: 6px 8px; }
+  .nav button { flex: 1; min-width: 0; background: none; border: 0; padding: 8px 0; font-size: 11px; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .nav svg { font-size: 23px; } .nav button.on { color: var(--oro); } .nav button.ep.on { color: var(--acc); }
+</style>
+</head>
+<body>
+<div class="scelta" id="scelta"></div>
+<div class="tel"><div class="app" id="app"></div><nav class="nav" id="nav"></nav></div>
+<script>
+const svg = (d) => `<svg class="s" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`
+// La criniera: dieci lobi attorno al muso, calcolati.
+const criniera = (() => {
+  const n = 10, r = 8.3, q = (i) => { const a = (i / n) * 2 * Math.PI - Math.PI / 2 + Math.PI / n; return `${(12 + r * Math.cos(a)).toFixed(2)} ${(12 + r * Math.sin(a)).toFixed(2)}` }
+  return `M${q(0)}` + Array.from({ length: n }, (_, i) => `A2.75 2.75 0 0 1 ${q(i + 1)}`).join('') + 'z'
+})()
+const SIMBOLI = {
+  corona: ['Corona', svg('<path d="M3.4 7.6l4.4 4.3L12 4.6l4.2 7.3 4.4-4.3-1.7 9.6H5.1z"/><path d="M5.6 20.4h12.8"/>')],
+  fulmine: ['Fulmine', svg('<path d="M13.4 2.8L5 13.6h5.9l-1.2 7.6L19 10.2h-6.4z"/>')],
+  leone: ['Leone', svg(`<path stroke-width="1.6" d="${criniera}"/><path stroke-width="1.6" d="M10.7 13h2.6L12 14.6zM12 14.6v1M12 15.6c-.5.9-1.7 1-2.4.4M12 15.6c.5.9 1.7 1 2.4.4"/><circle cx="9.2" cy="10.6" r=".95" fill="currentColor" stroke="none"/><circle cx="14.8" cy="10.6" r=".95" fill="currentColor" stroke="none"/>`)],
+  mono: ['EP', svg('<path stroke-width="2.1" d="M9.8 5H4v14h5.8M4 12h4.8M13.6 19V5h3.1a3.7 3.7 0 0 1 0 7.4h-3.1"/>')],
+}
+const VIRUS = svg('<circle cx="12" cy="12" r="5.6"/><path d="M18 12h2.6M16.2 7.8l1.9-1.9M12 6V3.4M7.8 7.8L5.9 5.9M6 12H3.4M7.8 16.2l-1.9 1.9M12 18v2.6M16.2 16.2l1.9 1.9"/><circle cx="10.2" cy="10.6" r=".95" fill="currentColor" stroke="none"/><circle cx="13.6" cy="13.2" r=".95" fill="currentColor" stroke="none"/>')
+const VOCI = {
+  oggi: ['Oggi', '<path d="M3 10.5l9-7 9 7V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>'],
+  cibo: ['Cibo', '<path d="M7 3v6.5a2 2 0 0 0 4 0V3M9 11.5V21M17.5 3c1.8 2 1.8 6.5 0 8.5V21"/>'],
+  allena: ['Allena', '<path d="M6.5 7v10M17.5 7v10M3.5 9.5v5M20.5 9.5v5M6.5 12h11"/>'],
+  salute: ['Salute', '<path d="M3 12.5h4l2-5 3.5 10 2.5-6 1.5 3h4.5"/>'],
+  ep: ['EP', ''],
+  profilo: ['Profilo', '<circle cx="12" cy="8" r="3.6"/><path d="M4.6 20.5c.6-3.7 3.7-5.6 7.4-5.6s6.8 1.9 7.4 5.6"/>'],
+}
+const st = { sim: 'corona', rs: false, tab: 'ep', sez: 'piano', sett: 6, nota: {} }
+const $ = (id) => document.getElementById(id)
+const segno = () => (st.rs ? '🦠' : SIMBOLI[st.sim][1])
+const voce = (et, v) => `<div class="riga v"><span>${et}</span><b class="n">${v}</b></div>`
+
+const DIETA = [['LOW ON', '2095', 'C: 200, P: 200, G: 55'], ['LOW OFF', '1940', 'C: 150, P: 200, G: 60'], ['HIGH ON', '2490', 'C: 320, P: 190, G: 50'], ['HIGH OFF', '2330', 'C: 280, P: 190, G: 50']]
+const SCHEDE = [['D1', 'Pull A', 7], ['D2', 'Push', 7], ['D3', 'Lower completo', 8], ['D4', 'Upper B', 7], ['D5', 'Arms + Back C', 8]]
+const CICLO = 'LLHLLHL'
+
+const pagine = {
+  piano: () => `
+    <div class="card"><div class="riga"><span class="fl" style="margin:0">Chi comanda</span><strong class="a">${st.rs ? 'RS · coach' : 'EP · mio'}</strong></div>
+      <p class="m p" style="margin-top:4px">${st.rs ? 'Il piano è del coach.' : 'Applicato il 01.02.2027 · ciclo «Forza» · 7 giorni a giro.'}</p></div>
+    <div class="card"><span class="fl">Dieta</span>
+      ${DIETA.map(([n, k, m]) => `<div class="riga v"><span class="cod" style="color:var(--text);font-weight:400"><span class="a">${segno()}</span> ${n}</span><span class="p n"><strong>${k}</strong> <span class="m">kcal · ${m}</span></span></div>`).join('')}
+      <div class="giri">${['lun', 'mar', 'mer', 'gio', 'ven', 'sab', 'dom'].map((g, i) => `<span>${g}<b class="${CICLO[i] === 'H' ? 'h' : ''}">${CICLO[i] === 'H' ? 'HIGH' : 'LOW'}</b></span>`).join('')}</div></div>
+    <div class="card"><span class="fl">Schede</span>
+      ${SCHEDE.map(([c, n, q]) => `<div class="riga v"><span><span class="cod">${segno()} ${c}</span><span>${n}</span></span><span class="m p">${q} esercizi</span></div>`).join('')}</div>`,
+  giornata: () => {
+    const r = (f, et, v) => `<div class="riga v" style="padding:9px 0"><span class="pal ${f}"></span><span style="flex:1">${et}</span><b class="n" style="font-size:15px;${f === 'mio' ? 'color:var(--text)' : f ? 'color:#4a4a4a' : ''}">${v}</b></div>`
+    return `${giorni()}
+    <div class="card" style="padding:12px 16px"><p class="p">25 su 29 compilati · <strong>4 aspettano te</strong></p></div>
+    <div><p class="gr">Nutrizione</p>${r('', 'Giornata seguita', 'HIGH ON')}${r('', 'Peso (kg)', '80,4')}${r('', 'KCAL totali', '2.477')}${r('', 'CHO (g)', '318')}${r('', 'PRO (g)', '191')}${r('', 'FAT (g)', '49')}
+    <p class="gr">Digestione</p>${r('mio', 'Appetito (1-5)', '4')}${r('vuoto', 'Problemi digestivi', '—')}
+    <p class="gr">Attività</p>${r('', 'Passi totali', '10.840')}${r('', 'Sessione allenamento', 'D3')}
+    <p class="gr">Sonno</p>${r('', 'Durata sonno (ore)', '7h12')}${r('', 'HRV (ms)', '71')}</div>`
+  },
+  seduta: () => `${giorni()}
+    <div class="card"><div class="riga"><span class="fl" style="margin:0">Allenamento</span><span class="p cod">${segno()} D3 · Lower completo</span></div>
+    ${[['Smith squat', '100×5  100×5  100×5', '3 × 5 · RIR2'], ['Leg press', '180×8  180×8', '2 × 6-10 · RIR1'], ['Leg curl', '50×10  50×9', '2 × 8-12 · RIR1'], ['Calf press', '150×12  150×11', '2 × 8-15 · RIR1']].map(([n, s, p]) => `<div class="v" style="padding:8px 0"><div class="riga"><span>${n}</span><span class="a n p">${s}</span></div><p class="m" style="font-size:10.5px;margin-top:2px">${p}</p></div>`).join('')}
+    <p class="m p" style="margin-top:8px">9 serie.</p></div>`,
+  settimana: () => {
+    const n = st.sett, testo = st.nota[n] ?? `Settimana ${n} chiusa. Peso 80,4 di media, -0,2 sulla scorsa. Aderenza 96%. 5 sedute. 10.840 passi al giorno. Sonno 7h12 di media.`
+    const da = new Date(2027, 1, 1 + (n - 5) * 7), a = new Date(2027, 1, 7 + (n - 5) * 7), d = (x) => `${String(x.getDate()).padStart(2, '0')}.${String(x.getMonth() + 1).padStart(2, '0')}`
+    return `<div class="riga"><button class="chip" data-s="-1">‹ sett. ${n - 1}</button><span class="p" style="text-align:center">Settimana ${n}<span class="m" style="display:block">${d(da)} - ${d(a)}</span></span><button class="chip" data-s="1">sett. ${n + 1} ›</button></div>
+    <div class="card"><span class="fl">La settimana, dai tuoi dati</span>
+      ${voce('Peso medio', '80,4 kg')}${voce('Variazione sulla scorsa', '-0,2 kg')}${voce('Aderenza alimentare', '96%')}${voce('Precisione sui macro', '94%')}${voce('Sedute', '5')}${voce('Passi al giorno', '10.840')}${voce('Sonno medio', '7h12')}${voce('Recupero medio', '68%')}</div>
+    <div class="card"><span class="fl">${st.rs ? 'Testo per il coach' : 'Le mie note'}</span><textarea rows="5" id="nota">${testo}</textarea>
+      <div class="riga" style="justify-content:flex-start;margin-top:8px"><button class="chip" data-r="1">↺ Ricomponi</button><button class="chip" data-salva="1">Salva</button></div></div>
+    <div class="card"><span class="fl">Foto</span><button class="chip" data-foto="1">+ Aggiungi</button></div>
+    ${st.rs ? '<button class="pri" disabled>Invia il check — in attesa del collegamento</button>' : ''}`
+  },
+}
+const giorni = () => '<div class="riga"><button class="chip">‹ giorno prima</button><span class="chip" style="font-size:13px">📅 oggi</span><button class="chip" disabled style="opacity:.4">giorno dopo ›</button></div>'
+const NOMI = { piano: 'Piano', giornata: 'Giornata', seduta: 'Seduta', settimana: 'Settimana' }
+
+function corpo() {
+  if (st.tab === 'ep') return `<div><p class="m p" style="letter-spacing:.06em;margin-bottom:2px">ETP HEALTH · ${st.rs ? 'COACH' : 'AUTOGESTIONE'}</p><h1>${st.rs ? '🦠RS' : segno() + (st.sim === 'mono' ? '' : 'EP')}</h1><p class="m p" style="margin-top:2px">Settimana 6 · giorno 3</p></div>
+    <div class="sez">${Object.entries(NOMI).map(([k, n]) => `<button class="chip ${st.sez === k ? 'on' : ''}" data-z="${k}">${n}</button>`).join('')}</div>${pagine[st.sez]()}`
+  const cod = `<span class="cod">${segno()}`
+  if (st.tab === 'oggi') return `<h1>Oggi</h1><div class="card"><p class="p">${cod}</span><span>Ciclo 4 · giorno 3 di 7 · <strong>D3 Lower completo</strong></span></p></div>`
+  if (st.tab === 'cibo') return `<h1>Cibo</h1><div class="card"><span class="fl">Giornata</span><div class="riga"><span class="p">${cod} HIGH ON</span></span><span class="p m">C: 320, P: 190, G: 50</span></div></div><div class="card"><div class="riga"><span class="p">Riso basmati · 90 g</span><button class="chip on">${segno()} Sostituisci</button></div></div>`
+  if (st.tab === 'allena') return `<h1>Allena</h1><div class="card"><span class="fl">Tocca a te</span><p>${cod} D3</span><span>Lower completo</span></p><button class="pri" style="margin-top:12px">▶ Inizia D3</button></div><div class="card"><span class="fl">Schede</span>${SCHEDE.map(([c, n]) => `<div class="v">${cod} ${c}</span><span>${n}</span></div>`).join('')}</div>`
+  return `<h1>${VOCI[st.tab][0]}</h1><p class="m p">Qui non cambia niente.</p>`
+}
+function disegna(su) {
+  document.body.classList.toggle('rs', st.rs)
+  $('scelta').innerHTML = Object.entries(SIMBOLI).map(([k, [n, i]]) => `<button data-i="${k}" class="${!st.rs && st.sim === k ? 'on' : ''}">${i}${k === 'mono' ? 'Sigla' : n}</button>`).join('') + `<button data-i="rs" class="r ${st.rs ? 'on' : ''}">${VIRUS}RS oggi</button>`
+  $('app').innerHTML = corpo()
+  $('nav').innerHTML = Object.entries(VOCI).map(([k, [n, d]]) => `<button data-t="${k}" class="${k === 'ep' ? 'ep ' : ''}${st.tab === k ? 'on' : ''}">${k === 'ep' ? (st.rs ? VIRUS : SIMBOLI[st.sim][1]) : svg(d)}${k === 'ep' && st.rs ? 'RS' : n}</button>`).join('')
+  if (su) $('app').scrollTop = 0
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return
+  const d = b.dataset
+  if (d.i) { st.rs = d.i === 'rs'; if (!st.rs) st.sim = d.i; disegna() }
+  else if (d.t) { st.tab = d.t; disegna(true) }
+  else if (d.z) { st.sez = d.z; disegna(true) }
+  else if (d.s) { st.sett = Math.max(2, st.sett + Number(d.s)); disegna() }
+  else if (d.r) { delete st.nota[st.sett]; disegna() }
+  else if (d.salva) { st.nota[st.sett] = $('nota').value.replace(/</g, '&lt;'); b.textContent = '✓ Salvato' }
+  else if (d.foto) b.textContent = 'Qui si apre la galleria'
+})
+disegna()
+</script>
+</body>
+</html>
