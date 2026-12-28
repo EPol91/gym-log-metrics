@@ -10,6 +10,7 @@ import {
 } from '../db/lab'
 import { elencoKit } from '../db/kit'
 import { FoglioKit } from './Kit'
+import { Ricostituzione } from './Ricostituzione'
 import { usePersistedState } from '../util/persist'
 import { pushUndo } from '../util/undo'
 import { shiftDate, todayLocal } from '../util/date'
@@ -35,7 +36,7 @@ const FID: Record<Fiducia, string> = { forte: 'forte', medio: 'medio', incerto: 
 const ggmm = (d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}`
 const ggmmaa = (d: string) => `${ggmm(d)}.${d.slice(0, 4)}`
 
-type Vista = 'sonno' | 'ritenzione' | 'prove'
+type Vista = 'sonno' | 'ritenzione' | 'prove' | 'rico'
 
 export function LabScreen() {
   const [vista, setVista] = usePersistedState<Vista>('lab-vista', 'sonno')
@@ -44,12 +45,12 @@ export function LabScreen() {
   useEffect(() => { if (prove === undefined) return; let vivo = true; void lab(90).then((x) => { if (vivo) setL(x) }); return () => { vivo = false } }, [prove])
   return (
     <div className="col" style={{ gap: 9 }}>
-      <div className="row" style={{ gap: 6 }}>
-        {([['sonno', 'Sonno'], ['ritenzione', 'Ritenzione'], ['prove', 'Esperimenti']] as const).map(([k, n]) => (
+      <div className="row lab-viste" style={{ gap: 5 }}>
+        {([['sonno', 'Sonno'], ['ritenzione', 'Ritenzione'], ['prove', 'Esperimenti'], ['rico', 'Ricostituzione']] as const).map(([k, n]) => (
           <button key={k} className={vista === k ? 'chip on' : 'chip'} onClick={() => setVista(k)}>{n}</button>
         ))}
       </div>
-      {l && (vista === 'sonno' ? <Sonno l={l} /> : vista === 'ritenzione' ? <Trattieni r={l.ritenzione} /> : <Prove prove={l.prove} />)}
+      {vista === 'rico' ? <Ricostituzione /> : l && (vista === 'sonno' ? <Sonno l={l} /> : vista === 'ritenzione' ? <Trattieni r={l.ritenzione} /> : <Prove prove={l.prove} />)}
     </div>
   )
 }

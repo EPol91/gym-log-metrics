@@ -534,6 +534,51 @@ label.fl { font-size: 12px; color: var(--muted); display: block; margin-bottom: 
 .lab-dots { display: flex; gap: 5px; margin-top: 8px; }
 .lab-dots span { flex: 1; height: 5px; border-radius: 4px; background: var(--surface-3); }
 .lab-dots span.f { background: var(--gold); }
+
+/* Lab › Ricostituzione */
+.lab-viste .chip { font-size: 12.5px; padding: 6px 9px; white-space: nowrap; }
+.rico-seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px; padding: 3px; border-radius: 11px; background: var(--surface-2); border: 1px solid var(--line); }
+.rico-seg button { background: none; border: 0; border-radius: 8px; padding: 6px 4px; font-size: 12.5px; color: var(--muted); font-weight: 600; }
+.rico-seg button.on { background: var(--gold-bg); color: var(--gold); box-shadow: inset 0 0 0 1px #4a3e18; }
+.rico-passi { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); font-weight: 600; }
+.rico-passi > span:not(.riga) { display: flex; align-items: center; gap: 6px; }
+.rico-passi i { font-style: normal; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; border: 1px solid var(--line); }
+.rico-passi .on { color: var(--text); }
+.rico-passi .on i { background: var(--gold); border-color: var(--gold); color: #17140a; }
+.rico-passi .ok i { border-color: #4a3e18; color: var(--gold); }
+.rico-passi .riga { flex: 1; height: 1px; background: var(--line); }
+.rico-campo { background: var(--surface-2); border: 1px solid var(--line); border-radius: 11px; padding: 6px 9px 7px; min-width: 0; }
+.rico-campo > label { display: block; font-size: 10.5px; color: var(--muted); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.rico-campo .in { display: flex; align-items: baseline; gap: 6px; margin-top: 2px; }
+.rico-campo input, .rico-campo select { background: none; border: 0; padding: 0; border-radius: 0; width: 100%; min-width: 0; font-family: var(--f-numeri); font-weight: 600; font-size: 21px; line-height: 1.15; }
+.rico-campo input.testo, .rico-campo select { font-family: var(--f-testo); font-size: 17px; font-weight: 500; }
+.rico-campo select { appearance: auto; color: var(--text); }
+.rico-campo select option, .rico-campo select optgroup { background: var(--surface); color: var(--text); }
+.rico-u { display: flex; gap: 2px; flex: none; }
+.rico-u button { background: none; border: 0; font-size: 11.5px; font-weight: 600; color: var(--muted); padding: 2px 5px; border-radius: 6px; }
+.rico-u button.on { color: var(--gold); background: var(--gold-bg); }
+.rico-u button:disabled { opacity: .3; }
+.rico-consiglio { border: 1px solid #4a3e18; background: linear-gradient(180deg, #221d0e, #17150f); border-radius: 13px; padding: 10px 12px; }
+.rico-consiglio .grande, .rico-ris .grande { font-family: var(--f-numeri); font-weight: 600; font-size: 44px; color: var(--gold); line-height: 1; }
+.rico-consiglio .perche { font-size: 13px; color: #e8e3d8; margin-top: 3px; line-height: 1.4; }
+.rico-alt { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 9px; }
+.rico-alt button { font-size: 12px; padding: 5px 9px; border-radius: 9px; border: 1px solid var(--line); color: #c9c4b9; background: var(--surface-2); }
+.rico-alt button b { font-family: var(--f-numeri); font-size: 14px; font-weight: 600; color: var(--text); margin-right: 3px; }
+.rico-alt button.on { border-color: var(--gold); color: var(--gold); }
+.rico-alt button.on b { color: var(--gold); }
+.rico-recap { display: flex; align-items: center; gap: 8px; padding: 8px 11px; border-radius: 11px; border: 1px solid var(--line); background: var(--surface-2); font-size: 13px; }
+.rico-recap b { font-size: 14px; }
+.rico-recap button { margin-left: auto; background: none; border: 0; padding: 0; color: var(--gold); font-size: 12.5px; text-decoration: underline; flex: none; }
+.rico-ris { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.rico-ris .grande { font-size: 40px; }
+.rico-ris .dopo { font-size: 14px; }
+.rico-ris .ml { font-size: 12.5px; color: var(--muted); width: 100%; }
+.rico-ris.male .grande { color: #e0614f; }
+.rico-avviso { font-size: 12.5px; line-height: 1.4; border-radius: 10px; padding: 7px 10px; background: #22100e; border: 1px solid #4a1f19; color: #f0a59a; }
+.rico-avviso b { color: #ffcabf; }
+.rico-fla { padding: 10px 0; border-top: 1px solid var(--line); }
+.rico-fla:first-child { border-top: 0; }
+.rico-fla .d { font-size: 12.5px; color: #c9c4b9; margin-top: 2px; }
 .lab-fin { display: flex; align-items: center; gap: 8px; width: 100%; padding: 9px 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; text-align: left; font-size: 13.5px; }
 .lab-fin .t { flex: 1; min-width: 0; }
 .lab-fin .t i { display: block; font-style: normal; font-size: 11.5px; color: var(--muted); }

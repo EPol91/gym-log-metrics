@@ -27,6 +27,7 @@ const NOMI: Record<string, string> = {
   dayTemplates: 'giornate tipo',
   integTabelle: 'tabelle degli integratori', integPrese: 'integratori presi',
   kit: 'kit', kitUsi: 'kit usati', prove: 'esperimenti del Lab',
+  flaconi: 'flaconi sciolti',
 }
 const nome = (t: string) => NOMI[t] ?? t
 

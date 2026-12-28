@@ -8,7 +8,7 @@ import type {
   BodyMeasurement, NutritionContext, CardioSession, TrainingPhase, WorkoutTemplate, CardioPreset,
   DailyReadiness, WeeklyGoalChange, Food, FoodLog, SavedMeal, DayType, Meal,
   Habit, HabitEntry, Recipe, WhoopDay, WhoopWorkout, DayTemplate, RsDay, RsCheck,
-  IntegTabella, IntegPresa, Kit, KitUso, Prova,
+  IntegTabella, IntegPresa, Kit, KitUso, Prova, Flacone,
 } from './schema'
 
 export class GymLogDB extends Dexie {
@@ -44,6 +44,7 @@ export class GymLogDB extends Dexie {
   kit!: Table<Kit, string>
   kitUsi!: Table<KitUso, string>
   prove!: Table<Prova, string>
+  flaconi!: Table<Flacone, string>
 
   constructor() {
     /*
@@ -206,6 +207,11 @@ export class GymLogDB extends Dexie {
       kit: 'id, userId',
       kitUsi: 'id, userId, dal',
       prove: 'id, userId, dal',
+    })
+
+    // v18 — Lab › Ricostituzione: i flaconi sciolti. Nessuna migrazione: e' nuova.
+    this.version(18).stores({
+      flaconi: 'id, userId, sciolto',
     })
 
   }

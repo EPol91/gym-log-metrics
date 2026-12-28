@@ -271,6 +271,26 @@ export interface KitUso extends BaseRecord {
 export type MisuraLab = 'sonno' | 'profondo' | 'hrv' | 'recupero' | 'peso'
 
 /** Provi una cosa per qualche giorno e la confronti coi giorni prima. */
+/**
+ * Lab › Ricostituzione: un flacone sciolto. Quantita' e dose sono le tue; la
+ * siringa e' quella con cui la tiri (tacche U-100: 100 = 1 ml).
+ */
+export interface Flacone extends BaseRecord {
+  nome: string
+  quantita: number
+  unita: 'mg' | 'UI'
+  acquaMl: number
+  dose: number
+  unitaDose: 'mg' | 'mcg' | 'UI'
+  siringa: 30 | 50 | 100
+  /** il giorno in cui l'hai sciolto */
+  sciolto: ISODate
+  /** shot segnati */
+  fatte: number
+  /** finito o buttato: esce dall'elenco */
+  finito?: ISODate
+}
+
 export interface Prova extends BaseRecord {
   nome: string
   misura: MisuraLab
