@@ -676,6 +676,8 @@ label.fl { font-size: 12px; color: var(--muted); display: block; margin-bottom: 
 .w-og p.ri { color: #e9ad7b; }
 .w-og p.su { color: var(--good); }
 .w-og p.come { margin-top: 3px; font-size: 12px; color: var(--muted); }
+.w-prima { margin: 5px 0 0; padding: 6px 10px 7px; border: 1px solid #4a3e18; border-radius: 10px; background: #17150d; font-size: 12.8px; line-height: 1.35; color: var(--text); text-align: left; }
+.w-prima b { margin-right: 6px; color: var(--gold); font-weight: 600; }
 .w-oggi { display: block; font: 600 16.5px/1.15 var(--f-numeri); color: var(--gold-hi); margin-top: 3px; }
 .w-oggi.ri { color: #e9ad7b; }
 .w-ta { display: grid; margin-top: 12px; }

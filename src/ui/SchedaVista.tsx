@@ -14,8 +14,9 @@ import { fmtData } from '../util/format'
 import type { SetEntry } from '../db/schema'
 import { conEp, conNumeri, rigaTenuta, schedaDiRs, segno } from '../rs/fonte'
 import { Nome } from './SegnoPiano'
-import { schedaDiOggi } from '../rs/settimane'
-import { RigaObiettivo } from './Settimane'
+import { notaPrima, schedaDiOggi } from '../rs/settimane'
+import { todayLocal } from '../util/date'
+import { NotaPrima, RigaObiettivo } from './Settimane'
 
 /** L'ultima volta che hai fatto un esercizio, in due parole. */
 async function ultimaVolta(exerciseId: string): Promise<{ data: string; sets: SetEntry[] } | null> {
@@ -49,6 +50,7 @@ export function SchedaVista({ templateId, onClose, onInizia }: {
   const nome = (id: string) => esercizi.find((e) => e.id === id)?.name ?? '—'
   const sua = schedaDiRs(utente, scheda)
   const scrivi = (x: string) => (sua ? x : scheda.fuoriPiano ? segno(x) : <Nome testo={x} />)
+  const notaDi = (id: string) => notaPrima(utente, scheda, id, todayLocal())
   // Una scheda di un ciclo conservato ha le sue prescrizioni con se', non nelle note.
   const note = (id: string) => {
     const r = (esercizi.find((e) => e.id === id)?.settings ?? '').split('\n').map((x) => x.trim()).filter(Boolean)
@@ -96,6 +98,7 @@ export function SchedaVista({ templateId, onClose, onInizia }: {
               {dalCoach.map((r, k) => (
                 <p key={k} className="small" style={{ margin: '3px 0 0 26px', color: 'var(--rs)' }}>{scrivi(conEp() && !sua ? conNumeri(r) : r)}</p>
               ))}
+              {notaDi(it.exerciseId) && <div style={{ marginLeft: 26 }}><NotaPrima nota={notaDi(it.exerciseId)!} /></div>}
               {mie.length > 0 && (
                 <p className="muted small" style={{ margin: '3px 0 0 26px' }}>⚙ {mie.join(' · ')}</p>
               )}

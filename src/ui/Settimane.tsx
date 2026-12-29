@@ -29,6 +29,11 @@ export function useObiettivo(entry: ExerciseEntry): Obiettivo | null | undefined
   return ob
 }
 
+/** Come affrontarlo finche' il ciclo non comincia. */
+export function NotaPrima({ nota }: { nota: { al: string; testo: string } }) {
+  return <p className="w-prima"><b>Fino al {nota.al.slice(8, 10)}.{nota.al.slice(5, 7)}</b>{nota.testo}</p>
+}
+
 export function StrisciaSettimane({ fasi, ora, onApri }: { fasi: FaseSettimana[]; ora: number; onApri: () => void }) {
   const n = fasi.length - 1
   return (

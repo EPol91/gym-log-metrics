@@ -30,8 +30,8 @@ import { fmtRest } from '../util/format'
 import type { ExerciseEntry, SetEntry } from '../db/schema'
 import { conEp, conNumeri, rigaTenuta, schedaDiRs } from '../rs/fonte'
 import { Nome } from './SegnoPiano'
-import { obiettivoEntry, partenzaObiettivo, pesoPiano, type Obiettivo } from '../rs/settimane'
-import { RiquadroObiettivo, useObiettivo } from './Settimane'
+import { notaPrima, obiettivoEntry, partenzaObiettivo, pesoPiano, type Obiettivo } from '../rs/settimane'
+import { NotaPrima, RiquadroObiettivo, useObiettivo } from './Settimane'
 
 const REST_PRESETS = [60, 90, 120, 150, 180]
 
@@ -550,7 +550,7 @@ function StrumentiEsercizio({ entry, name, settings, inclinazione, foto, peso, i
   const scheda = useLiveQuery(async () => {
     const [s, u] = await Promise.all([getSession(entry.sessionId), getUser()])
     const t = s?.srcTemplateId ? await getTemplate(s.srcTemplateId) : undefined
-    return { codice: t?.name.match(/\b(D\d+)\b/)?.[1] ?? '', tenuta: !!t?.fuoriPiano, riga: t?.fuoriPiano ? rigaTenuta(t, entry.alPostoDi ?? entry.exerciseId) : null, sua: schedaDiRs(u, t) }
+    return { codice: t?.name.match(/\b(D\d+)\b/)?.[1] ?? '', tenuta: !!t?.fuoriPiano, riga: t?.fuoriPiano ? rigaTenuta(t, entry.alPostoDi ?? entry.exerciseId) : null, sua: schedaDiRs(u, t), prima: s ? notaPrima(u, t, entry.exerciseId, s.date) : null }
   }, [entry.sessionId, entry.exerciseId, entry.alPostoDi])
   const oggi = scheda?.codice
   const coachMostrate = (scheda?.tenuta ? (scheda.riga ? [scheda.riga] : []) : coachOriginale.length ? coachOriginale : righeCoach)
@@ -653,6 +653,7 @@ function StrumentiEsercizio({ entry, name, settings, inclinazione, foto, peso, i
           ) : scrivi(coachMostrate.join(' · '))}
         </button>
       )}
+      {scheda?.prima && !showCoach && <NotaPrima nota={scheda.prima} />}
       {showSettings && (
         <textarea defaultValue={mieNote} rows={2} placeholder="Regolazioni macchina: sellino, poggiapetto…" style={{ width: '100%' }}
           // Si riscrivono solo le tue righe: quelle del coach si rimettono

@@ -18,7 +18,7 @@ import { db } from '../db/db'
 import { cicloRs, inizioSettimane, type CicloRs } from './cicloSedute'
 import { pezziScheda, schedaInPiano } from './fonte'
 import { daysBetween, shiftDate, todayLocal } from '../util/date'
-import type { FaseSettimana, ProgrammaRiga, SetEntry, SettimanePiano, WorkoutSession, WorkoutTemplate } from '../db/schema'
+import type { FaseSettimana, ProgrammaRiga, SetEntry, SettimanePiano, User, WorkoutSession, WorkoutTemplate } from '../db/schema'
 
 export const NOME_FASE: Record<FaseSettimana, string> = {
   rientro: 'Rientro', misura: 'Misura', base: 'Base', scarico: 'Scarico', pesante: 'Pesante', test: 'Test',
@@ -118,6 +118,17 @@ interface Contesto {
   oggi: string
   /** Le sedute iniziate dopo non contano. */
   finoA: string
+}
+
+/**
+ * La nota di una scheda per il periodo prima del ciclo («prova 97,5 × 5-6, poi 3×5 a 85»):
+ * dal primo giorno del ciclo comanda il piano delle settimane e la nota sparisce da sola.
+ */
+export function notaPrima(u: User | null | undefined, t: WorkoutTemplate | null | undefined, exerciseId: string, giorno: string): { al: string; testo: string } | null {
+  const s = u?.pianoFonte?.settimane, testo = t && schedaInPiano(t) ? t.notePrima?.[exerciseId] : undefined
+  if (!s || !testo) return null
+  const al = inizioSettimane(s)
+  return giorno < al ? { al, testo } : null
 }
 
 /** `anchePrima`: serve anche se il ciclo non e' cominciato, per guardare le settimane in anticipo. */

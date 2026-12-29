@@ -994,7 +994,7 @@ export interface ProgrammaRiga {
 }
 
 /** Una riga di scheda come viaggia fra Cockpit e telefono. */
-export interface RigaScheda { id: string | null; nome: string; muscolo?: string; sr: string; coppia?: string | null; programma?: ProgrammaRiga }
+export interface RigaScheda { id: string | null; nome: string; muscolo?: string; sr: string; coppia?: string | null; programma?: ProgrammaRiga; notaPrima?: string }
 export interface SchedaPiano {
   uid: string; codice: string; nome: string; tipo?: string; focus?: string; righe: RigaScheda[]
   /** Il giorno della settimana in cui cade: 1 = lunedi'. */
@@ -1034,6 +1034,8 @@ export interface WorkoutTemplate extends BaseRecord {
   prescrizioni?: Record<string, string>
   /** Le settimane, esercizio per esercizio. */
   programma?: Record<string, ProgrammaRiga>
+  /** Come affrontare un esercizio finche' il ciclo a settimane non comincia (id esercizio → nota): da quel giorno non si vede piu'. */
+  notePrima?: Record<string, string>
   /** Il giorno della settimana previsto: 1 = lunedi'. */
   giorno?: number
   /** Esercizi di alcune settimane soltanto (l'RDL leggero del rientro). */

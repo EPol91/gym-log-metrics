@@ -141,7 +141,7 @@ export function schedeDi(templates: WorkoutTemplate[], esercizi: Map<string, Exe
         const e = esercizi.get(it.exerciseId)
         const sr = t.prescrizioni?.[it.exerciseId]
           ?? righe(e?.settings).map((r) => r.trim().match(RIGA)).find((m) => m?.[1] === p.codice)?.[2] ?? ''
-        return { id: it.exerciseId, nome: e?.name ?? '', muscolo: e?.muscle, sr, ...(it.coppia ? { coppia: it.coppia } : {}), ...(t.programma?.[it.exerciseId] ? { programma: t.programma[it.exerciseId] } : {}) }
+        return { id: it.exerciseId, nome: e?.name ?? '', muscolo: e?.muscle, sr, ...(it.coppia ? { coppia: it.coppia } : {}), ...(t.programma?.[it.exerciseId] ? { programma: t.programma[it.exerciseId] } : {}), ...(t.notePrima?.[it.exerciseId] ? { notaPrima: t.notePrima[it.exerciseId] } : {}) }
       }),
     }
   }).filter((x): x is NonNullable<typeof x> => !!x).sort((a, b) => Number(a.codice.slice(1)) - Number(b.codice.slice(1)))
@@ -208,6 +208,7 @@ function confrontaScheda(a: SchedaPiano, b: SchedaPiano): string[] {
     if (!v) out.push(`+ ${r.nome}`)
     else if (n(v.sr) !== n(r.sr)) out.push(`${r.nome}: ${r.sr || 'senza prescrizione'}`)
     else if (JSON.stringify(v.programma ?? null) !== JSON.stringify(r.programma ?? null)) out.push(`${r.nome}: ${r.programma ? 'cambiano le settimane' : 'senza settimane'}`)
+    else if (n(v.notaPrima ?? '') !== n(r.notaPrima ?? '')) out.push(`${r.nome}: ${r.notaPrima ? `nota «${r.notaPrima}»` : 'senza nota'}`)
     else if (!!v.coppia !== !!r.coppia) out.push(`${r.nome}: ${r.coppia ? 'in superset' : 'non più in superset'}`)
   }
   for (const r of a.righe) if (!dopo.has(ch(r))) out.push(`− ${r.nome}`)
@@ -276,10 +277,12 @@ async function scriviSchede(lista: SchedaPiano[], ts: string, sciolte: { id: str
   for (const s of [...lista].sort((a, b) => Number(a.codice.slice(1)) - Number(b.codice.slice(1)))) {
     const items: TemplateItem[] = []
     const programma: NonNullable<WorkoutTemplate['programma']> = {}
+    const notePrima: Record<string, string> = {}
     for (const r of s.righe) {
       const id = await esercizioDi(r, esercizi, ts)
       items.push({ exerciseId: id, order: items.length, ...(r.coppia ? { coppia: r.coppia } : {}) })
       if (r.programma) programma[id] = r.programma
+      if (r.notaPrima?.trim()) notePrima[id] = r.notaPrima.trim()
       if (r.sr.trim()) nuove.set(id, [...(nuove.get(id) ?? []), `🦠 ${s.codice} · ${r.sr.trim()}`])
     }
     // Gli esercizi di alcune settimane soltanto non sono righe della scheda: restano a parte.
@@ -287,6 +290,7 @@ async function scriviSchede(lista: SchedaPiano[], ts: string, sciolte: { id: str
     for (const r of s.soloAlcune ?? []) if (r.programma) soloAlcune.push({ exerciseId: await esercizioDi(r, esercizi, ts), dopo: r.dopo, sr: r.sr, programma: r.programma })
     const settimane = {
       ...(Object.keys(programma).length ? { programma } : {}), ...(soloAlcune.length ? { soloAlcune } : {}), ...(s.giorno ? { giorno: s.giorno } : {}),
+      ...(Object.keys(notePrima).length ? { notePrima } : {}),
     }
     const nome = `🦠 ${s.codice} · ${s.nome.trim()}`
     const tipo = TIPI.includes(s.tipo as WorkoutType) ? s.tipo as WorkoutType : 'custom'
@@ -294,7 +298,7 @@ async function scriviSchede(lista: SchedaPiano[], ts: string, sciolte: { id: str
     const t = templates.find((x) => x.id === s.uid)
     if (t) {
       // put e non update: `fuoriPiano` e `prescrizioni` devono sparire, non restare a undefined.
-      const { fuoriPiano: _f, prescrizioni: _p, focus: _m, programma: _w, soloAlcune: _s, giorno: _g, ...resto } = t
+      const { fuoriPiano: _f, prescrizioni: _p, focus: _m, programma: _w, soloAlcune: _s, giorno: _g, notePrima: _n, ...resto } = t
       await db.templates.put({ ...resto, name: nome, type: s.tipo ? tipo : t.type, items, ...(s.focus ? { focus: s.focus } : {}), ...settimane, updatedAt: ts })
     } else await db.templates.add({ id: s.uid, userId: U, createdAt: ts, updatedAt: ts, name: nome, type: tipo, items, ...(s.focus ? { focus: s.focus } : {}), ...settimane })
   }
