@@ -359,8 +359,8 @@ function CardAllenamento({ home, ongoing, onStart, onResume }: {
               ritardo o la seduta da recuperare prendono il posto di «nei tempi». */}
           <div className="row spread" style={{ gap: 8 }}>
             <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 11, fontWeight: 600, color: 'var(--rs-chiaro)' }}>
-              <Nome testo="🦠 " />Ciclo {ciclo.numero} · giorno {ciclo.giorno} di {ciclo.giorniPrevisti} ·{' '}
-              {scavalcate.length > 0
+              <Nome testo="🦠 " />{ciclo.parte ? `${ciclo.parte.nome} dal ${fmtData(ciclo.parte.dal).slice(0, 5)}` : `Ciclo ${ciclo.numero} · giorno ${ciclo.giorno} di ${ciclo.giorniPrevisti} · `}
+              {ciclo.parte ? null : scavalcate.length > 0
                 ? <span style={{ color: '#ff6b5f' }}>{scavalcate.map((p) => p.codice).join(', ')} da recuperare</span>
                 : ciclo.oltre > 0
                   ? <span style={{ color: '#e0a030' }}>+{ciclo.oltre} in ritardo</span>

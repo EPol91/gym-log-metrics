@@ -101,7 +101,10 @@ export function TrainScreen({ onStartWorkout, onStartScheda, onResumeWorkout, on
         <div className="card eroe-a">
           <div className="row spread">
             <span className="etichetta-p" style={{ color: scavalcata ? 'var(--coach)' : 'var(--gold)', fontWeight: 600 }}>{scavalcata ? 'Da recuperare' : 'Tocca a te'}</span>
-            <span className="muted" style={{ fontSize: 12 }}>{sett?.w === 0 ? `seduta ${Math.min(ciclo.fatte + 1, ciclo.totale)} di ${ciclo.totale}` : `${sett ? 'giro' : 'ciclo'} · giorno ${ciclo.giorno}${sett && ciclo.giorno > ciclo.giorniPrevisti ? '' : ` di ${ciclo.giorniPrevisti}`}`}</span>
+            {ciclo.parte ? (
+              <button className="muted" style={{ border: 0, background: 'none', padding: '6px 0 6px 12px', margin: '-6px 0', fontSize: 12 }}
+                onClick={() => setSettimane(true)}>{ciclo.parte.nome} dal {ggmm(ciclo.parte.dal)} <span style={{ color: 'var(--gold)' }}>›</span></button>
+            ) : <span className="muted" style={{ fontSize: 12 }}>{sett?.w === 0 ? `seduta ${Math.min(ciclo.fatte + 1, ciclo.totale)} di ${ciclo.totale}` : `${sett ? 'giro' : 'ciclo'} · giorno ${ciclo.giorno}${sett && ciclo.giorno > ciclo.giorniPrevisti ? '' : ` di ${ciclo.giorniPrevisti}`}`}</span>}
           </div>
           <div className="tit-a"><SegnoEp />{cima.scheda ? nomeScheda(cima.scheda.name) : ciclo.prossima}</div>
           <div className="muted" style={{ fontSize: 12.5, marginTop: 2 }}>

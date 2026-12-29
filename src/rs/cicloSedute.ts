@@ -27,6 +27,7 @@ import { todayLocal, daysBetween, shiftDate } from '../util/date'
 import { SEDUTE_RS } from './protocollo'
 import { RS_START_DEFAULT } from './rs'
 import { fonteDi, schedaInPiano, pezziScheda } from './fonte'
+import type { SettimanePiano } from '../db/schema'
 
 const U = LOCAL_USER_ID
 
@@ -45,6 +46,9 @@ export interface CicloChiuso {
   /** Chiuso da te, non dalle cinque sedute. */
   aMano?: boolean
 }
+
+/** Il primo giorno del ciclo a settimane: quello del rientro, o la settimana 1 se il rientro non c'e'. */
+export const inizioSettimane = (s: SettimanePiano): string => [s.dal, ...Object.values(s.rientro ?? {})].sort()[0]
 
 export interface CicloRs {
   /** Numero del ciclo in corso, contando dall'inizio del protocollo. */
@@ -67,7 +71,13 @@ export interface CicloRs {
   /** L'ultima seduta del coach registrata. */
   ultima: { codice: string; date: string } | null
   chiusi: CicloChiuso[]
-  /** La settimana del piano: il numero del giro, 0 nel rientro. Null se il piano non ha settimane, o sono finite. */
+  /**
+   * Il ciclo a settimane non e' ancora cominciato: le schede si possono gia' fare,
+   * ma sono schede normali. Niente settimana, niente kg del piano, e quello che
+   * fai adesso non consuma le sedute del rientro.
+   */
+  parte: { nome: string; dal: string } | null
+  /** La settimana del piano: il numero del giro, 0 nel rientro. Null se il piano non ha settimane, non sono cominciate o sono finite. */
   settimana: number | null
   /** Tutti i giri con le loro sedute, quello aperto compreso. */
   giri: { numero: number; sedute: Seduta[] }[]
@@ -91,9 +101,12 @@ export async function cicloRs(oggi = todayLocal()): Promise<CicloRs | null> {
   // Cambiate le schede, il conto riparte: i cicli di prima erano di altre sedute.
   const settimane = ep ? conta?.settimane : undefined
   // Prima della settimana 1 c'e' il rientro: i suoi giri non contano, la 1 comincia pulita.
-  const rientro = !!settimane && oggi < settimane.dal
+  const primoGiorno = settimane && inizioSettimane(settimane)
+  const prima = !!primoGiorno && oggi < primoGiorno
+  const rientro = !!settimane && !prima && oggi < settimane.dal
   const cambio = conta?.cicloDal ?? utente?.rsStart ?? RS_START_DEFAULT
-  const inizioProtocollo = settimane && !rientro && settimane.dal > cambio ? settimane.dal : cambio
+  const daQui = !settimane || prima ? cambio : rientro ? primoGiorno! : settimane.dal
+  const inizioProtocollo = daQui > cambio ? daQui : cambio
   const chiusureAMano = [...(utente?.cicliChiusiAMano ?? [])].filter((d) => !conta?.cicloDal || d >= inizioProtocollo).sort()
 
   const schede = await db.templates.where('userId').equals(U).toArray()
@@ -191,7 +204,7 @@ export async function cicloRs(oggi = todayLocal()): Promise<CicloRs | null> {
     // saltata e' l'informazione piu' importante delle due — un ritardo si
     // recupera da solo, una saltata la devi vedere.
     const dopoDiLei = ordine.slice(ordine.indexOf(codice) + 1)
-    if (dopoDiLei.some((c) => fatte.has(c))) return { codice, stato: 'scavalcata' as const }
+    if (!prima && dopoDiLei.some((c) => fatte.has(c))) return { codice, stato: 'scavalcata' as const }
     return { codice, stato: codice === prossima ? 'tocca' as const : 'dopo' as const }
   })
 
@@ -210,11 +223,12 @@ export async function cicloRs(oggi = todayLocal()): Promise<CicloRs | null> {
     totale: ordine.length,
     giorno,
     giorniPrevisti: giorniCiclo,
-    oltre: Math.max(0, giorno - giorniCiclo),
+    oltre: prima ? 0 : Math.max(0, giorno - giorniCiclo),
     prossima,
     ultima: ultimaSeduta ? { codice: ultimaSeduta.codice, date: ultimaSeduta.date } : null,
     chiusi: chiusi.slice(0, 4),
-    settimana: !settimane ? null : rientro ? 0 : numero < settimane.fasi.length ? numero : null,
+    parte: prima ? { nome: conta?.ciclo ?? 'Il ciclo', dal: primoGiorno! } : null,
+    settimana: !settimane || prima ? null : rientro ? 0 : numero < settimane.fasi.length ? numero : null,
     giri: [...giri.map((g, i) => ({ numero: i + 1, sedute: g.sedute })), { numero, sedute: corrente }],
     storico: {
       inTempo,

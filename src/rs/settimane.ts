@@ -6,7 +6,8 @@
 //
 //   - La settimana e' il giro: si va avanti quando le sedute del giro sono fatte
 //     tutte, non quando gira il calendario. Se la D4 slitta a lunedi', resta la
-//     D4 di quella settimana. Il rientro (settimana 0) e' solo fino alla data.
+//     D4 di quella settimana. Il rientro (settimana 0) va dal suo primo giorno alla
+//     settimana 1; prima ancora le schede sono schede normali, senza obiettivi.
 //   - Fondamentali (con `passo`): i kg sono quelli del piano. Se una settimana di
 //     base o pesante non e' chiusa tutta, quel peso si ripete e le settimane dopo
 //     scendono di un passo.
@@ -14,7 +15,7 @@
 //     scarichi; il piano dice solo da dove si comincia.
 
 import { db } from '../db/db'
-import { cicloRs, type CicloRs } from './cicloSedute'
+import { cicloRs, inizioSettimane, type CicloRs } from './cicloSedute'
 import { pezziScheda, schedaInPiano } from './fonte'
 import { daysBetween, shiftDate, todayLocal } from '../util/date'
 import type { FaseSettimana, ProgrammaRiga, SetEntry, SettimanePiano, WorkoutSession, WorkoutTemplate } from '../db/schema'
@@ -119,16 +120,19 @@ interface Contesto {
   finoA: string
 }
 
-export async function contestoScheda(templateId: string, sessione?: WorkoutSession): Promise<Contesto | null> {
+/** `anchePrima`: serve anche se il ciclo non e' cominciato, per guardare le settimane in anticipo. */
+export async function contestoScheda(templateId: string, sessione?: WorkoutSession, anchePrima = false): Promise<Contesto | null> {
   const oggi = todayLocal()
   const [u, t] = await Promise.all([db.users.toCollection().first(), db.templates.get(templateId)])
   const settimane = u?.pianoFonte?.fonte === 'EP' ? u.pianoFonte.settimane : undefined
   const codice = t ? pezziScheda(t.name)?.codice : undefined
   if (!settimane || !t || !codice || !schedaInPiano(t)) return null
+  if (sessione && sessione.date < inizioSettimane(settimane)) return null
   const ciclo = await cicloRs(oggi)
   if (!ciclo) return null
   const suo = sessione && ciclo.giri.find((g) => g.sedute.some((s) => s.id === sessione.id))?.numero
-  const dalRientro = sessione ? sessione.date < settimane.dal : ciclo.settimana === 0
+  if (!sessione && ciclo.parte && !anchePrima) return null
+  const dalRientro = sessione ? sessione.date < settimane.dal : ciclo.settimana === 0 || !!ciclo.parte
   if (sessione && u!.pianoFonte!.cicloDal && sessione.date < u!.pianoFonte!.cicloDal) return null
   const w = dalRientro ? 0 : suo ?? ciclo.settimana
   if (w == null || w >= settimane.fasi.length) return null
@@ -385,7 +389,7 @@ export function aFine(ob: Obiettivo, fatte: Fatta[]): { tono: Tono; testo: strin
 function previsto(c: Pick<Contesto, 'ciclo' | 'settimane' | 'codice'>, giorno: number | undefined, w: number): string | null {
   if (w === 0) return c.settimane.rientro?.[c.codice] ?? null
   if (!giorno) return null
-  const ora = c.ciclo.settimana ?? 1
+  const ora = c.ciclo.parte ? 0 : c.ciclo.settimana ?? 1
   if (ora === 0) return shiftDate(c.settimane.dal, (w - 1) * 7 + giorno - 1)
   // Il giro nuovo comincia di lunedi'; se quello prima si e' chiuso tardi, le sedute scorrono.
   const g = new Date(`${c.ciclo.dal}T12:00`).getDay()
@@ -410,8 +414,9 @@ export async function giorniPrevisti(ciclo: CicloRs): Promise<Record<string, str
 export interface RigaSettimana { w: number; data: string; fase: FaseSettimana; testo: string; ora: boolean }
 export async function quadroSettimane(templateId: string, exerciseId: string | null, sessionId?: string): Promise<{ righe: RigaSettimana[]; exerciseId: string; ob: Obiettivo | null } | null> {
   const s = sessionId ? await db.sessions.get(sessionId) : undefined
-  const c = await contestoScheda(templateId, s)
+  const c = await contestoScheda(templateId, s, true)
   if (!c) return null
+  const ora = c.ciclo.parte ? 0 : c.ciclo.settimana
   const es = exerciseId ?? c.t.items.find((x) => c.t.programma?.[x.exerciseId]?.passo)?.exerciseId ?? c.t.items[0]?.exerciseId
   const riga = es ? await rigaDi(c, es) : null
   if (!es || !riga) return null
@@ -420,7 +425,7 @@ export async function quadroSettimane(templateId: string, exerciseId: string | n
   const righe: RigaSettimana[] = []
   for (let w = 1; w < c.settimane.fasi.length; w++) {
     const serie = serieSettimana(c, riga.p, w, x, senzaPeso), fase = c.settimane.fasi[w]
-    const d = (c.ciclo.settimana ? vere.get(w) : undefined) ?? (w >= (c.ciclo.settimana ?? 99) ? previsto(c, c.t.giorno, w) : null)
+    const d = (ora ? vere.get(w) : undefined) ?? (w >= (ora ?? 99) ? previsto(c, c.t.giorno, w) : null)
     const testo = !serie ? '—' : testoObiettivo({ serie, fondamentale: !!riga.p.passo, secondi: !!riga.p.secondi } as Obiettivo).replace(' kg', '')
     righe.push({ w, data: d ? ggmm(d) : '', fase, testo, ora: w === c.w })
   }

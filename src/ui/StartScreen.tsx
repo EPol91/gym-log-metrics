@@ -5,10 +5,9 @@ import { listTemplates, deleteTemplate, listGyms, setDefaultGym, addGym, updateT
 import { db } from '../db/db'
 import { LOCAL_USER_ID } from '../db/seed'
 import { cicloRs } from '../rs/cicloSedute'
-import { fonteDi, schedaDiRs, schedaInPiano } from '../rs/fonte'
+import { schedaDiRs, schedaInPiano } from '../rs/fonte'
 import { nomeScheda } from '../scores/confronto'
 import { fmtData } from '../util/format'
-import { todayLocal } from '../util/date'
 import { TemplateEditor } from './TemplateEditor'
 import { SchedaVista } from './SchedaVista'
 import { getPosition, distanceMeters, fmtDistance, isGeoSupported } from '../util/geo'
@@ -67,10 +66,9 @@ export function StartScreen({
   // Le schede di un ciclo messo da parte: si vedono e si possono ancora fare, ma il piano non le conta.
   const conservate = tutti.filter((t) => t.fuoriPiano).sort((a, b) => a.name.localeCompare(b.name, 'it'))
   const diRs = conservate.filter((t) => schedaDiRs(utente, t)), altre = conservate.filter((t) => !schedaDiRs(utente, t))
-  // Il tuo ciclo comincia col primo giorno di rientro, o dalla settimana 1: fino ad allora ti alleni ancora con quelle di RS.
-  const sett = utente && fonteDi(utente) === 'EP' ? utente.pianoFonte?.settimane : undefined
-  const inizio = sett && [sett.dal, ...Object.values(sett.rientro ?? {})].sort()[0]
-  const primaRs = !!inizio && todayLocal() < inizio && diRs.length > 0
+  // Finche' il ciclo a settimane non comincia le schede di RS restano aperte, sotto le tue.
+  const parte = ciclo?.parte
+  const primaRs = !!parte && diRs.length > 0
   const mie = tutti.filter((t) => !t.name.startsWith('🦠') && !t.cardio)
   const cardio = tutti.filter((t) => !t.name.startsWith('🦠') && t.cardio)
   const schede = [...delCoach, ...mie].sort((a, b) => Number(b.id === tocca) - Number(a.id === tocca))
@@ -164,7 +162,7 @@ export function StartScreen({
         </div>
       )}
 
-      <span className="etichetta-p" style={{ margin: '4px 0 -4px 4px' }}>Le tue schede{primaRs && ` · ${utente?.pianoFonte?.ciclo ?? 'ciclo'} dal ${ggmm(inizio!)}`}</span>
+      <span className="etichetta-p" style={{ margin: '4px 0 -4px 4px' }}>Le tue schede{parte && ` · ${parte.nome} dal ${ggmm(parte.dal)}`}</span>
       {schede.length === 0
         ? <p className="muted small">Nessuna scheda. Creane una o salvane una a fine allenamento.</p>
         : <div className="lista-p">{schede.map((t) => riga(t, 'scheda'))}</div>}

@@ -207,12 +207,12 @@ const scomparti = (g: GruppoInteg) => `${g.scomparti.length === 1 ? 'scomparto' 
 
 /**
  * A che punto e' il ciclo, per l'avviso: con RS l'obiettivo del Profilo, con EP il
- * giro del piano, lo stesso che si legge in Oggi. Nel rientro non c'e' un giro da chiudere.
+ * giro del piano, lo stesso che si legge in Oggi. Nel rientro, e prima che il ciclo cominci, non c'e' un giro da chiudere.
  */
 async function puntoCiclo(oggi: string, user: User | undefined, sedute: { date: string }[]): Promise<{ dal: string; giorno: number; giorni: number; mancano: number } | null> {
   if (fonteDi(user) === 'EP') {
     const c = await cicloRs(oggi)
-    return c && c.settimana !== 0 ? { dal: c.dal, giorno: c.giorno, giorni: c.giorniPrevisti, mancano: c.totale - c.fatte } : null
+    return c && !c.parte && c.settimana !== 0 ? { dal: c.dal, giorno: c.giorno, giorni: c.giorniPrevisti, mancano: c.totale - c.fatte } : null
   }
   const perCiclo = user?.cicloSedute ?? 5, giorni = user?.cicloGiorni ?? 8
   const { giorno } = cicloDi(oggi, { sedute: perCiclo, giorni, inizio: user?.cicloInizio ?? undefined })

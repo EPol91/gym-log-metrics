@@ -13,6 +13,7 @@ import { bestE1rm, isWorkingSet, tonnage } from '../metrics/metrics'
 import type { SetEntry, WorkoutSession } from '../db/schema'
 import type { HomeData } from './dashboardScores'
 import type { CoachBlock, WhoopDay } from '../db/schema'
+import { fmtData } from '../util/format'
 
 /** Blocchi attivi per difetto: tutti tranne la nutrizione, che si accende dal Profilo. */
 export const COACH_BLOCKS_DEFAULT: CoachBlock[] = ['salute', 'carico', 'allenamento', 'riconoscimenti']
@@ -148,6 +149,7 @@ async function creditLine(home: HomeData, sessions: WorkoutSession[]): Promise<C
   // Oggi le due cose stavano una sopra l'altra e dicevano giorni diversi.
   const rs = await cicloRs()
   if (rs) {
+    if (rs.parte) return { fact: `Tocca ${rs.prossima}. ${rs.parte.nome} comincia il ${fmtData(rs.parte.dal)}.` }
     if (!rs.prossima) return { fact: `Ciclo ${rs.numero} completo: ${rs.fatte}/${rs.totale} sedute in ${rs.giorno} giorni.` }
     return { fact: `${rs.fatte}/${rs.totale} sedute nel ciclo ${rs.numero}, giorno ${rs.giorno} di ${rs.giorniPrevisti}: tocca ${rs.prossima}.` }
   }
