@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { getSession } from '../db/repo'
 import { Cuore } from './Cuore'
 import { deleteWithUndo } from '../db/trash'
@@ -14,7 +14,7 @@ import { useHeartRate } from './fascia'
 import { useWallTick } from '../util/useWallClock'
 import { useIndietroSe } from './useBloccoScroll'
 import { CardioViz } from './CardioViz'
-import { CardioRunner } from './CardioRunner'
+import { CardioRunner, type AvvioCardio } from './CardioRunner'
 import type { CardioMethod, CardioType, CardioSession, CardioPreset } from '../db/schema'
 
 
@@ -65,8 +65,39 @@ function IconaTapis() {
   )
 }
 
+/** L'ellittica: chi ci sta sopra, a passo lungo su due pedane separate, la leva in mano e il volano davanti. */
+function IconaEllittica() {
+  return (
+    <svg viewBox="0 0 28 22" width="28" height="22" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ display: 'inline-block', verticalAlign: 'middle' }}>
+      <circle cx="10.6" cy="2.9" r="2" fill="currentColor" stroke="none" />
+      <path d="M10.2 6.6 L9.4 11.6" strokeWidth="2.2" />
+      <path d="M10.4 7.4 L13.2 9 L16 7.4" strokeWidth="1.5" />
+      <path d="M9.4 11.6 L12.8 13.6 L12.4 16.6 M9.4 11.6 L7.2 14.4 L4 15.6" />
+      <path d="M2 16.6 L6 16.9 M10.6 17.6 L14.8 17.2" strokeWidth="1.9" />
+      <path d="M15.4 4 L17 13.2 L14.8 17.2" strokeWidth="1.5" />
+      <circle cx="21.6" cy="15.4" r="3.6" fill="currentColor" fillOpacity=".25" />
+      <path d="M2.6 20.8 H25.6" />
+    </svg>
+  )
+}
+
+/** L'assault bike: la ventola grande davanti con le pale, le leve alte, il sellino dietro. */
+function IconaAssault() {
+  return (
+    <svg viewBox="0 0 28 22" width="28" height="22" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ display: 'inline-block', verticalAlign: 'middle' }}>
+      <circle cx="19.4" cy="13" r="6.4" fill="currentColor" fillOpacity=".2" />
+      <circle cx="19.4" cy="13" r="1.2" fill="currentColor" stroke="none" />
+      <path d="M19.4 10.6 V8.4 M21.5 11.8 L23.4 10.7 M21.5 14.2 L23.4 15.3 M19.4 15.4 V17.6 M17.3 14.2 L15.4 15.3 M17.3 11.8 L15.4 10.7" strokeWidth="1.4" />
+      <path d="M3.6 7.4 H8.8" strokeWidth="2.6" />
+      <path d="M6.4 7.8 L8.8 15.4 L13 13.4" />
+      <path d="M13.8 9.4 L12.4 2.4 L9.8 3" />
+      <path d="M8.8 15.4 L6.6 20 M4 20 H9.6 M16.6 20.2 H22.4" />
+    </svg>
+  )
+}
+
 export const TYPE_ICON: Record<CardioType, React.ReactNode> = {
-  corsa: '🏃', camminata: '🚶', tapis: <IconaTapis />, cyclette: '🚴', ellittica: '🌀', vogatore: '🚣', assaultbike: '💨',
+  corsa: '🏃', camminata: '🚶', tapis: <IconaTapis />, cyclette: '🚴', ellittica: <IconaEllittica />, vogatore: '🚣', assaultbike: <IconaAssault />,
   hiit: '🔥', tabata: '⚡', liss: '🌊', intervalli: '⏱', altro: '•',
 }
 const INTERVAL_TYPES: CardioType[] = ['hiit', 'tabata', 'intervalli']
@@ -160,9 +191,15 @@ function CardioRow({ c, age, restingHr, maxHr, hrSeduta, weightKg, sex }: { c: C
   )
 }
 
-export function CardioBlock({ sessionId, flushRef, open, onOpenChange, onFine }: {
+/**
+ * Il cardio della seduta. Sta sopra a seduta e Riepilogo, montato una volta sola:
+ * cosi' uno partito va avanti mentre passi dall'uno all'altra e torni indietro.
+ */
+export function CardioBlock({ sessionId, flushRef, open, onOpenChange, posto, onFine }: {
   sessionId: string; flushRef?: React.MutableRefObject<(() => Promise<void>) | null>
   open: boolean; onOpenChange: (b: boolean) => void
+  /** Dove va la barra del cardio ridotto: cambia con la schermata. */
+  posto: HTMLElement | null
   /** Chiudere la seduta da qui: senza, per finire dovevi prima uscire dal cardio. */
   onFine?: () => void
 }) {
@@ -183,8 +220,9 @@ export function CardioBlock({ sessionId, flushRef, open, onOpenChange, onFine }:
   const [manual, setManual] = useState(false)
   const [dur, setDur] = useState('')
   useIndietroSe(open && phase !== 'running', () => onOpenChange(false))
-  // Un cardio finito e non ancora salvato non si perde con un tocco: si salva o si annulla.
-  useIndietroSe(open && phase !== 'running' && manual, () => { if (dur !== '') return 'resta'; setManual(false) })
+  // Finito e non ancora salvato: chiudere la finestra non lo butta, resta la barra.
+  const [finito, setFinito] = useState<{ min: number; at: number } | null>(null)
+  useIndietroSe(open && phase !== 'running' && manual, () => { if (finito) onOpenChange(false); else setManual(false) })
   const [bpm, setBpm] = useState('')
   const [watt, setWatt] = useState('')
   const [method, setMethod] = useState<CardioMethod>('hrr') // HRR default (blueprint); fallback a Standard se manca FC riposo
@@ -227,9 +265,21 @@ export function CardioBlock({ sessionId, flushRef, open, onOpenChange, onFine }:
   }
   const intervalTotal = rounds * work + Math.max(0, rounds - 1) * rest + 3
 
-  const [runStartMs, setRunStartMs] = useState<number | null>(null)
+  const [avvio, setAvvio] = useState<AvvioCardio | null>(null)
+  const [ridotto, setRidotto] = useState(false)
+  const tempo = useRef<(() => number) | null>(null)
   const [pendingMax, setPendingMax] = useState<number | null>(null)
-  function clearRun() { try { localStorage.removeItem('cardioRun') } catch { /* ignore */ } setRunStartMs(null) }
+  function clearRun() { try { localStorage.removeItem('cardioRun') } catch { /* ignore */ } setAvvio(null); setRidotto(false); setFinito(null) }
+  /** Aggiorna quello che si ritrova riaprendo: pausa, barra, cardio finito. */
+  function segnaRun(patch: Record<string, unknown>) {
+    try {
+      const raw = localStorage.getItem('cardioRun')
+      if (raw) localStorage.setItem('cardioRun', JSON.stringify({ ...JSON.parse(raw), ...patch }))
+    } catch { /* ignore */ }
+  }
+  const riduci = (si: boolean) => { setRidotto(si); segnaRun({ ridotto: si }) }
+  // Il tasto Cardio con un cardio in corso riapre quello, non le impostazioni.
+  useEffect(() => { if (open && phase === 'running') { riduci(false); onOpenChange(false) } }, [open, phase]) // eslint-disable-line react-hooks/exhaustive-deps
 
   /**
    * Un cardio in corso si riprende sempre, anche dopo che l'app e' stata chiusa.
@@ -246,50 +296,80 @@ export function CardioBlock({ sessionId, flushRef, open, onOpenChange, onFine }:
       const r = JSON.parse(raw)
       // Roba di un'altra seduta o di ore fa: non si riapre da sola.
       if (r.sessionId && r.sessionId !== sessionId) return
-      if (!r.startMs || Date.now() - r.startMs > 6 * 3600_000) { localStorage.removeItem('cardioRun'); return }
+      if (!r.startMs || (!r.finito && Date.now() - r.startMs > 6 * 3600_000)) { localStorage.removeItem('cardioRun'); return }
       setCtype(r.ctype); setMethod(r.method); setSteadyMode(r.steadyMode)
       setRounds(r.rounds); setWork(r.work); setRest(r.rest); setTargetMin(r.targetMin)
-      setRunStartMs(r.startMs); setPhase('running')
+      if (r.finito) {
+        setDur(String(r.finito.min)); setBpm(r.finito.bpm != null ? String(r.finito.bpm) : ''); setPendingMax(r.finito.max ?? null)
+        setFinito({ min: r.finito.min, at: r.finito.at }); setManual(true)
+        return
+      }
+      setAvvio({ startMs: r.startMs, base: r.base ?? 0, corre: r.corre ?? true }); setRidotto(!!r.ridotto); setPhase('running')
     } catch { /* ignore */ }
   }, [sessionId])
 
-  function onRunnerComplete(min: number) {
-    clearRun()
+  function onRunnerComplete(min: number, at: number) {
+    // Resta scritto su disco finche' non lo salvi o lo annulli.
+    segnaRun({ finito: { min, at, bpm: hr.avgBpm ?? null, max: hr.maxBpm ?? null } })
+    setAvvio(null); setFinito({ min, at })
     setDur(String(min))
     if (hr.avgBpm != null) setBpm(String(hr.avgBpm)) // prefill BPM medio dalla fascia
     setPendingMax(hr.maxBpm) // FC max da salvare
-    setPhase('idle'); setManual(true); onOpenChange(true)
+    setPhase('idle'); setManual(true)
+    // Stai facendo altro: niente finestra addosso, la barra dice che e' finito.
+    if (!ridotto) onOpenChange(true)
+    setRidotto(false)
   }
   function startRun() {
     hr.resetAvg()
     const startMs = Date.now()
-    setRunStartMs(startMs)
+    setAvvio({ startMs, base: 0, corre: true }); setRidotto(false); setFinito(null)
     try { localStorage.setItem('cardioRun', JSON.stringify({ sessionId, ctype, method, steadyMode, rounds, work, rest, targetMin, startMs })) } catch { /* ignore */ }
     setPhase('running')
   }
 
   const durN = parseNum(dur, { min: 0.1, max: 600 })
+  /** Un cardio in corso, a seduta chiusa: vale quello fatto finora. Sotto il minuto era una prova. */
+  async function chiudiInCorso() {
+    const sec = tempo.current?.() ?? 0
+    if (sec < 60) { clearRun(); return }
+    const min = +(sec / 60).toFixed(1), fine = new Date()
+    const k = kcalCardio({ tipo: ctype, avgHr: hr.avgBpm ?? undefined, weightKg, age, sex: user?.sex, durationMin: min })
+    await addCardio(sessionId, {
+      durationMin: min, avgBpm: hr.avgBpm ?? undefined, maxBpm: hr.maxBpm ?? undefined, calories: k.kcal, kcalMethod: k.kcalMethod, method, cardioType: ctype,
+      startedAt: new Date(fine.getTime() - min * 60_000).toISOString(), endedAt: fine.toISOString(),
+    })
+    clearRun()
+  }
   async function add() {
     if (durN == null) return
     const avgN = bpm === '' ? undefined : (parseNum(bpm, { min: 30, max: 230, int: true }) ?? undefined)
     const wn = leggiWatt(watt)
     if (wn === null) return
     const k = kcalCardio({ watt: wn, tipo: ctype, avgHr: avgN, weightKg, age, sex: user?.sex, durationMin: durN })
-    // Gli estremi del blocco: la fine e' adesso, l'inizio e' la fine meno la
+    // Gli estremi del blocco: la fine e' adesso (o quando si e' fermato), l'inizio e' la fine meno la
     // durata. Servono a ritagliare il cuore del SOLO cardio dentro le letture
     // di tutta la seduta — senza, le due finestre coinciderebbero.
-    const fineCardio = new Date()
+    const fineCardio = new Date(finito?.at ?? Date.now())
     const inizioCardio = new Date(fineCardio.getTime() - durN * 60_000)
     await addCardio(sessionId, {
       durationMin: durN, avgBpm: avgN, maxBpm: pendingMax ?? undefined, calories: k.kcal, kcalMethod: k.kcalMethod, watt: wn, method, cardioType: ctype,
       startedAt: inizioCardio.toISOString(), endedAt: fineCardio.toISOString(),
     })
     setDur(''); setBpm(''); setWatt(''); setManual(false); setPendingMax(null)
+    if (finito) clearRun()
+  }
+  function annulla() {
+    if (finito) { setDur(''); setBpm(''); setWatt(''); setPendingMax(null); clearRun() }
+    setManual(false)
   }
 
   // Salvataggio automatico del cardio ancora nel form aperto quando si chiude l'allenamento (niente dati persi).
   useEffect(() => {
-    if (flushRef) flushRef.current = async () => { if (manual && durN != null) await add() }
+    if (flushRef) flushRef.current = async () => {
+      if (phase === 'running') await chiudiInCorso()
+      else if (manual && durN != null) await add()
+    }
   })
 
   const FasciaBar = hr.supported ? (
@@ -323,15 +403,32 @@ export function CardioBlock({ sessionId, flushRef, open, onOpenChange, onFine }:
     </div>
   )
 
+  const comune = {
+    avvio: avvio ?? undefined, tempo, ridotto, posto, nome: TYPE_LABEL[ctype], icona: TYPE_ICON[ctype],
+    onApri: () => riduci(false), onRiduci: () => riduci(true),
+    onPausa: (a: AvvioCardio) => segnaRun({ ...a }),
+    onComplete: onRunnerComplete, onCancel: () => { clearRun(); setPhase('idle'); onOpenChange(true) },
+  }
+
   return (
     <>
+      {finito && !open && posto && createPortal(
+        <button className="barra-cardio" onClick={() => onOpenChange(true)}>
+          <span className="ic">{TYPE_ICON[ctype]}</span>
+          <span className="t"><b>{TYPE_LABEL[ctype]}</b>finito · da salvare</span>
+          <span className="num">{String(finito.min).replace('.', ',')}′</span>
+          <span className="muted">›</span>
+        </button>,
+        posto,
+      )}
+
       {/* Cardio in corso: schermo intero (portal), sopra tutto */}
       {phase === 'running' && (
         isInterval(ctype)
-          ? <CardioRunner mode="interval" rounds={rounds} workSec={work} restSec={rest} bpm={hr.bpm} avgBpm={hr.avgBpm} maxBpm={hr.maxBpm} zone={liveZone?.zone} pct={liveZone?.pct} weightKg={weightKg} age={age} sex={user?.sex} startedAtMs={runStartMs ?? undefined} onComplete={onRunnerComplete} onCancel={() => { clearRun(); setPhase('idle') }} />
+          ? <CardioRunner mode="interval" rounds={rounds} workSec={work} restSec={rest} bpm={hr.bpm} avgBpm={hr.avgBpm} maxBpm={hr.maxBpm} zone={liveZone?.zone} pct={liveZone?.pct} weightKg={weightKg} age={age} sex={user?.sex} {...comune} />
           : steadyMode === 'countdown'
-            ? <CardioRunner mode="countdown" targetSec={targetMin * 60} bpm={hr.bpm} avgBpm={hr.avgBpm} maxBpm={hr.maxBpm} zone={liveZone?.zone} pct={liveZone?.pct} weightKg={weightKg} age={age} sex={user?.sex} startedAtMs={runStartMs ?? undefined} onComplete={onRunnerComplete} onCancel={() => { clearRun(); setPhase('idle') }} />
-            : <CardioRunner mode="chrono" bpm={hr.bpm} avgBpm={hr.avgBpm} maxBpm={hr.maxBpm} zone={liveZone?.zone} pct={liveZone?.pct} weightKg={weightKg} age={age} sex={user?.sex} startedAtMs={runStartMs ?? undefined} onComplete={onRunnerComplete} onCancel={() => { clearRun(); setPhase('idle') }} />
+            ? <CardioRunner mode="countdown" targetSec={targetMin * 60} bpm={hr.bpm} avgBpm={hr.avgBpm} maxBpm={hr.maxBpm} zone={liveZone?.zone} pct={liveZone?.pct} weightKg={weightKg} age={age} sex={user?.sex} {...comune} />
+            : <CardioRunner mode="chrono" bpm={hr.bpm} avgBpm={hr.avgBpm} maxBpm={hr.maxBpm} zone={liveZone?.zone} pct={liveZone?.pct} weightKg={weightKg} age={age} sex={user?.sex} {...comune} />
       )}
 
       {/* Modale Cardio (portal a schermo intero) */}
@@ -340,7 +437,7 @@ export function CardioBlock({ sessionId, flushRef, open, onOpenChange, onFine }:
           <div className="col" style={{ maxWidth: 520, margin: '0 auto', padding: '14px 16px calc(20px + env(safe-area-inset-bottom))', gap: 9 }}>
             <div className="row spread">
               <h2 style={{ margin: 0 }}>🏃 Cardio</h2>
-              <button className="ghost small" onClick={() => { setManual(false); onOpenChange(false) }}>✕</button>
+              <button className="ghost small" onClick={() => { if (!finito) setManual(false); onOpenChange(false) }}>✕</button>
             </div>
 
             {FasciaBar}
@@ -389,7 +486,7 @@ export function CardioBlock({ sessionId, flushRef, open, onOpenChange, onFine }:
                   return <CardioViz bpm={bpm === '' ? undefined : Number(bpm)} pct={live?.pct} zone={live?.zone} />
                 })()}
                 <div className="row">
-                  <button className="ghost" style={{ flex: 1 }} onClick={() => setManual(false)}>Annulla</button>
+                  <button className="ghost" style={{ flex: 1 }} onClick={annulla}>Annulla</button>
                   <button className="primary" style={{ flex: 2 }} disabled={durN == null || leggiWatt(watt) === null} onClick={add}>✓ Salva cardio</button>
                 </div>
               </>

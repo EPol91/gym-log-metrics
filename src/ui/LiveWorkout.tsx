@@ -22,7 +22,6 @@ import { useWallTick } from '../util/useWallClock'
 import { programmaBip, annullaBip } from '../util/sedutaViva'
 import { useWakeLock } from '../util/wakeLock'
 import { Info } from './anim'
-import { CardioBlock } from './CardioBlock'
 import { ExercisePicker } from './ExercisePicker'
 import { FoglioRir, PASSO_KG, RigaKg, StrisciaReps } from './CampiSerie'
 import { RigaFastidio, TastoFastidio } from './Fastidio'
@@ -1202,8 +1201,10 @@ function GroupCard({ entries, nameOf, datiOf, restSec, pos, total, restNode, onL
   )
 }
 
-export function LiveWorkout({ sessionId, onFinish, onHome, jumpTo }: {
+export function LiveWorkout({ sessionId, onFinish, onHome, onCardio, postoCardio, jumpTo }: {
   sessionId: string; onFinish: () => void; onHome?: () => void
+  /** Il cardio vive nel percorso, sopra a questa schermata: qui c'e' il tasto e il posto della barra. */
+  onCardio: () => void; postoCardio: (el: HTMLElement | null) => void
   /** Blocco su cui posizionarsi tornando dalla panoramica. */
   jumpTo?: { index: number; nonce: number } | null
 }) {
@@ -1237,7 +1238,6 @@ export function LiveWorkout({ sessionId, onFinish, onHome, jumpTo }: {
   const curKey = `wo-cur-${sessionId}`
   const [cur, setCur] = useState(() => { try { return Number(sessionStorage.getItem(curKey)) || 0 } catch { return 0 } })
   useEffect(() => { try { sessionStorage.setItem(curKey, String(cur)) } catch { /* ignore */ } }, [cur, curKey])
-  const [cardioOpen, setCardioOpen] = useState(false)
 
   const [grouping, setGrouping] = useState<string | null>(null)
 
@@ -1255,9 +1255,6 @@ export function LiveWorkout({ sessionId, onFinish, onHome, jumpTo }: {
   }
   const current = blocks.length ? Math.min(cur, blocks.length - 1) : 0
   const block = blocks[current]
-
-  const cardioFlush = useRef<(() => Promise<void>) | null>(null)
-  async function finishAll() { await cardioFlush.current?.(); onFinish() } // salva il cardio in sospeso, poi chiudi
 
   const restDefault = user?.restDefaultSec ?? 90
   const restOf = (id: string) => exercises.find((e) => e.id === id)?.restSec ?? restDefault
@@ -1298,13 +1295,15 @@ export function LiveWorkout({ sessionId, onFinish, onHome, jumpTo }: {
             ))}
           </span>
           <span className="row" style={{ gap: 6, alignItems: 'center', flex: 'none' }}>
-            <button className="ghost small" style={{ padding: '8px 10px' }} onClick={() => setCardioOpen(true)} aria-label="Cardio">🏃</button>
+            <button className="ghost small" style={{ padding: '8px 10px' }} onClick={onCardio} aria-label="Cardio">🏃</button>
             <TastoFascia />
             {rest == null && <button className="ghost small" style={{ padding: '8px 10px' }} onClick={() => startRest(restDefault, null)} aria-label="Recupero">⏱</button>}
             {session && <WorkoutClock startedAt={session.startedAt} pausedSec={session.pausedSec} />}
           </span>
         </div>
       </div>
+
+      <div ref={postoCardio} className="posto-cardio" />
 
       {blocks.length > 0 && (block.kind === 'group' ? (
         <GroupCard entries={block.entries} nameOf={nameOf}
@@ -1343,8 +1342,6 @@ export function LiveWorkout({ sessionId, onFinish, onHome, jumpTo }: {
           onClose={() => setGrouping(null)} />
       )}
 
-      <CardioBlock sessionId={sessionId} flushRef={cardioFlush} open={cardioOpen} onOpenChange={setCardioOpen} onFine={finishAll} />
-
       {notesOpen ? (
         <div className="card">
           {/* Aperte, si richiudono: prima non c'era nessun modo di farlo e
@@ -1362,7 +1359,7 @@ export function LiveWorkout({ sessionId, onFinish, onHome, jumpTo }: {
         </button>
       )}
 
-      <button className="fab primary" onClick={finishAll}>Fine allenamento</button>
+      <button className="fab primary" onClick={onFinish}>Fine allenamento</button>
     </div>
   )
 }

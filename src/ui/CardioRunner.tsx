@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } 
 import { createPortal } from 'react-dom'
 import { tick, goSound, restCue, finishCue } from '../util/sound'
 import { useWallTick } from '../util/useWallClock'
-import { useIndietro } from './useBloccoScroll'
+import { useIndietroSe } from './useBloccoScroll'
 import { programmaBip, annullaBip, type Bip } from '../util/sedutaViva'
 import { estimateCalories } from '../util/calories'
 
@@ -24,17 +24,28 @@ function Stat({ label, value }: { label: string; value: string }) {
 
 const fmt = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${(Math.max(0, s) % 60).toString().padStart(2, '0')}`
 
+/** startMs = ultima partenza, base = secondi gia' fatti prima di quella, corre = non in pausa. */
+export interface AvvioCardio { startMs: number; base: number; corre: boolean }
+
 /** Timer cardio: intervalli (work/rest a round), countdown (durata target) o cronometro libero.
  *  onComplete riceve la durata in minuti. */
-export function CardioRunner({ mode, rounds = 8, workSec = 20, restSec = 10, targetSec = 1200, bpm, avgBpm, maxBpm, zone, pct, weightKg, age, sex, startedAtMs, onComplete, onCancel }: {
+export function CardioRunner({ mode, rounds = 8, workSec = 20, restSec = 10, targetSec = 1200, bpm, avgBpm, maxBpm, zone, pct, weightKg, age, sex, avvio, tempo, ridotto, posto, nome, icona, onApri, onRiduci, onPausa, onComplete, onCancel }: {
   mode: Mode; rounds?: number; workSec?: number; restSec?: number; targetSec?: number
   bpm?: number | null; avgBpm?: number | null; maxBpm?: number | null; zone?: number; pct?: number
-  weightKg?: number | null; age?: number; sex?: 'm' | 'f'; startedAtMs?: number
-  onComplete: (durationMin: number) => void; onCancel: () => void
+  weightKg?: number | null; age?: number; sex?: 'm' | 'f'
+  /** Da dove riparte: chiusa e riaperta l'app, anche la pausa dev'essere quella. */
+  avvio?: AvvioCardio
+  /** I secondi fatti finora, per chi chiude la seduta col cardio ancora in corso. */
+  tempo?: React.MutableRefObject<(() => number) | null>
+  /** Ridotto a barra: dove metterla, e cosa ci sta scritto. */
+  ridotto?: boolean; posto?: HTMLElement | null; nome?: string; icona?: ReactNode
+  onApri?: () => void; onRiduci: () => void; onPausa?: (a: AvvioCardio) => void
+  /** `fineMs`: quando e' finito davvero, che puo' essere prima di adesso se eri fuori. */
+  onComplete: (durationMin: number, fineMs: number) => void; onCancel: () => void
 }) {
-  const [running, setRunning] = useState(true)
-  const startRef = useRef(startedAtMs ?? Date.now()) // ms di inizio; da storage se si riprende dopo refresh
-  const baseRef = useRef(0)            // secondi accumulati prima dell'ultima pausa
+  const [running, setRunning] = useState(avvio?.corre ?? true)
+  const startRef = useRef(avvio?.startMs ?? Date.now()) // ms di inizio; da storage se si riprende dopo refresh
+  const baseRef = useRef(avvio?.base ?? 0)            // secondi accumulati prima dell'ultima pausa
   const prevPhase = useRef('')
   const doneRef = useRef(false)
   useWallTick(running)
@@ -42,11 +53,14 @@ export function CardioRunner({ mode, rounds = 8, workSec = 20, restSec = 10, tar
   const elapsed = Math.floor(baseRef.current + (running ? (Date.now() - startRef.current) / 1000 : 0))
 
   function toggleRun() {
-    setRunning((r) => {
-      if (r) { baseRef.current += (Date.now() - startRef.current) / 1000; return false }
-      startRef.current = Date.now(); return true
-    })
+    const ora = Date.now()
+    if (running) baseRef.current += (ora - startRef.current) / 1000
+    else startRef.current = ora
+    setRunning(!running)
+    onPausa?.({ startMs: startRef.current, base: baseRef.current, corre: !running })
   }
+  if (tempo) tempo.current = () => baseRef.current + (running ? (Date.now() - startRef.current) / 1000 : 0)
+  useIndietroSe(!ridotto, onRiduci)
 
   const phases = useMemo<Phase[]>(() => {
     if (mode !== 'interval') return []
@@ -126,7 +140,7 @@ export function CardioRunner({ mode, rounds = 8, workSec = 20, restSec = 10, tar
     if (finished && !doneRef.current) {
       doneRef.current = true; setRunning(false); finishCue(); navigator.vibrate?.([120, 60, 220])
       const min = (mode === 'countdown' ? targetSec : totalInterval) / 60
-      onComplete(+Math.max(0.1, min).toFixed(1))
+      onComplete(+Math.max(0.1, min).toFixed(1), Date.now() - Math.max(0, elapsed - min * 60) * 1000)
     }
   }, [finished]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -152,12 +166,24 @@ export function CardioRunner({ mode, rounds = 8, workSec = 20, restSec = 10, tar
   }
   const liveCal = estimateCalories({ avgHr: avgBpm, weightKg, age, sex, durationMin: elapsed / 60 })
 
-  function stopSave() { onComplete(+Math.max(0.1, elapsed / 60).toFixed(1)) }
+  function stopSave() { onComplete(+Math.max(0.1, elapsed / 60).toFixed(1), Date.now()) }
   const cuoricino = <span style={{ fontSize: 28, color: '#ef4444', animation: running ? `heartBeat ${(60 / (bpm || 60)).toFixed(2)}s ease-in-out infinite` : 'none' }}>♥</span>
 
-  // Col cardio in corso l'indietro non fa niente: un tocco storto non deve
-  // buttarlo via. Si ferma coi suoi tasti.
-  useIndietro(() => 'resta')
+  // Ridotto: il cardio va avanti — tempo, suoni e fine compresi, perche' questa
+  // stessa schermata resta montata — e si vede solo la barra per riaprirlo.
+  if (ridotto) {
+    return posto && createPortal(
+      <button className="barra-cardio" onClick={onApri} aria-label="Apri il cardio in corso">
+        <span className="ic">{icona}</span>
+        <span className="t"><b>{nome}</b>{!running ? 'in pausa' : mode === 'interval' ? `${label.toLowerCase()} · round ${round}/${rounds}` : mode === 'countdown' ? 'al traguardo' : 'in corso'}</span>
+        {bpm != null && <span className="b">♥ {bpm}</span>}
+        <span className="num" style={{ color: running ? color : 'var(--muted)' }}>{fmt(bigLeft)}</span>
+        <span className="muted">›</span>
+      </button>,
+      posto,
+    )
+  }
+
   return createPortal(
     <div style={{
       position: 'fixed', inset: 0, zIndex: 200, background: 'var(--bg)',
@@ -165,10 +191,11 @@ export function CardioRunner({ mode, rounds = 8, workSec = 20, restSec = 10, tar
       padding: '20px 18px calc(20px + env(safe-area-inset-bottom))',
     }}>
       <div className="row spread">
+        <button className="ghost small" onClick={onRiduci}>‹ Seduta</button>
         <span className="small" style={{ color, fontWeight: 700, letterSpacing: '.06em' }}>
           {label}{mode === 'interval' ? ` · round ${round}/${rounds}` : ''}
         </span>
-        <button className="ghost small" onClick={onCancel}>Annulla ✕</button>
+        <button className="ghost small" onClick={() => { if (elapsed < 60 || confirm('Buttare questo cardio? Non viene salvato.')) onCancel() }}>Annulla ✕</button>
       </div>
 
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 28 }}>

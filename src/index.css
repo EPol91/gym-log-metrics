@@ -373,6 +373,14 @@ label.fl { font-size: 12px; color: var(--muted); display: block; margin-bottom: 
 .piede-s button { flex: 1; height: 48px; padding: 0 12px; font-weight: 700; }
 .piede-s button:active { transform: scale(.98); }
 .spazio-piede { height: 84px; }
+/* Il cardio che va avanti mentre fai altro. */
+.posto-cardio:empty { display: none; }
+.barra-cardio { width: 100%; display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 12px; margin: 0; text-align: left; border-color: var(--gold); background: var(--gold-bg); }
+.barra-cardio .ic { flex: none; width: 28px; font-size: 19px; display: grid; place-items: center; color: var(--gold); }
+.barra-cardio .t { flex: 1; min-width: 0; font-size: 11.5px; line-height: 1.25; color: var(--muted); }
+.barra-cardio .t b { display: block; font-size: 14px; color: var(--text); }
+.barra-cardio .b { flex: none; font-size: 13px; color: #e5484d; }
+.barra-cardio .num { flex: none; font-size: 20px; color: var(--gold); font-variant-numeric: tabular-nums; }
 .verso-su { color: var(--good); } .verso-giu { color: #e0614f; } .verso-pari, .verso-nuovo { color: var(--muted); }
 .pill-p.su { border-color: #1f4a2c; background: #0f2216; color: var(--good); font-weight: 600; }
 .pill-p.giu { border-color: #4a2420; background: #22100e; color: #e0614f; font-weight: 600; }

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { hrStopRecording } from '../util/heartRate'
 import { startSession, startFromTemplate, finishSession } from '../db/repo'
 import { StartScreen } from './StartScreen'
@@ -6,6 +6,7 @@ import { ReadinessScreen } from './ReadinessScreen'
 import { LiveWorkout } from './LiveWorkout'
 import { FinishScreen } from './FinishScreen'
 import { WorkoutOverview } from './WorkoutOverview'
+import { CardioBlock } from './CardioBlock'
 import { useIndietroSe } from './useBloccoScroll'
 import type { WorkoutType, ReadinessCheck } from '../db/schema'
 
@@ -25,6 +26,11 @@ export function WorkoutFlow({ onExit, resumeSessionId, onSessionStarted, schedaI
   // Quale blocco aprire tornando dalla panoramica (il nonce forza il salto anche sullo stesso indice).
   const [jumpTo, setJumpTo] = useState<{ index: number; nonce: number } | null>(null)
 
+  // Un cardio solo per seduta e Riepilogo: passando dall'una all'altro va avanti.
+  const [cardio, setCardio] = useState(false)
+  const [postoCardio, setPostoCardio] = useState<HTMLElement | null>(null)
+  const inSospeso = useRef<(() => Promise<void>) | null>(null)
+
   // Il tasto indietro del telefono fa un passo, non esce: dalla seduta al
   // Riepilogo, dal check alla scelta. Dal Riepilogo si torna ad Allena.
   useIndietroSe(step === 'live', () => setStep('overview'), true)
@@ -39,6 +45,7 @@ export function WorkoutFlow({ onExit, resumeSessionId, onSessionStarted, schedaI
     onSessionStarted?.(id) // persiste l'id per sopravvivere a refresh/back
   }
   async function finish() {
+    await inSospeso.current?.() // il cardio in corso, o finito e non salvato, si salva qui
     // Chiusa la seduta si smette di registrare e si scrive l ultima volta.
     hrStopRecording()
     if (sessionId) await finishSession(sessionId)
@@ -57,11 +64,16 @@ export function WorkoutFlow({ onExit, resumeSessionId, onSessionStarted, schedaI
       {step === 'readiness' && <ReadinessScreen onStart={begin} />}
       {/* Il ‹ dell'allenamento porta alla panoramica; da lì un altro ‹ porta alla Home. */}
       {step === 'live' && sessionId && (
-        <LiveWorkout sessionId={sessionId} onFinish={finish} onHome={() => setStep('overview')} jumpTo={jumpTo} />
+        <LiveWorkout sessionId={sessionId} onFinish={finish} onHome={() => setStep('overview')} jumpTo={jumpTo}
+          onCardio={() => setCardio(true)} postoCardio={setPostoCardio} />
       )}
       {step === 'overview' && sessionId && (
         <WorkoutOverview sessionId={sessionId} onBack={onExit} onFinish={finish}
+          onCardio={() => setCardio(true)} postoCardio={setPostoCardio}
           onOpenBlock={(i) => { setJumpTo({ index: i, nonce: Date.now() }); setStep('live') }} />
+      )}
+      {(step === 'live' || step === 'overview') && sessionId && (
+        <CardioBlock sessionId={sessionId} flushRef={inSospeso} open={cardio} onOpenChange={setCardio} posto={postoCardio} onFine={finish} />
       )}
       {step === 'finish' && sessionId && <FinishScreen sessionId={sessionId} onHome={onExit} />}
     </>

@@ -2,9 +2,11 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useIndietro } from './useBloccoScroll'
 import { Cuore } from './Cuore'
 import { PiedeFisso } from './PiedeFisso'
+import { TYPE_LABEL as CARDIO } from './CardioBlock'
+import { useWakeLock } from '../util/wakeLock'
 import { db } from '../db/db'
 import { LOCAL_USER_ID } from '../db/seed'
-import { entriesOf, setsOf, allExercises, getSession, cardioOf, sessionElapsedSec } from '../db/repo'
+import { entriesOf, setsOf, allExercises, getSession, getUser, cardioOf, sessionElapsedSec } from '../db/repo'
 import { isWorkingSet, tonnage } from '../metrics/metrics'
 import { serieAttese, serieDiPrima, serieInFila, codiceScheda, nomeScheda } from '../scores/confronto'
 import { obiettivoEntry, type Obiettivo } from '../rs/settimane'
@@ -57,7 +59,7 @@ async function computeOverview(sessionId: string) {
     blocks.push({ kind: 'group', rows: rows.filter((x) => x.entry.groupId === r.entry.groupId), index: blocks.length })
   }
 
-  return { session, scheda, blocks, rows, cardio: await cardioOf(sessionId) }
+  return { session, scheda, blocks, rows }
 }
 
 const fatte = (b: OverviewBlock) => b.rows.reduce((a, r) => a + r.sets.length, 0)
@@ -68,16 +70,25 @@ const finito = (b: OverviewBlock) => { const a = attese(b); return a ? fatte(b) 
  * Panoramica della seduta in corso: dove sei, cosa hai fatto, cosa manca.
  * Fatto ✓, in corso in oro, da fare con il riferimento della volta scorsa.
  */
-export function WorkoutOverview({ sessionId, onBack, onOpenBlock, onFinish }: {
+export function WorkoutOverview({ sessionId, onBack, onOpenBlock, onCardio, postoCardio, onFinish }: {
   sessionId: string
   onBack: () => void
   onOpenBlock: (index: number) => void
+  /** Il cardio vive nel percorso: da qui si apre e qui si torna. */
+  onCardio: () => void
+  postoCardio: (el: HTMLElement | null) => void
   onFinish?: () => void
 }) {
   useIndietro(onBack)
   const d = useLiveQuery(() => computeOverview(sessionId), [sessionId])
   // Nota: la lettura passa da db per restare reattiva agli inserimenti in corso.
   useLiveQuery(() => db.sets.where('userId').equals(LOCAL_USER_ID).count(), [])
+
+  // Letto a parte: dentro il conto di sopra un cardio appena salvato non si vedeva.
+  const cardio = useLiveQuery(() => cardioOf(sessionId), [sessionId]) ?? []
+  // Come in seduta lo schermo resta acceso: spento, la registrazione del cuore si buca.
+  const user = useLiveQuery(getUser, [])
+  useWakeLock(user?.schermoAcceso !== false)
 
   if (!d) return <div className="col"><p className="muted">Carico…</p></div>
 
@@ -98,6 +109,8 @@ export function WorkoutOverview({ sessionId, onBack, onOpenBlock, onFinish }: {
         <span className="tit">{titolo}</span>
         <span className="num" style={{ color: 'var(--gold)', fontSize: 17, flex: 'none' }}>{ore}</span>
       </div>
+
+      <div ref={postoCardio} className="posto-cardio" />
 
       <div className="card" style={{ margin: 0, padding: '12px 12px 13px' }}>
         <div className="row spread" style={{ marginBottom: 8, alignItems: 'baseline' }}>
@@ -138,12 +151,12 @@ export function WorkoutOverview({ sessionId, onBack, onOpenBlock, onFinish }: {
       )}
 
       {/* Cardio della seduta */}
-      {d.cardio.length > 0 && (
+      {cardio.length > 0 && (
         <div className="card" style={{ margin: 0 }}>
           <div className="etichetta-p" style={{ marginBottom: 6 }}>Cardio</div>
-          {d.cardio.map((c) => (
+          {cardio.map((c) => (
             <div key={c.id} className="row spread small" style={{ padding: '3px 0' }}>
-              <span>{c.cardioType ?? 'cardio'}</span>
+              <span>{c.cardioType ? CARDIO[c.cardioType] : 'Cardio'}</span>
               <span className="muted">{c.durationMin}′{c.avgBpm ? ` · ${c.avgBpm} bpm` : ''}</span>
             </div>
           ))}
@@ -162,7 +175,8 @@ export function WorkoutOverview({ sessionId, onBack, onOpenBlock, onFinish }: {
 
       <div className="spazio-piede" />
       <PiedeFisso>
-        {onFinish && <button className="ghost" onClick={() => { if (confirm('Chiudere la seduta?')) onFinish() }}>Termina</button>}
+        {onFinish && <button className="ghost" style={{ flex: 'none' }} onClick={() => { if (confirm('Chiudere la seduta?')) onFinish() }}>Termina</button>}
+        <button className="ghost" style={{ flex: 'none' }} onClick={onCardio}>🏃 Cardio</button>
         <button className="primary" onClick={() => onOpenBlock(corrente?.index ?? 0)}>
           {corrente ? `Riprendi · ${corrente.rows[0].name.split(' ').slice(0, 2).join(' ')}` : 'Torna alla seduta'}
         </button>
