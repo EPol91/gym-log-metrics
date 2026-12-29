@@ -18,7 +18,7 @@ import { LOCAL_USER_ID } from '../db/seed'
 import { WORKER, deviceId } from '../db/whoop'
 import { collegato } from '../db/autogestione'
 import { todayLocal } from '../util/date'
-import { fonteDi, schedaInPiano, pezziScheda, type Fonte } from './fonte'
+import { conNumeri, fonteDi, schedaInPiano, pezziScheda, type Fonte } from './fonte'
 import { conVersione } from '../db/targetStorico'
 import { pianoDi, applicaPiano, confrontaPiano, type ConfrontoGiornata } from './piano'
 import { cicloValido } from './ciclo'
@@ -231,7 +231,7 @@ export async function anteprimaPiano(p: PianoArrivato): Promise<Anteprima> {
       ...c.lista.map((s): CambioScheda => {
         const v = vecchie.get(s.uid)
         const dettagli = v ? confrontaScheda(v, s) : s.righe.map((r) => `${r.nome}${r.sr ? ` · ${r.sr}` : ''}`)
-        return { codice: s.codice, nome: s.nome, stato: !v ? 'nuova' : dettagli.length ? 'cambia' : 'uguale', dettagli }
+        return { codice: s.codice, nome: s.nome, stato: !v ? 'nuova' : dettagli.length ? 'cambia' : 'uguale', dettagli: p.fonte === 'EP' ? dettagli.map(conNumeri) : dettagli }
       }),
       ...adesso.filter((s) => !nuove.has(s.uid)).map((s): CambioScheda => ({ codice: s.codice, nome: s.nome, stato: 'esce', dettagli: [] })),
     ],

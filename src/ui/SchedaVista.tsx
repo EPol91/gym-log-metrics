@@ -12,7 +12,7 @@ import { allExercises, exerciseHistory, getUser } from '../db/repo'
 import { useBloccoScroll, useIndietro } from './useBloccoScroll'
 import { fmtData } from '../util/format'
 import type { SetEntry } from '../db/schema'
-import { rigaTenuta, schedaDiRs, segno } from '../rs/fonte'
+import { conEp, conNumeri, rigaTenuta, schedaDiRs, segno } from '../rs/fonte'
 import { Nome } from './SegnoPiano'
 import { schedaDiOggi } from '../rs/settimane'
 import { RigaObiettivo } from './Settimane'
@@ -94,7 +94,7 @@ export function SchedaVista({ templateId, onClose, onInizia }: {
               </div>
               {'ob' in it && it.ob && <div style={{ marginLeft: 26 }}><RigaObiettivo ob={it.ob} /></div>}
               {dalCoach.map((r, k) => (
-                <p key={k} className="small" style={{ margin: '3px 0 0 26px', color: 'var(--rs)' }}>{scrivi(r)}</p>
+                <p key={k} className="small" style={{ margin: '3px 0 0 26px', color: 'var(--rs)' }}>{scrivi(conEp() && !sua ? conNumeri(r) : r)}</p>
               ))}
               {mie.length > 0 && (
                 <p className="muted small" style={{ margin: '3px 0 0 26px' }}>⚙ {mie.join(' · ')}</p>

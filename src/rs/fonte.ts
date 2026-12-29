@@ -36,6 +36,15 @@ export function rigaTenuta(t: WorkoutTemplate, exerciseId: string): string | nul
   return sr && codice ? `🦠 ${codice} · ${sr}` : null
 }
 
+/**
+ * Le TUE serie si leggono coi numeri: «@A|B|C|D · 5 · rec 180″» diventa «4×5 · rec 180″»,
+ * e se le serie sono diverse fra loro «2 serie · 6-9 top set / 9-12 back-off». Solo a
+ * schermo: nei dati resta la forma con le lettere, che e' quella che telefono, Cockpit e
+ * check-in sanno rileggere. Le prescrizioni di RS restano scritte come le scrive lui.
+ */
+export const conNumeri = (riga: string): string =>
+  riga.replace(/@([A-Z](?:\|[A-Z])*)( · (?=\d)(?![^·]*(?:\/|\bkg\b)))?/, (_, l: string, rip?: string) => `${l.split('|').length}${rip ? '×' : ' serie'}`)
+
 /** «🦠 D4 · UPPER B» → D4 e UPPER B. */
 export function pezziScheda(nome: string): { codice: string; nome: string } | null {
   const m = nome.trim().match(/^🦠\s*(D\d+)\s*·\s*(.+)$/)

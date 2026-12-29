@@ -28,7 +28,7 @@ import { FoglioRir, PASSO_KG, RigaKg, StrisciaReps } from './CampiSerie'
 import { RigaFastidio, TastoFastidio } from './Fastidio'
 import { fmtRest } from '../util/format'
 import type { ExerciseEntry, SetEntry } from '../db/schema'
-import { rigaTenuta, schedaDiRs } from '../rs/fonte'
+import { conEp, conNumeri, rigaTenuta, schedaDiRs } from '../rs/fonte'
 import { Nome } from './SegnoPiano'
 import { obiettivoEntry, partenzaObiettivo, pesoPiano, type Obiettivo } from '../rs/settimane'
 import { RiquadroObiettivo, useObiettivo } from './Settimane'
@@ -553,7 +553,8 @@ function StrumentiEsercizio({ entry, name, settings, inclinazione, foto, peso, i
     return { codice: t?.name.match(/\b(D\d+)\b/)?.[1] ?? '', tenuta: !!t?.fuoriPiano, riga: t?.fuoriPiano ? rigaTenuta(t, entry.alPostoDi ?? entry.exerciseId) : null, sua: schedaDiRs(u, t) }
   }, [entry.sessionId, entry.exerciseId, entry.alPostoDi])
   const oggi = scheda?.codice
-  const coachMostrate = scheda?.tenuta ? (scheda.riga ? [scheda.riga] : []) : coachOriginale.length ? coachOriginale : righeCoach
+  const coachMostrate = (scheda?.tenuta ? (scheda.riga ? [scheda.riga] : []) : coachOriginale.length ? coachOriginale : righeCoach)
+    .map((x) => (conEp() && !scheda?.sua ? conNumeri(x) : x))
   const scrivi = (x: string) => (scheda?.sua ? x : <Nome testo={x} />)
   // Lo stesso esercizio in due sedute del coach: una colonna per seduta, larga
   // quanto il suo testo. Quella di oggi piena, l'altra attenuata.

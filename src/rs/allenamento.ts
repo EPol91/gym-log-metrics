@@ -11,7 +11,7 @@
 import { db } from '../db/db'
 import { LOCAL_USER_ID } from '../db/seed'
 import { SEDUTE_RS, RINOMINE, nomeAl } from './protocollo'
-import { fonteAl, rigaTenuta, schedaDiRs } from './fonte'
+import { conNumeri, fonteAl, pezziScheda, rigaTenuta, schedaDiRs } from './fonte'
 import type { User, WorkoutTemplate } from '../db/schema'
 
 const U = LOCAL_USER_ID
@@ -213,7 +213,16 @@ export async function sedutaRs(date: string): Promise<SedutaRs | null> {
   const rifatta = sessioni.find((s) => dopoRs(s, nomiTpl, utente)), tenuta = rifatta && nomiTpl.get(rifatta.srcTemplateId!)
 
   // La prescrizione sta nelle note dell'esercizio: quella della seduta giusta.
-  esercizi.forEach((e, k) => { e.prescrizione = rigaPrescrizione(tenuta ? rigaTenuta(tenuta, meta[k].id) ?? '' : meta[k].settings, g?.codice ?? null) })
+  // Un giorno di RS riletto dopo il passaggio a te: nelle note adesso ci sono le righe
+  // del piano nuovo, le sue stanno nelle schede conservate (la sua, poi le altre).
+  const mia = !rifatta && fonteAl(utente, date) === 'EP'
+  const sue = mia ? [] : [...nomiTpl.values()].filter((t) => schedaDiRs(utente, t))
+    .sort((a, b) => Number(b === tenuta || pezziScheda(b.name)?.codice === g?.codice) - Number(a === tenuta || pezziScheda(a.name)?.codice === g?.codice))
+  esercizi.forEach((e, k) => {
+    const riga = sue.length ? sue.map((t) => rigaTenuta(t, meta[k].id)).find(Boolean) ?? '' : meta[k].settings
+    const p = rigaPrescrizione(riga, g?.codice ?? null)
+    e.prescrizione = p && mia ? conNumeri(p) : p
+  })
 
   let aderenza: number | null = null
   if (g?.ids) {

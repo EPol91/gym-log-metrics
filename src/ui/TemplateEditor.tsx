@@ -5,7 +5,7 @@ import { getTemplate, getUser, createTemplate, updateTemplate, allExercises } fr
 import { codiceScheda } from '../scores/confronto'
 import { ExercisePicker } from './ExercisePicker'
 import type { TemplateItem, WorkoutType } from '../db/schema'
-import { conEp, rigaTenuta, schedaDiRs } from '../rs/fonte'
+import { conEp, conNumeri, rigaTenuta, schedaDiRs } from '../rs/fonte'
 
 const TYPES: { key: WorkoutType; label: string }[] = [
   { key: 'push', label: 'Push' }, { key: 'pull', label: 'Pull' }, { key: 'legs', label: 'Legs' },
@@ -55,7 +55,8 @@ export function TemplateEditor({ templateId, onBack }: { templateId: string | nu
   const rigaCoach = (id: string) => {
     // Una scheda messa da parte ha le sue righe con se': nelle note ci sono quelle del piano in uso.
     const r = tpl?.fuoriPiano ? rigaTenuta(tpl, id) : (exercises.find((e) => e.id === id)?.settings ?? '').split('\n').find((x) => codice && x.trimStart().startsWith(`🦠 ${codice} ·`))
-    return r?.trim().replace(/^🦠\s*D\d+\s*·\s*/, '')
+    const riga = r?.trim().replace(/^🦠\s*D\d+\s*·\s*/, '')
+    return riga && conEp() && !sua ? conNumeri(riga) : riga
   }
   // Superset A, B…: nell'ordine in cui compaiono.
   const lettere = new Map<string, string>()
