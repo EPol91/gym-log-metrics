@@ -22,6 +22,20 @@ export function fonteAl(u: User | null | undefined, data: string): Fonte {
 /** Una scheda del piano in uso; quelle di un ciclo conservato no. */
 export const schedaInPiano = (t: WorkoutTemplate): boolean => /^🦠/.test(t.name.trimStart()) && !t.fuoriPiano
 
+/**
+ * Una scheda di RS tenuta da parte da quando comandi tu. Resta sua: col virus,
+ * in rosso (classe `di-rs`) e con le prescrizioni di allora, non con quelle del
+ * piano nuovo che adesso stanno nelle note degli esercizi.
+ */
+export const schedaDiRs = (u: User | null | undefined, t: WorkoutTemplate | null | undefined): boolean =>
+  !!t?.fuoriPiano && !!u?.pianoRsTenuto?.schede.some((s) => s.uid === t.id)
+
+/** La riga 🦠 di un esercizio in una scheda messa da parte; null se la scheda non ce l'ha. */
+export function rigaTenuta(t: WorkoutTemplate, exerciseId: string): string | null {
+  const sr = t.prescrizioni?.[exerciseId], codice = pezziScheda(t.name)?.codice
+  return sr && codice ? `🦠 ${codice} · ${sr}` : null
+}
+
 /** «🦠 D4 · UPPER B» → D4 e UPPER B. */
 export function pezziScheda(nome: string): { codice: string; nome: string } | null {
   const m = nome.trim().match(/^🦠\s*(D\d+)\s*·\s*(.+)$/)

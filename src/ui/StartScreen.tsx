@@ -5,7 +5,7 @@ import { listTemplates, deleteTemplate, listGyms, setDefaultGym, addGym, updateT
 import { db } from '../db/db'
 import { LOCAL_USER_ID } from '../db/seed'
 import { cicloRs } from '../rs/cicloSedute'
-import { fonteDi, schedaInPiano } from '../rs/fonte'
+import { fonteDi, schedaDiRs, schedaInPiano } from '../rs/fonte'
 import { nomeScheda } from '../scores/confronto'
 import { fmtData } from '../util/format'
 import { todayLocal } from '../util/date'
@@ -66,8 +66,7 @@ export function StartScreen({
   const delCoach = tutti.filter(schedaInPiano).sort((a, b) => a.name.localeCompare(b.name, 'it'))
   // Le schede di un ciclo messo da parte: si vedono e si possono ancora fare, ma il piano non le conta.
   const conservate = tutti.filter((t) => t.fuoriPiano).sort((a, b) => a.name.localeCompare(b.name, 'it'))
-  const uidRs = new Set(utente?.pianoRsTenuto?.schede.map((s) => s.uid))
-  const diRs = conservate.filter((t) => uidRs.has(t.id)), altre = conservate.filter((t) => !uidRs.has(t.id))
+  const diRs = conservate.filter((t) => schedaDiRs(utente, t)), altre = conservate.filter((t) => !schedaDiRs(utente, t))
   // Il tuo ciclo comincia col primo giorno di rientro, o dalla settimana 1: fino ad allora ti alleni ancora con quelle di RS.
   const sett = utente && fonteDi(utente) === 'EP' ? utente.pianoFonte?.settimane : undefined
   const inizio = sett && [sett.dal, ...Object.values(sett.rientro ?? {})].sort()[0]
@@ -79,15 +78,15 @@ export function StartScreen({
   const elimina = (t: WorkoutTemplate) => { if (confirm(`Eliminare ${t.name}?`)) deleteWithUndo(`Scheda "${t.name}" eliminata`, () => deleteTemplate(t.id)) }
 
   const riga = (t: WorkoutTemplate, tipo: 'scheda' | 'cardio') => {
-    const ora = t.id === tocca
+    const ora = t.id === tocca, sua = schedaDiRs(utente, t)
     const sotto = [ora && 'tocca a te', !t.name.startsWith('🦠') && tipo === 'scheda' && 'tua', tipo === 'cardio' ? 'solo cardio' : `${t.items.length} esercizi`, ultime.get(t.id) && `ultima ${ggmm(ultime.get(t.id)!)}`].filter(Boolean).join(' · ')
     return (
-      <div key={t.id}>
+      <div key={t.id} className={sua ? 'di-rs' : undefined}>
         <div className="riga-s" style={ora ? { background: '#17150f' } : undefined}>
-          <button className="play-a" style={{ ...(ora ? { background: 'var(--gold)', color: '#1a1405' } : {}), ...(tipo === 'cardio' ? { color: 'var(--cardio)', background: 'var(--cardio-bg)' } : {}) }}
+          <button className="play-a" style={{ ...(ora ? { background: 'var(--gold)', color: '#1a1405' } : {}), ...(tipo === 'cardio' ? { color: 'var(--cardio)', background: 'var(--cardio-bg)' } : {}), ...(sua ? { color: 'var(--rs)', background: 'var(--rs-fondo)' } : {}) }}
             aria-label={`Inizia ${nomeScheda(t.name)}`} onClick={() => onTemplate(t.id)}>{tipo === 'cardio' ? '♥' : '▶'}</button>
           <button className="nome-a" onClick={() => onTemplate(t.id)}>
-            <b style={{ color: ora ? 'var(--gold)' : undefined }}>{schedaInPiano(t) && <SegnoEp />}{nomeScheda(t.name)}</b>
+            <b style={{ color: ora ? 'var(--gold)' : sua ? 'var(--rs)' : undefined }}>{schedaInPiano(t) && <SegnoEp />}{sua && '🦠 '}{nomeScheda(t.name)}</b>
             <span className="sotto">{sotto}</span>
           </button>
           {tipo === 'scheda' && <button className="icona-a" aria-label={`Vedi ${nomeScheda(t.name)}`} onClick={() => setVedi(t.id)}>👁</button>}
@@ -108,14 +107,14 @@ export function StartScreen({
   }
 
   /** Le schede messe da parte: un tasto con la freccia che le apre. */
-  const daParte = (nome: string, l: WorkoutTemplate[]) => {
+  const daParte = (nome: string, l: WorkoutTemplate[], rosso = false) => {
     const su = aperte.has(nome)
     return (
       <div className="lista-p">
         <button className="voce-p" aria-expanded={su} onClick={() => setAperte((s) => { const x = new Set(s); if (!x.delete(nome)) x.add(nome); return x })}>
-          <b style={{ flex: 1, textAlign: 'left' }}>{nome}</b>
+          <b style={{ flex: 1, textAlign: 'left', color: rosso ? 'var(--coach)' : undefined }}>{rosso && '🦠 '}{nome}</b>
           <span className="muted small">{l.length === 1 ? '1 scheda' : `${l.length} schede`}</span>
-          <span aria-hidden style={{ color: 'var(--gold)' }}>{su ? '▴' : '▾'}</span>
+          <span aria-hidden style={{ color: rosso ? 'var(--coach)' : 'var(--gold)' }}>{su ? '▴' : '▾'}</span>
         </button>
         {su && <div style={{ borderTop: '1px solid var(--line-soft)' }}>{l.map((t) => riga(t, 'scheda'))}</div>}
       </div>
@@ -165,20 +164,19 @@ export function StartScreen({
         </div>
       )}
 
-      {primaRs && (
-        <>
-          <span className="etichetta-p" style={{ margin: '4px 0 -4px 4px' }}>Schede RS</span>
-          <div className="lista-p">{diRs.map((t) => riga(t, 'scheda'))}</div>
-        </>
-      )}
-
       <span className="etichetta-p" style={{ margin: '4px 0 -4px 4px' }}>Le tue schede{primaRs && ` · ${utente?.pianoFonte?.ciclo ?? 'ciclo'} dal ${ggmm(inizio!)}`}</span>
       {schede.length === 0
         ? <p className="muted small">Nessuna scheda. Creane una o salvane una a fine allenamento.</p>
         : <div className="lista-p">{schede.map((t) => riga(t, 'scheda'))}</div>}
       <button className="ghost small" style={{ alignSelf: 'center', color: 'var(--gold)' }} onClick={() => setEditId('new')}>＋ Nuova scheda</button>
 
-      {diRs.length > 0 && !primaRs && daParte('Schede RS', diRs)}
+      {primaRs && (
+        <>
+          <span className="etichetta-p" style={{ margin: '4px 0 -4px 4px', color: 'var(--coach)' }}>🦠 Schede RS</span>
+          <div className="lista-p">{diRs.map((t) => riga(t, 'scheda'))}</div>
+        </>
+      )}
+      {diRs.length > 0 && !primaRs && daParte('Schede RS', diRs, true)}
       {altre.length > 0 && daParte('Cicli conservati', altre)}
 
       {/* Il cardio sta per conto suo: una corsa non e' un allenamento coi pesi. */}

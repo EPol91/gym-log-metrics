@@ -28,6 +28,7 @@ import { FoglioRir, PASSO_KG, RigaKg, StrisciaReps } from './CampiSerie'
 import { RigaFastidio, TastoFastidio } from './Fastidio'
 import { fmtRest } from '../util/format'
 import type { ExerciseEntry, SetEntry } from '../db/schema'
+import { rigaTenuta, schedaDiRs } from '../rs/fonte'
 import { Nome } from './SegnoPiano'
 import { obiettivoEntry, partenzaObiettivo, pesoPiano, type Obiettivo } from '../rs/settimane'
 import { RiquadroObiettivo, useObiettivo } from './Settimane'
@@ -544,17 +545,20 @@ function StrumentiEsercizio({ entry, name, settings, inclinazione, foto, peso, i
   // Quelle da mostrare: dell'originale, se l'hai sostituito e lui le aveva.
   // Si salvano invece sempre le sue, sull'esercizio che stai facendo.
   const coachOriginale = (originale?.settings ?? '').split(String.fromCharCode(10)).map((x) => x.trim()).filter((x) => x.startsWith('🦠'))
-  const coachMostrate = coachOriginale.length ? coachOriginale : righeCoach
+  // La scheda da cui viene la seduta. Se e' una messa da parte, valgono le righe
+  // che si e' portata via: nelle note ci sono quelle del piano in uso.
+  const scheda = useLiveQuery(async () => {
+    const [s, u] = await Promise.all([getSession(entry.sessionId), getUser()])
+    const t = s?.srcTemplateId ? await getTemplate(s.srcTemplateId) : undefined
+    return { codice: t?.name.match(/\b(D\d+)\b/)?.[1] ?? '', tenuta: !!t?.fuoriPiano, riga: t?.fuoriPiano ? rigaTenuta(t, entry.alPostoDi ?? entry.exerciseId) : null, sua: schedaDiRs(u, t) }
+  }, [entry.sessionId, entry.exerciseId, entry.alPostoDi])
+  const oggi = scheda?.codice
+  const coachMostrate = scheda?.tenuta ? (scheda.riga ? [scheda.riga] : []) : coachOriginale.length ? coachOriginale : righeCoach
+  const scrivi = (x: string) => (scheda?.sua ? x : <Nome testo={x} />)
   // Lo stesso esercizio in due sedute del coach: una colonna per seduta, larga
   // quanto il suo testo. Quella di oggi piena, l'altra attenuata.
   const colonne = coachMostrate.map(rigaCoach)
   const affiancate = colonne.length > 1 && colonne.every(Boolean)
-  const oggi = useLiveQuery(async () => {
-    const s = await getSession(entry.sessionId)
-    const t = s?.srcTemplateId ? await getTemplate(s.srcTemplateId) : undefined
-    return t?.name.match(/\b(D\d+)\b/)?.[1] ?? ''
-  }, [entry.sessionId])
-
 
   return (
     <>
@@ -630,7 +634,7 @@ function StrumentiEsercizio({ entry, name, settings, inclinazione, foto, peso, i
       {/* La prescrizione si tocca per aprire la scheda intera del coach: il
           tasto 🦠 nella fila non serve piu'. */}
       {!senzaRiga && !showCoach && coachMostrate.length > 0 && (
-        <button onClick={() => { setShowCoach(true); setShowSettings(false) }}
+        <button className={scheda?.sua ? 'di-rs' : undefined} onClick={() => { setShowCoach(true); setShowSettings(false) }}
           style={{ background: 'none', border: 0, padding: 0, borderRadius: 0, fontSize: 12.5, color: 'var(--rs-riga)', textAlign: 'center', lineHeight: 1.45, ...(affiancate ? { width: '100%' } : {}) }}>
           {affiancate ? (
             <span style={{ display: 'grid', gridTemplateColumns: colonne.map((c) => `${c!.lungo}fr`).join(' '), fontSize: 11.5, lineHeight: 1.4, textAlign: 'left' }}>
@@ -640,12 +644,12 @@ function StrumentiEsercizio({ entry, name, settings, inclinazione, foto, peso, i
                   ...(i ? { borderLeft: '1px solid #3a1d1a' } : {}),
                   ...(oggi && c!.codice !== oggi ? { opacity: .5 } : {}),
                 }}>
-                  <span style={{ whiteSpace: 'nowrap', fontWeight: 700, color: 'var(--rs-codice)' }}><Nome testo={`🦠 ${c!.codice}`} /></span>
+                  <span style={{ whiteSpace: 'nowrap', fontWeight: 700, color: 'var(--rs-codice)' }}>{scrivi(`🦠 ${c!.codice}`)}</span>
                   {c!.pezzi.map((p, j) => <span key={j} style={p.length <= 24 ? { whiteSpace: 'nowrap' } : undefined}>{p}</span>)}
                 </span>
               ))}
             </span>
-          ) : <Nome testo={coachMostrate.join(' · ')} />}
+          ) : scrivi(coachMostrate.join(' · '))}
         </button>
       )}
       {showSettings && (
@@ -686,8 +690,8 @@ function StrumentiEsercizio({ entry, name, settings, inclinazione, foto, peso, i
         document.body,
       )}
       {showCoach && (
-        <div className="card" style={{ padding: '10px 12px', borderColor: 'var(--rs)' }} onClick={() => setShowCoach(false)}>
-          {righeCoach.map((r, i) => <p key={i} className="small" style={{ margin: i ? '6px 0 0' : 0 }}>{r}</p>)}
+        <div className={scheda?.sua ? 'card di-rs' : 'card'} style={{ padding: '10px 12px', borderColor: 'var(--rs)' }} onClick={() => setShowCoach(false)}>
+          {coachMostrate.map((r, i) => <p key={i} className="small" style={{ margin: i ? '6px 0 0' : 0, ...(scheda?.sua ? { color: 'var(--rs-riga)' } : {}) }}>{scrivi(r)}</p>)}
           <p className="muted" style={{ fontSize: 11, margin: '8px 0 0' }}>Scritte dal protocollo: si aggiornano da sole, non si modificano qui.</p>
         </div>
       )}

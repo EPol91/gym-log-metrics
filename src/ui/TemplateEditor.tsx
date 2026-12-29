@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { useIndietro } from './useBloccoScroll'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { getTemplate, createTemplate, updateTemplate, allExercises } from '../db/repo'
+import { getTemplate, getUser, createTemplate, updateTemplate, allExercises } from '../db/repo'
 import { codiceScheda } from '../scores/confronto'
 import { ExercisePicker } from './ExercisePicker'
 import type { TemplateItem, WorkoutType } from '../db/schema'
-import { conEp } from '../rs/fonte'
+import { conEp, rigaTenuta, schedaDiRs } from '../rs/fonte'
 
 const TYPES: { key: WorkoutType; label: string }[] = [
   { key: 'push', label: 'Push' }, { key: 'pull', label: 'Pull' }, { key: 'legs', label: 'Legs' },
@@ -25,6 +25,7 @@ export function TemplateEditor({ templateId, onBack }: { templateId: string | nu
   useIndietro(onBack)
   const tpl = useLiveQuery(() => (templateId ? getTemplate(templateId) : undefined), [templateId])
   const exercises = useLiveQuery(allExercises, []) ?? []
+  const utente = useLiveQuery(getUser, [])
   const [name, setName] = useState('')
   const [type, setType] = useState<WorkoutType>('custom')
   const [cardio, setCardio] = useState(false)
@@ -49,9 +50,11 @@ export function TemplateEditor({ templateId, onBack }: { templateId: string | nu
   const interno = conEp() ? name.match(/^🦠\s*/u)?.[0] ?? '' : ''
   const nudo = name.slice(interno.length)
   const codice = codiceScheda(name)
+  const sua = schedaDiRs(utente, tpl)
   const nomeDi = (id: string) => exercises.find((e) => e.id === id)?.name ?? '—'
   const rigaCoach = (id: string) => {
-    const r = (exercises.find((e) => e.id === id)?.settings ?? '').split('\n').find((x) => codice && x.trimStart().startsWith(`🦠 ${codice} ·`))
+    // Una scheda messa da parte ha le sue righe con se': nelle note ci sono quelle del piano in uso.
+    const r = tpl?.fuoriPiano ? rigaTenuta(tpl, id) : (exercises.find((e) => e.id === id)?.settings ?? '').split('\n').find((x) => codice && x.trimStart().startsWith(`🦠 ${codice} ·`))
     return r?.trim().replace(/^🦠\s*D\d+\s*·\s*/, '')
   }
   // Superset A, B…: nell'ordine in cui compaiono.
@@ -118,8 +121,8 @@ export function TemplateEditor({ templateId, onBack }: { templateId: string | nu
       </div>
 
       <div className="campo-a">
-        <label>Nome</label>
-        <input value={nudo} onChange={(e) => setName(interno + e.target.value)} placeholder="es. Push A" />
+        <label style={sua ? { color: 'var(--coach)' } : undefined}>{sua ? '🦠 Scheda RS' : 'Nome'}</label>
+        <input value={nudo} aria-label="Nome" style={sua ? { color: 'var(--coach)' } : undefined} onChange={(e) => setName(interno + e.target.value)} placeholder="es. Push A" />
       </div>
 
       {!cardio && (
@@ -155,7 +158,7 @@ export function TemplateEditor({ templateId, onBack }: { templateId: string | nu
                     {nomeDi(it.exerciseId)}
                     <span className="sotto" style={{ display: 'block', fontSize: 11.5, color: 'var(--muted)', marginTop: 1 }}>
                       {it.coppia && <span style={{ color: 'var(--gold)' }}>superset {lettere.get(it.coppia)}{coach ? ' · ' : ''}</span>}
-                      {coach}
+                      {coach && sua ? <span style={{ color: 'var(--coach)' }}>{coach}</span> : coach}
                     </span>
                   </span>
                   <button className="icona-a senza" aria-label="Altro" onClick={() => setMenu(menu === i ? null : i)}>⋯</button>

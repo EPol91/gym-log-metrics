@@ -8,12 +8,11 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { createPortal } from 'react-dom'
 import { db } from '../db/db'
-import { allExercises, exerciseHistory } from '../db/repo'
+import { allExercises, exerciseHistory, getUser } from '../db/repo'
 import { useBloccoScroll, useIndietro } from './useBloccoScroll'
 import { fmtData } from '../util/format'
 import type { SetEntry } from '../db/schema'
-import { segno } from '../rs/fonte'
-import { codiceScheda } from '../scores/confronto'
+import { rigaTenuta, schedaDiRs, segno } from '../rs/fonte'
 import { Nome } from './SegnoPiano'
 import { schedaDiOggi } from '../rs/settimane'
 import { RigaObiettivo } from './Settimane'
@@ -43,30 +42,32 @@ export function SchedaVista({ templateId, onClose, onInizia }: {
   }, [templateId]) ?? {}
 
   const oggi = useLiveQuery(() => schedaDiOggi(templateId), [templateId])
+  const utente = useLiveQuery(getUser, [])
 
   if (!scheda) return null
   const righe = oggi?.righe ?? [...scheda.items].sort((a, b) => a.order - b.order)
   const nome = (id: string) => esercizi.find((e) => e.id === id)?.name ?? '—'
+  const sua = schedaDiRs(utente, scheda)
+  const scrivi = (x: string) => (sua ? x : scheda.fuoriPiano ? segno(x) : <Nome testo={x} />)
   // Una scheda di un ciclo conservato ha le sue prescrizioni con se', non nelle note.
-  const codice = codiceScheda(scheda.name)
   const note = (id: string) => {
     const r = (esercizi.find((e) => e.id === id)?.settings ?? '').split('\n').map((x) => x.trim()).filter(Boolean)
     if (!scheda.fuoriPiano) return r
-    const sua = scheda.prescrizioni?.[id]
-    return [...(sua ? [`🦠 ${codice} · ${sua}`] : []), ...r.filter((x) => !x.startsWith('🦠'))]
+    const riga = rigaTenuta(scheda, id)
+    return [...(riga ? [riga] : []), ...r.filter((x) => !x.startsWith('🦠'))]
   }
 
   return createPortal(
     <div onClick={onClose}
       style={{ position: 'fixed', left: 0, right: 0, top: 'var(--vvtop, 0px)', height: 'var(--vvh, 100dvh)', zIndex: 1000, background: 'rgba(0,0,0,.6)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      <div onClick={(e) => e.stopPropagation()}
+      <div onClick={(e) => e.stopPropagation()} className={sua ? 'di-rs' : undefined}
         style={{
           width: 'min(560px, 100%)', maxHeight: '92%', overflowY: 'auto',
           background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 16,
           padding: '14px 16px', margin: '0 8px',
         }}>
         <div className="row spread" style={{ alignItems: 'center', marginBottom: 4 }}>
-          <strong style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{scheda.fuoriPiano ? segno(scheda.name) : <Nome testo={scheda.name} />}</strong>
+          <strong style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', ...(sua ? { color: 'var(--rs)' } : {}) }}>{scrivi(scheda.name)}</strong>
           <button className="ghost" style={{ width: 36, height: 36, padding: 0, display: 'grid', placeItems: 'center', flex: 'none' }} onClick={onClose}>✕</button>
         </div>
         <p className="muted small" style={{ margin: '0 0 10px' }}>
@@ -93,7 +94,7 @@ export function SchedaVista({ templateId, onClose, onInizia }: {
               </div>
               {'ob' in it && it.ob && <div style={{ marginLeft: 26 }}><RigaObiettivo ob={it.ob} /></div>}
               {dalCoach.map((r, k) => (
-                <p key={k} className="small" style={{ margin: '3px 0 0 26px', color: 'var(--rs)' }}>{scheda.fuoriPiano ? segno(r) : <Nome testo={r} />}</p>
+                <p key={k} className="small" style={{ margin: '3px 0 0 26px', color: 'var(--rs)' }}>{scrivi(r)}</p>
               ))}
               {mie.length > 0 && (
                 <p className="muted small" style={{ margin: '3px 0 0 26px' }}>⚙ {mie.join(' · ')}</p>

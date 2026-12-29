@@ -11,8 +11,8 @@
 import { db } from '../db/db'
 import { LOCAL_USER_ID } from '../db/seed'
 import { SEDUTE_RS, RINOMINE, nomeAl } from './protocollo'
-import { fonteAl } from './fonte'
-import type { User } from '../db/schema'
+import { fonteAl, rigaTenuta, schedaDiRs } from './fonte'
+import type { User, WorkoutTemplate } from '../db/schema'
 
 const U = LOCAL_USER_ID
 
@@ -29,6 +29,8 @@ export interface SedutaRs {
   /** la giornata del coach a cui somiglia di piu' (D1…D5), se ne ha una */
   codice: string | null
   nome: string | null
+  /** di chi e' la scheda: del coach, o tua se quel giorno comandava EP */
+  fonte: 'RS' | 'EP'
   esercizi: EsercizioSeduta[]
   /** quanti esercizi previsti hai davvero fatto, in percentuale */
   aderenzaLogistica: number | null
@@ -104,6 +106,13 @@ function impronta(nomiFatti: string[], idsFatti: string[], data: string, storico
   return null
 }
 
+type Schede = Map<string, WorkoutTemplate>
+type Provenienza = { srcTemplateId?: string | null; date: string }
+
+/** Una scheda di RS fatta in un giorno in cui il piano era gia' il tuo. */
+const dopoRs = (s: Provenienza, schede: Schede, u?: User | null): boolean =>
+  !!s.srcTemplateId && fonteAl(u, s.date) === 'EP' && schedaDiRs(u, schede.get(s.srcTemplateId))
+
 /**
  * La giornata del coach di questa seduta, se e' davvero sua.
  *
@@ -111,15 +120,17 @@ function impronta(nomiFatti: string[], idsFatti: string[], data: string, storico
  * dove la prova manca, e mai prima del giorno in cui il protocollo e' entrato
  * nell'app. Tutto il resto e' tuo.
  */
-function giornataDi(sess: { srcTemplateId?: string | null; date: string }, nomi: string[], ids: string[], nomiTemplate: Map<string, string>, inizioRs: string | null, storico: Storico): Giornata | null {
-  const tpl = sess.srcTemplateId ? nomiTemplate.get(sess.srcTemplateId) : undefined
+function giornataDi(sess: Provenienza, nomi: string[], ids: string[], schede: Schede, inizioRs: string | null, storico: Storico, u?: User | null): Giornata | null {
+  const t = sess.srcTemplateId ? schede.get(sess.srcTemplateId) : undefined, tpl = t?.name
+  // Una scheda di RS rifatta quando comandi gia' tu: la fotografia di quel giorno
+  // e' del piano nuovo, che ha un altro D1. Vale la scheda com'e'.
+  if (t && dopoRs(sess, schede, u)) {
+    const codice = t.name.match(/\bD\d+\b/)?.[0]
+    return codice ? { codice, nome: t.name, previsti: [], ids: t.items.map((x) => x.exerciseId) } : null
+  }
   if (tpl != null) return tpl.trimStart().startsWith('🦠') ? daTemplate(tpl, sess.date, storico) : null
   if (!inizioRs || sess.date < inizioRs) return null
   return impronta(nomi, ids, sess.date, storico)
-}
-
-async function storicoSedute(): Promise<Storico> {
-  return (await db.users.get(U))?.rsSeduteStorico ?? []
 }
 
 /** La riga 🦠 di quella seduta («🦠 D2 · …»); senza seduta, la prima che c'è. */
@@ -130,8 +141,8 @@ function rigaPrescrizione(settings: string | undefined, codice: string | null): 
 }
 
 /** Il nome del template da cui e' partita la seduta: e' come la chiami tu. */
-function nomeTuo(sess: { srcTemplateId?: string | null; type: string }, nomiTemplate: Map<string, string>): string | null {
-  const tpl = sess.srcTemplateId ? nomiTemplate.get(sess.srcTemplateId) : undefined
+function nomeTuo(sess: Provenienza, schede: Schede): string | null {
+  const tpl = sess.srcTemplateId ? schede.get(sess.srcTemplateId)?.name : undefined
   return tpl && !tpl.trimStart().startsWith('🦠') ? tpl : null
 }
 
@@ -153,8 +164,8 @@ async function inizioProtocollo(): Promise<string | null> {
   return suoi.length ? suoi[0].slice(0, 10) : null
 }
 
-async function templateNames(): Promise<Map<string, string>> {
-  return new Map((await db.templates.where('userId').equals(U).toArray()).map((t) => [t.id, t.name]))
+async function leSchede(): Promise<Schede> {
+  return new Map((await db.templates.where('userId').equals(U).toArray()).map((t) => [t.id, t]))
 }
 
 /** Quali template sono "solo cardio": lo decidi tu dalla scheda. */
@@ -192,15 +203,17 @@ export async function sedutaRs(date: string): Promise<SedutaRs | null> {
     }
   }
 
-  const nomiTpl = await templateNames()
+  const nomiTpl = await leSchede()
   const inizio = await inizioProtocollo()
-  const storico = await storicoSedute()
+  const utente = await db.users.get(U)
+  const storico = utente?.rsSeduteStorico ?? []
   const nomi = esercizi.map((e) => e.nome)
   const ids = meta.map((m) => m.id)
-  const g = sessioni.map((s) => giornataDi(s, nomi, ids, nomiTpl, inizio, storico)).find(Boolean) ?? null
+  const g = sessioni.map((s) => giornataDi(s, nomi, ids, nomiTpl, inizio, storico, utente)).find(Boolean) ?? null
+  const rifatta = sessioni.find((s) => dopoRs(s, nomiTpl, utente)), tenuta = rifatta && nomiTpl.get(rifatta.srcTemplateId!)
 
   // La prescrizione sta nelle note dell'esercizio: quella della seduta giusta.
-  esercizi.forEach((e, k) => { e.prescrizione = rigaPrescrizione(meta[k].settings, g?.codice ?? null) })
+  esercizi.forEach((e, k) => { e.prescrizione = rigaPrescrizione(tenuta ? rigaTenuta(tenuta, meta[k].id) ?? '' : meta[k].settings, g?.codice ?? null) })
 
   let aderenza: number | null = null
   if (g?.ids) {
@@ -219,6 +232,7 @@ export async function sedutaRs(date: string): Promise<SedutaRs | null> {
   return {
     codice: g?.codice ?? null,
     nome: g?.nome ?? null,
+    fonte: rifatta ? 'RS' : fonteAl(utente, date),
     esercizi,
     aderenzaLogistica: aderenza,
     serieTotali: esercizi.reduce((s, e) => s + e.serie.length, 0),
@@ -269,11 +283,11 @@ export async function calendario(da: string, a: string): Promise<GiornoCalendari
   const sets = await db.sets.where('userId').equals(U).toArray()
   const serieDi = new Map<string, number>()
   for (const s of sets) serieDi.set(s.entryId, (serieDi.get(s.entryId) ?? 0) + 1)
-  const nomiTpl = await templateNames()
+  const nomiTpl = await leSchede()
   const inizio = await inizioProtocollo()
   const soloCardio = await templateCardio()
-  const storico = await storicoSedute()
   const utente = await db.users.get(U)
+  const storico = utente?.rsSeduteStorico ?? []
 
   const TIPI: Record<string, string> = {
     push: 'Push', pull: 'Pull', legs: 'Legs', upper: 'Upper',
@@ -283,7 +297,7 @@ export async function calendario(da: string, a: string): Promise<GiornoCalendari
   return sessioni.map((s) => {
     const mie = entrate.filter((e) => e.sessionId === s.id)
     const nomi = mie.map((e) => perId.get(e.exerciseId) ?? '')
-    const g = giornataDi(s, nomi, mie.map((e) => e.exerciseId), nomiTpl, inizio, storico)
+    const g = giornataDi(s, nomi, mie.map((e) => e.exerciseId), nomiTpl, inizio, storico, utente)
     const ora = (iso: string | null): string | null => {
       if (!iso) return null
       const d = new Date(iso)
@@ -298,7 +312,7 @@ export async function calendario(da: string, a: string): Promise<GiornoCalendari
       // (Legs, Push) e' l'ultima spiaggia, non il titolo che meriti.
       nome: g?.nome ?? nomeTuo(s, nomiTpl) ?? TIPI[s.type] ?? s.type,
       delCoach: !!g,
-      fonte: fonteAl(utente, s.date),
+      fonte: dopoRs(s, nomiTpl, utente) ? 'RS' : fonteAl(utente, s.date),
       soloCardio: !!s.srcTemplateId && soloCardio.has(s.srcTemplateId),
       serie: mie.reduce((n, e) => n + (serieDi.get(e.id) ?? 0), 0),
     }

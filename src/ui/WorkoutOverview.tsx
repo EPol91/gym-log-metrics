@@ -9,6 +9,7 @@ import { isWorkingSet, tonnage } from '../metrics/metrics'
 import { serieAttese, serieDiPrima, serieInFila, codiceScheda, nomeScheda } from '../scores/confronto'
 import { obiettivoEntry, type Obiettivo } from '../rs/settimane'
 import { RigaObiettivo, titoloSettimana } from './Settimane'
+import { rigaTenuta } from '../rs/fonte'
 import type { ExerciseEntry, SetEntry } from '../db/schema'
 
 const TYPE_LABEL: Record<string, string> = {
@@ -28,7 +29,8 @@ async function computeOverview(sessionId: string) {
   const session = await getSession(sessionId)
   const entries = await entriesOf(sessionId)
   const exercises = await allExercises()
-  const scheda = session?.srcTemplateId ? (await db.templates.get(session.srcTemplateId))?.name ?? null : null
+  const tpl = session?.srcTemplateId ? await db.templates.get(session.srcTemplateId) : undefined
+  const scheda = tpl?.name ?? null
   const codice = codiceScheda(scheda)
 
   const rows: Row[] = []
@@ -40,7 +42,7 @@ async function computeOverview(sessionId: string) {
       entry: e, name: ex?.name ?? '—',
       sets: (await setsOf(e.id)).filter(isWorkingSet),
       // Quante ne prevede la riga del coach; se non c'e', quante ne hai fatte la volta scorsa.
-      attese: ob?.serie.length ?? serieAttese(ex?.settings, codice) ?? (prima.length || null),
+      attese: ob?.serie.length ?? serieAttese(tpl?.fuoriPiano ? rigaTenuta(tpl, e.alPostoDi ?? e.exerciseId) ?? '' : ex?.settings, codice) ?? (prima.length || null),
       prima, ob,
     })
   }

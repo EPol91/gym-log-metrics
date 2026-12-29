@@ -54,6 +54,16 @@ html[data-nativo="1"] { --sicuro-basso: 0px; }
   --rs-fondo: var(--gold-bg);
 }
 
+/* Le sue schede, messe da parte, restano sue: rosse anche mentre comandi tu. */
+.di-rs {
+  --rs: #E1251B;
+  --rs-chiaro: #ff6b5f;
+  --rs-riga: #e9776d;
+  --rs-codice: #ff8a7f;
+  --rs-bordo: #5a1a14;
+  --rs-fondo: #2a0f0c;
+}
+
 /* Dentro RS l'oro lascia il posto al rosso: e' il segnale che quello che vedi
    non resta qui, va a lui. Ribaltare le variabili tinge tutti i componenti
    senza doverne riscrivere nemmeno uno. */

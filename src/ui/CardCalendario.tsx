@@ -13,7 +13,6 @@ import { sessionElapsedSec } from '../db/repo'
 import { volume, tonnage } from '../metrics/metrics'
 import { LOCAL_USER_ID } from '../db/seed'
 import { db } from '../db/db'
-import { segno } from '../rs/fonte'
 import type { SetEntry } from '../db/schema'
 import { todayLocal, shiftDate } from '../util/date'
 import { fmtData } from '../util/format'
@@ -248,7 +247,7 @@ function SedutaDelGiorno({ date, g, sessione, numero, onApriSeduta }: {
   return (
     <div className="card" style={{ marginTop: 12, marginBottom: 0, borderColor: colore(g) }}>
       <div className="row spread" style={{ alignItems: 'baseline' }}>
-        <strong style={{ color: colore(g) }}>{g.fonte === 'EP' ? <Nome testo={g.nome} /> : segno(g.nome)}</strong>
+        <strong style={{ color: colore(g) }}>{g.fonte === 'EP' ? <Nome testo={g.nome} /> : g.nome}</strong>
         {/* Con due allenamenti in un giorno serve sapere quale stai guardando. */}
         <span className="muted small">{numero ? `${numero} · ` : ''}{fmtData(date)}</span>
       </div>

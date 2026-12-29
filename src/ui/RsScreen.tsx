@@ -22,7 +22,7 @@ import { DayCalendar } from './DayCalendar'
 import { useIndietro } from './useBloccoScroll'
 import { AggiornaPiano } from './AggiornaPiano'
 import { SezionePiano, vuoleSezionePiano } from './Piano'
-import { conEp, fonteAl, fonteDi, segno } from '../rs/fonte'
+import { conEp, fonteAl, fonteDi } from '../rs/fonte'
 import type { User } from '../db/schema'
 import { numeriSettimana, testoSettimana, periodo, checkSettimana, salvaCheck, aggiungiFoto, togliFoto, settimanaCorrente, chiudeCheck, giorniDellaSettimana, type Tua } from '../rs/settimana'
 import { Enneagramma, Nome } from './SegnoPiano'
@@ -141,7 +141,7 @@ export function RsScreen() {
         </div>
       )}
 
-      {sezione === 'allenamento' && <SedutaCard date={date} user={user} />}
+      {sezione === 'allenamento' && <SedutaCard date={date} />}
 
       {sezione === 'giornata' && giornata && GRUPPI.map((g) => (
         <div key={g.key}>
@@ -480,15 +480,15 @@ function ImportProtocollo() {
 }
 
 /** L'allenamento del giorno, nel formato del coach. */
-function SedutaCard({ date, user }: { date: string; user?: User }) {
+function SedutaCard({ date }: { date: string }) {
   const s = useLiveQuery(() => sedutaRs(date), [date])
   if (!s) return null
   return (
     <div className="card" style={{ marginBottom: 0 }}>
       <div className="row spread" style={{ alignItems: 'center' }}>
         <label className="fl" style={{ margin: 0 }}>Allenamento</label>
-        <span className="small" style={{ color: 'var(--gold)' }}>
-          {!s.nome ? 'seduta tua' : conEp() && fonteAl(user, date) === 'RS' ? segno(s.nome) : <Nome testo={s.nome} />}{s.aderenzaLogistica != null ? ` · ${s.aderenzaLogistica}%` : ''}
+        <span className="small" style={{ color: s.nome && s.fonte === 'RS' && conEp() ? 'var(--coach)' : 'var(--gold)' }}>
+          {!s.nome ? 'seduta tua' : s.fonte === 'RS' ? s.nome : <Nome testo={s.nome} />}{s.aderenzaLogistica != null ? ` · ${s.aderenzaLogistica}%` : ''}
         </span>
       </div>
       {s.esercizi.filter((e) => e.serie.length).map((e, i) => (
