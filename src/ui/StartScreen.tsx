@@ -5,9 +5,10 @@ import { listTemplates, deleteTemplate, listGyms, setDefaultGym, addGym, updateT
 import { db } from '../db/db'
 import { LOCAL_USER_ID } from '../db/seed'
 import { cicloRs } from '../rs/cicloSedute'
-import { schedaInPiano } from '../rs/fonte'
+import { fonteDi, schedaInPiano } from '../rs/fonte'
 import { nomeScheda } from '../scores/confronto'
 import { fmtData } from '../util/format'
+import { todayLocal } from '../util/date'
 import { TemplateEditor } from './TemplateEditor'
 import { SchedaVista } from './SchedaVista'
 import { getPosition, distanceMeters, fmtDistance, isGeoSupported } from '../util/geo'
@@ -47,11 +48,14 @@ export function StartScreen({
   // La scheda aperta in sola lettura: guardarla non fa partire niente.
   const [vedi, setVedi] = useState<string | null>(null)
   const [menu, setMenu] = useState<string | null>(null)
+  // Quali schede messe da parte sono aperte; quelle di RS partono in vista finche' il tuo ciclo non comincia.
+  const [aperte, setAperte] = useState<Set<string>>(new Set())
   const [locating, setLocating] = useState(false)
   const [geoMsg, setGeoMsg] = useState<string | null>(null)
   const tutti = useLiveQuery(listTemplates, []) ?? []
   const ultime = useLiveQuery(ultimeVolte, []) ?? new Map<string, string>()
   const ciclo = useLiveQuery(() => cicloRs(), [])
+  const utente = useLiveQuery(() => db.users.get(LOCAL_USER_ID), [])
   const gyms = useLiveQuery(listGyms, []) ?? []
   const defaultGym = gyms.find((g) => g.isDefault) ?? gyms[0]
 
@@ -62,6 +66,12 @@ export function StartScreen({
   const delCoach = tutti.filter(schedaInPiano).sort((a, b) => a.name.localeCompare(b.name, 'it'))
   // Le schede di un ciclo messo da parte: si vedono e si possono ancora fare, ma il piano non le conta.
   const conservate = tutti.filter((t) => t.fuoriPiano).sort((a, b) => a.name.localeCompare(b.name, 'it'))
+  const uidRs = new Set(utente?.pianoRsTenuto?.schede.map((s) => s.uid))
+  const diRs = conservate.filter((t) => uidRs.has(t.id)), altre = conservate.filter((t) => !uidRs.has(t.id))
+  // Il tuo ciclo comincia col primo giorno di rientro, o dalla settimana 1: fino ad allora ti alleni ancora con quelle di RS.
+  const sett = utente && fonteDi(utente) === 'EP' ? utente.pianoFonte?.settimane : undefined
+  const inizio = sett && [sett.dal, ...Object.values(sett.rientro ?? {})].sort()[0]
+  const primaRs = !!inizio && todayLocal() < inizio && diRs.length > 0
   const mie = tutti.filter((t) => !t.name.startsWith('🦠') && !t.cardio)
   const cardio = tutti.filter((t) => !t.name.startsWith('🦠') && t.cardio)
   const schede = [...delCoach, ...mie].sort((a, b) => Number(b.id === tocca) - Number(a.id === tocca))
@@ -93,6 +103,21 @@ export function StartScreen({
             {!t.name.startsWith('🦠') && <button className="chip" style={{ color: '#e57373' }} onClick={() => { setMenu(null); elimina(t) }}>✕ Elimina</button>}
           </div>
         )}
+      </div>
+    )
+  }
+
+  /** Le schede messe da parte: un tasto con la freccia che le apre. */
+  const daParte = (nome: string, l: WorkoutTemplate[]) => {
+    const su = aperte.has(nome)
+    return (
+      <div className="lista-p">
+        <button className="voce-p" aria-expanded={su} onClick={() => setAperte((s) => { const x = new Set(s); if (!x.delete(nome)) x.add(nome); return x })}>
+          <b style={{ flex: 1, textAlign: 'left' }}>{nome}</b>
+          <span className="muted small">{l.length === 1 ? '1 scheda' : `${l.length} schede`}</span>
+          <span aria-hidden style={{ color: 'var(--gold)' }}>{su ? '▴' : '▾'}</span>
+        </button>
+        {su && <div style={{ borderTop: '1px solid var(--line-soft)' }}>{l.map((t) => riga(t, 'scheda'))}</div>}
       </div>
     )
   }
@@ -140,18 +165,21 @@ export function StartScreen({
         </div>
       )}
 
-      <span className="etichetta-p" style={{ margin: '4px 0 -4px 4px' }}>Le tue schede</span>
+      {primaRs && (
+        <>
+          <span className="etichetta-p" style={{ margin: '4px 0 -4px 4px' }}>Schede RS</span>
+          <div className="lista-p">{diRs.map((t) => riga(t, 'scheda'))}</div>
+        </>
+      )}
+
+      <span className="etichetta-p" style={{ margin: '4px 0 -4px 4px' }}>Le tue schede{primaRs && ` · ${utente?.pianoFonte?.ciclo ?? 'ciclo'} dal ${ggmm(inizio!)}`}</span>
       {schede.length === 0
         ? <p className="muted small">Nessuna scheda. Creane una o salvane una a fine allenamento.</p>
         : <div className="lista-p">{schede.map((t) => riga(t, 'scheda'))}</div>}
       <button className="ghost small" style={{ alignSelf: 'center', color: 'var(--gold)' }} onClick={() => setEditId('new')}>＋ Nuova scheda</button>
 
-      {conservate.length > 0 && (
-        <details>
-          <summary className="etichetta-p" style={{ margin: '2px 0 4px 4px', cursor: 'pointer' }}>Cicli conservati · {conservate.length} schede</summary>
-          <div className="lista-p">{conservate.map((t) => riga(t, 'scheda'))}</div>
-        </details>
-      )}
+      {diRs.length > 0 && !primaRs && daParte('Schede RS', diRs)}
+      {altre.length > 0 && daParte('Cicli conservati', altre)}
 
       {/* Il cardio sta per conto suo: una corsa non e' un allenamento coi pesi. */}
       {cardio.length > 0 && (

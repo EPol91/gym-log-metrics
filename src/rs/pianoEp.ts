@@ -198,7 +198,10 @@ function confrontaScheda(a: SchedaPiano, b: SchedaPiano): string[] {
   const out: string[] = []
   if (a.codice !== b.codice) out.push(`era ${a.codice}`)
   if (n(a.nome) !== n(b.nome)) out.push(`si chiamava ${a.nome}`)
-  const ch = (r: SchedaPiano['righe'][number]) => r.id ?? n(r.nome)
+  // Un esercizio nuovo viaggia senza id e sul telefono ne prende uno: se il nome e' lo stesso, e' lui.
+  const ids = new Set(b.righe.map((r) => r.id).filter(Boolean)), daNome = new Map(a.righe.filter((r) => !r.id || !ids.has(r.id)).map((r) => [n(r.nome), r.id ?? n(r.nome)]))
+  const suoi = new Set(a.righe.map((r) => r.id).filter(Boolean))
+  const ch = (r: SchedaPiano['righe'][number]) => (r.id && suoi.has(r.id) ? r.id : daNome.get(n(r.nome)) ?? r.id ?? n(r.nome))
   const prima = new Map(a.righe.map((r) => [ch(r), r])), dopo = new Map(b.righe.map((r) => [ch(r), r]))
   for (const r of b.righe) {
     const v = prima.get(ch(r))
