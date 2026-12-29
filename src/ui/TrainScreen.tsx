@@ -1,9 +1,10 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { getOngoingSession, listTemplates } from '../db/repo'
 import { db } from '../db/db'
 import { LOCAL_USER_ID } from '../db/seed'
 import { cicloRs } from '../rs/cicloSedute'
+import { giorniPrevisti, schedaDiOggi, testoObiettivo } from '../rs/settimane'
 import { nomeScheda } from '../scores/confronto'
 import { fmtData } from '../util/format'
 import { ExercisesScreen } from './ExercisesScreen'
@@ -12,6 +13,7 @@ import { AnalisiAllenamenti } from './AnalisiAllenamenti'
 import { MappaMuscoli } from './MappaMuscoli'
 import { usePersistedState } from '../util/persist'
 import { SegnoEp } from './SegnoPiano'
+import { FoglioSettimane, StrisciaSettimane } from './Settimane'
 
 type Sezione = 'esercizi' | 'storico' | 'analisi'
 
@@ -31,7 +33,7 @@ async function inCima() {
     const entries = await db.exerciseEntries.where({ sessionId: ongoing.id }).toArray()
     let serie = 0
     for (const e of entries) serie += (await db.sets.where({ entryId: e.id }).toArray()).filter((s) => !s.isWarmup).length
-    return { ongoing, nome: t ? nomeScheda(t.name) : null, serie, ciclo: null, scheda: null, ultima: null }
+    return { ongoing, nome: t ? nomeScheda(t.name) : null, serie, ciclo: null, scheda: null, ultima: null, sett: null }
   }
   const ciclo = await cicloRs()
   const tocca = ciclo?.prossima ? ciclo.schede[ciclo.prossima]?.templateId : null
@@ -41,7 +43,16 @@ async function inCima() {
       .filter((s) => s.finishedAt && s.srcTemplateId === scheda.id)
       .map((s) => s.date).sort().pop() ?? null
     : null
-  return { ongoing: null, nome: null, serie: 0, ciclo, scheda, ultima }
+  // Col piano a settimane: quante serie oggi, e i kg del fondamentale.
+  const oggi = ciclo?.settimana != null && scheda ? await schedaDiOggi(scheda.id) : null
+  const primo = oggi?.righe.find((r) => r.ob?.fondamentale)
+  const sett = ciclo && oggi ? {
+    w: oggi.c.w, fasi: oggi.c.settimane.fasi, esercizi: oggi.righe.length,
+    serie: oggi.righe.reduce((a, r) => a + (r.ob?.serie.length ?? 0), 0),
+    fondamentale: primo?.ob ? { ob: primo.ob, nome: (await db.exercises.get(primo.exerciseId))?.name ?? '' } : null,
+    giorni: await giorniPrevisti(ciclo),
+  } : null
+  return { ongoing: null, nome: null, serie: 0, ciclo, scheda, ultima, sett }
 }
 
 /**
@@ -67,7 +78,9 @@ export function TrainScreen({ onStartWorkout, onStartScheda, onResumeWorkout, on
   // aperto l'ultima volta.
   useEffect(() => { if (apriSeduta) setSezione('storico') }, [apriSeduta]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  const [settimane, setSettimane] = useState(false)
   const ciclo = cima?.ciclo
+  const sett = cima?.sett
   const scavalcata = !!ciclo?.passi.some((p) => p.stato === 'scavalcata' && p.codice === ciclo.prossima)
 
   return (
@@ -88,17 +101,24 @@ export function TrainScreen({ onStartWorkout, onStartScheda, onResumeWorkout, on
         <div className="card eroe-a">
           <div className="row spread">
             <span className="etichetta-p" style={{ color: scavalcata ? 'var(--coach)' : 'var(--gold)', fontWeight: 600 }}>{scavalcata ? 'Da recuperare' : 'Tocca a te'}</span>
-            <span className="muted" style={{ fontSize: 12 }}>ciclo · giorno {ciclo.giorno} di {ciclo.giorniPrevisti}</span>
+            <span className="muted" style={{ fontSize: 12 }}>{sett?.w === 0 ? `seduta ${Math.min(ciclo.fatte + 1, ciclo.totale)} di ${ciclo.totale}` : `${sett ? 'giro' : 'ciclo'} · giorno ${ciclo.giorno}${sett && ciclo.giorno > ciclo.giorniPrevisti ? '' : ` di ${ciclo.giorniPrevisti}`}`}</span>
           </div>
           <div className="tit-a"><SegnoEp />{cima.scheda ? nomeScheda(cima.scheda.name) : ciclo.prossima}</div>
           <div className="muted" style={{ fontSize: 12.5, marginTop: 2 }}>
-            {[cima.scheda && `${cima.scheda.items.length} esercizi`, cima.ultima && `ultima ${ggmm(cima.ultima)}`].filter(Boolean).join(' · ')}
+            {sett ? `${sett.esercizi} esercizi · ${sett.serie} serie` : [cima.scheda && `${cima.scheda.items.length} esercizi`, cima.ultima && `ultima ${ggmm(cima.ultima)}`].filter(Boolean).join(' · ')}
           </div>
+          {sett && <StrisciaSettimane fasi={sett.fasi} ora={sett.w} onApri={() => setSettimane(true)} />}
+          {sett?.fondamentale && (
+            <div className="w-pr">
+              <span>{sett.fondamentale.nome}<small>{sett.fondamentale.ob.ripete ? 'si ripete' : 'oggi'}</small></span>
+              <b>{testoObiettivo(sett.fondamentale.ob).replace(' kg', '')}</b>
+            </div>
+          )}
           <div className="striscia-a" style={{ gridTemplateColumns: `repeat(${ciclo.passi.length}, 1fr)` }}>
             {ciclo.passi.map((p) => (
               <div key={p.codice} className={p.stato === 'fatta' ? 'fatta' : p.stato === 'tocca' ? 'ora' : p.stato === 'scavalcata' ? 'saltata' : ''}>
                 {p.codice}
-                <small>{p.stato === 'fatta' ? `✓ ${p.date ? ggmm(p.date) : ''}` : p.stato === 'tocca' ? 'oggi' : p.stato === 'scavalcata' ? 'recupera' : ' '}</small>
+                <small>{p.stato === 'fatta' ? `✓ ${p.date ? ggmm(p.date) : ''}` : p.stato === 'tocca' ? 'oggi' : p.stato === 'scavalcata' ? 'recupera' : sett?.giorni[p.codice] ?? ' '}</small>
               </div>
             ))}
           </div>
@@ -113,6 +133,8 @@ export function TrainScreen({ onStartWorkout, onStartScheda, onResumeWorkout, on
       ) : (
         <button className="primary" style={{ width: '100%', height: 52, fontSize: 16 }} onClick={onStartWorkout}>＋ Inizia allenamento</button>
       )}
+
+      {settimane && cima?.scheda && <FoglioSettimane templateId={cima.scheda.id} onClose={() => setSettimane(false)} />}
 
       <MappaMuscoli />
 

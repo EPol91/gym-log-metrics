@@ -48,16 +48,20 @@ function TastoCorre({ onPasso, children, etichetta }: { onPasso: () => void; chi
 }
 
 /** I kg: − e + grandi, il numero in mezzo si tocca e si scrive. */
-export function RigaKg({ valore, onSet, onPasso, scorsa, warmup }: {
+export function RigaKg({ valore, onSet, onPasso, scorsa, piano, warmup }: {
   valore: string; onSet: (v: string) => void; onPasso: (dir: number) => void
   /** il carico della stessa serie, la volta scorsa */
   scorsa: number | null
+  /** i kg del piano per questa serie: se ci sono, il confronto e' con quelli. null = da trovare */
+  piano?: number | null
   warmup?: boolean
 }) {
   const campo = useRef<HTMLInputElement>(null)
   const testo = valore.replace('.', ',')
   const n = parseNum(valore, { min: 0 })
-  const d = n != null && scorsa != null ? +(n - scorsa).toFixed(2) : null
+  const conPiano = piano !== undefined
+  const rif = conPiano ? piano : scorsa
+  const d = n != null && rif != null ? +(n - rif).toFixed(2) : null
   const passo = (dir: number) => { campo.current?.blur(); onPasso(dir) }
   return (
     <div className="card kg-riga">
@@ -71,8 +75,8 @@ export function RigaKg({ valore, onSet, onPasso, scorsa, warmup }: {
           <em>kg</em>
         </span>
         <i className={d == null || warmup ? '' : d > 0 ? 'su' : d < 0 ? 'giu' : ''}>
-          {warmup ? 'riscaldamento' : d == null ? (scorsa == null ? 'prima volta' : 'scrivi il carico')
-            : d === 0 ? 'come la scorsa' : `${d > 0 ? '+' : '−'}${virgola(Math.abs(d))} sulla scorsa`}
+          {warmup ? 'riscaldamento' : d == null ? (conPiano ? (n ? 'peso da trovare' : 'scrivi il carico') : scorsa == null ? 'prima volta' : 'scrivi il carico')
+            : d === 0 ? (conPiano ? 'come da piano' : 'come la scorsa') : `${d > 0 ? '+' : '−'}${virgola(Math.abs(d))} ${conPiano ? 'sul piano' : 'sulla scorsa'}`}
         </i>
       </div>
       <TastoCorre etichetta="Più 2,5 kg" onPasso={() => passo(1)}>＋<small>{virgola(PASSO_KG)}</small></TastoCorre>

@@ -67,10 +67,14 @@ export interface CicloRs {
   /** L'ultima seduta del coach registrata. */
   ultima: { codice: string; date: string } | null
   chiusi: CicloChiuso[]
+  /** La settimana del piano: il numero del giro, 0 nel rientro. Null se il piano non ha settimane, o sono finite. */
+  settimana: number | null
+  /** Tutti i giri con le loro sedute, quello aperto compreso. */
+  giri: { numero: number; sedute: Seduta[] }[]
   storico: { inTempo: number; allungati: number; giorniMedi: number | null; saltate: number }
 }
 
-type Seduta = { codice: string; date: string }
+type Seduta = { codice: string; date: string; id: string }
 
 /**
  * Ricostruisce i cicli dalle sedute registrate.
@@ -85,30 +89,37 @@ export async function cicloRs(oggi = todayLocal()): Promise<CicloRs | null> {
   const ep = fonteDi(utente) === 'EP'
   const giorniCiclo = (ep && conta?.giorni) || GIORNI_CICLO
   // Cambiate le schede, il conto riparte: i cicli di prima erano di altre sedute.
-  const inizioProtocollo = conta?.cicloDal ?? utente?.rsStart ?? RS_START_DEFAULT
-  const chiusureAMano = [...(utente?.cicliChiusiAMano ?? [])].filter((d) => !conta?.cicloDal || d >= conta.cicloDal).sort()
+  const settimane = ep ? conta?.settimane : undefined
+  // Prima della settimana 1 c'e' il rientro: i suoi giri non contano, la 1 comincia pulita.
+  const rientro = !!settimane && oggi < settimane.dal
+  const cambio = conta?.cicloDal ?? utente?.rsStart ?? RS_START_DEFAULT
+  const inizioProtocollo = settimane && !rientro && settimane.dal > cambio ? settimane.dal : cambio
+  const chiusureAMano = [...(utente?.cicliChiusiAMano ?? [])].filter((d) => !conta?.cicloDal || d >= inizioProtocollo).sort()
 
   const schede = await db.templates.where('userId').equals(U).toArray()
   // Dalla scheda al codice: il nome e' quello che l'import ha scritto («🦠 D4 · …»).
   // Con RS l'ordine e' il suo, scritto nel protocollo; con EP e' quello delle tue schede.
   const codiceDi = new Map<string, string>()
   const perCodice: CicloRs['schede'] = {}
+  const fuoriRientro = new Set<string>()
   if (!ep) for (const s of SEDUTE_RS) perCodice[s.codice] = { nome: s.nome, focus: s.focus, templateId: null, esercizi: s.esercizi.length }
   for (const t of schede.filter(schedaInPiano)) {
     const codice = ep ? pezziScheda(t.name)?.codice : SEDUTE_RS.find((x) => x.nome === t.name)?.codice
     if (!codice) continue
     codiceDi.set(t.id, codice)
+    if (rientro && t.programma && !Object.values(t.programma).some((p) => p.w[0])) fuoriRientro.add(codice)
     perCodice[codice] = { nome: t.name, focus: ep ? t.focus ?? '' : perCodice[codice].focus, templateId: t.id, esercizi: t.items.length }
   }
   if (!codiceDi.size) return null
   const ordine = ep
-    ? Object.keys(perCodice).sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)))
+    ? Object.keys(perCodice).filter((c) => !fuoriRientro.has(c)).sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)))
     : SEDUTE_RS.map((s) => s.codice)
 
   const sedute: Seduta[] = (await db.sessions.where('userId').equals(U).toArray())
     .filter((s) => s.finishedAt && s.srcTemplateId && codiceDi.has(s.srcTemplateId)
       && s.date >= inizioProtocollo && s.date <= oggi)
-    .map((s) => ({ codice: codiceDi.get(s.srcTemplateId!)!, date: s.date }))
+    .map((s) => ({ codice: codiceDi.get(s.srcTemplateId!)!, date: s.date, id: s.id }))
+    .filter((s) => ordine.includes(s.codice))
     .sort((a, b) => a.date.localeCompare(b.date))
 
   // I giri: si chiudono con le cinque, o dove li hai chiusi tu.
@@ -203,6 +214,8 @@ export async function cicloRs(oggi = todayLocal()): Promise<CicloRs | null> {
     prossima,
     ultima: ultimaSeduta ? { codice: ultimaSeduta.codice, date: ultimaSeduta.date } : null,
     chiusi: chiusi.slice(0, 4),
+    settimana: !settimane ? null : rientro ? 0 : numero < settimane.fasi.length ? numero : null,
+    giri: [...giri.map((g, i) => ({ numero: i + 1, sedute: g.sedute })), { numero, sedute: corrente }],
     storico: {
       inTempo,
       allungati: completi.length - inTempo,

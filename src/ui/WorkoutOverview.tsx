@@ -7,6 +7,8 @@ import { LOCAL_USER_ID } from '../db/seed'
 import { entriesOf, setsOf, allExercises, getSession, cardioOf, sessionElapsedSec } from '../db/repo'
 import { isWorkingSet, tonnage } from '../metrics/metrics'
 import { serieAttese, serieDiPrima, serieInFila, codiceScheda, nomeScheda } from '../scores/confronto'
+import { obiettivoEntry, type Obiettivo } from '../rs/settimane'
+import { RigaObiettivo, titoloSettimana } from './Settimane'
 import type { ExerciseEntry, SetEntry } from '../db/schema'
 
 const TYPE_LABEL: Record<string, string> = {
@@ -15,7 +17,7 @@ const TYPE_LABEL: Record<string, string> = {
 }
 const migliaia = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.')
 
-interface Row { entry: ExerciseEntry; name: string; sets: SetEntry[]; attese: number | null; prima: SetEntry[] }
+interface Row { entry: ExerciseEntry; name: string; sets: SetEntry[]; attese: number | null; prima: SetEntry[]; ob: Obiettivo | null }
 interface OverviewBlock {
   kind: 'single' | 'group'
   rows: Row[]
@@ -33,12 +35,13 @@ async function computeOverview(sessionId: string) {
   for (const e of entries) {
     const ex = exercises.find((x) => x.id === e.exerciseId)
     const prima = session ? (await serieDiPrima(e.exerciseId, session))?.sets ?? [] : []
+    const ob = await obiettivoEntry(sessionId, e.exerciseId, e.alPostoDi)
     rows.push({
       entry: e, name: ex?.name ?? '—',
       sets: (await setsOf(e.id)).filter(isWorkingSet),
       // Quante ne prevede la riga del coach; se non c'e', quante ne hai fatte la volta scorsa.
-      attese: serieAttese(ex?.settings, codice) ?? (prima.length || null),
-      prima,
+      attese: ob?.serie.length ?? serieAttese(ex?.settings, codice) ?? (prima.length || null),
+      prima, ob,
     })
   }
 
@@ -83,6 +86,7 @@ export function WorkoutOverview({ sessionId, onBack, onOpenBlock, onFinish }: {
   const eserciziFatti = d.blocks.filter(finito).length
   // In corso: il primo blocco iniziato e non finito; altrimenti il primo da fare.
   const corrente = d.blocks.find((b) => fatte(b) > 0 && !finito(b)) ?? d.blocks.find((b) => !finito(b)) ?? null
+  const sett = d.rows.find((r) => r.ob)?.ob
   const titolo = d.scheda ? nomeScheda(d.scheda) : TYPE_LABEL[d.session?.type ?? ''] ?? 'Seduta'
 
   return (
@@ -99,8 +103,8 @@ export function WorkoutOverview({ sessionId, onBack, onOpenBlock, onFinish }: {
             <b className="num" style={{ fontSize: 19 }}>{serieFatte}</b>
             <span className="muted">{serieTotali ? ` di ${serieTotali} serie` : ' serie'}</span>
           </span>
-          <span className="muted" style={{ fontSize: 12.5 }}>
-            {eserciziFatti} esercizi su {d.blocks.length} · {migliaia(tonnage(d.rows.flatMap((r) => r.sets)))} kg
+          <span className={sett ? undefined : 'muted'} style={sett ? { fontSize: 12.5, color: 'var(--gold-hi)', fontWeight: 600 } : { fontSize: 12.5 }}>
+            {sett ? titoloSettimana(sett.settimana, sett.di, sett.fase) : <>{eserciziFatti} esercizi su {d.blocks.length} · {migliaia(tonnage(d.rows.flatMap((r) => r.sets)))} kg</>}
           </span>
         </div>
         <div className="prog-s"><i style={{ width: `${serieTotali ? Math.min(100, (serieFatte / serieTotali) * 100) : (eserciziFatti / Math.max(1, d.blocks.length)) * 100}%` }} /></div>
@@ -114,13 +118,14 @@ export function WorkoutOverview({ sessionId, onBack, onOpenBlock, onFinish }: {
             const nomi = b.rows.map((r) => r.name).join(' + ')
             const sotto = f > 0
               ? (ora ? `in corso · ${f} ${f === 1 ? 'serie fatta' : 'serie fatte'}` : b.rows.map((r) => serieInFila(r.sets)).filter(Boolean).join(' / '))
-              : b.rows[0].prima.length ? `ultima volta ${b.rows.map((r) => serieInFila(r.prima)).filter(Boolean).join(' / ')}` : 'da fare'
+              : b.rows[0].prima.length ? `ultima volta ${b.rows.map((r) => serieInFila(r.prima)).filter(Boolean).join(' / ')}` : b.rows[0].ob ? 'mai fatto' : 'da fare'
             return (
               <button key={b.rows[0].entry.id} className={ora ? 'riga-s attiva' : 'riga-s'} onClick={() => onOpenBlock(b.index)}>
                 <span className={ok ? 'stato-s fatto' : ora ? 'stato-s ora' : 'stato-s'}>{ok ? '✓' : i + 1}</span>
                 <span style={{ flex: 1, minWidth: 0, color: ora ? 'var(--gold)' : undefined }}>
                   {b.kind === 'group' && <span className="pill-p oro" style={{ fontSize: 9.5, padding: '1px 6px', marginRight: 6 }}>{b.rows.length === 3 ? 'TRISET' : 'SUPERSET'}</span>}
                   {nomi}
+                  {b.rows.map((r) => r.ob && <RigaObiettivo key={r.entry.id} ob={r.ob} />)}
                   <span className="sotto" style={{ color: ora ? '#b9a35a' : undefined }}>{sotto}</span>
                 </span>
                 <span className="num" style={{ fontSize: 16, color: ora ? 'var(--gold)' : 'var(--muted)', flex: 'none' }}>{a ? `${f}/${a}` : f}</span>

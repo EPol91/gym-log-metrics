@@ -633,3 +633,46 @@ label.fl { font-size: 12px; color: var(--muted); display: block; margin-bottom: 
 .fastidio-dove { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
 .fastidio-dove .chip { font-size: 13px; padding: 7px 13px; color: #cfc9bc; }
 .fastidio-dove .chip.on, .fastidio-dove .chip.agg { color: var(--gold); }
+
+/* Le settimane del ciclo: striscia e obiettivo in Allena, riquadro nella seduta, foglio. */
+.w-le { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 12.5px; margin-top: 9px; }
+.w-le b { color: var(--gold-hi); }
+.w-le span { color: var(--muted); }
+.w-st { display: grid; gap: 3px; width: 100%; padding: 6px 0; margin: 5px 0 -6px; border: 0; background: none; border-radius: 0; }
+.w-st i { height: 7px; border-radius: 3px; background: #34312b; }
+.w-st i.sc { background: #25383f; }
+.w-st i.fa { background: var(--gold-dim); }
+.w-st i.fa.sc { background: #3f7186; }
+.w-st i.or { background: var(--gold-hi); box-shadow: 0 0 0 2px #161410, 0 0 0 3px var(--gold); }
+.w-pr { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; padding: 9px 11px; border-radius: 12px; background: #0f0e0ccc; border: 1px solid #3a3115; }
+.w-pr span { font-size: 14px; font-weight: 600; min-width: 0; }
+.w-pr small { display: block; font-size: 12px; font-weight: 400; color: var(--muted); margin-top: 1px; }
+.w-pr b { font: 600 23px/1 var(--f-numeri); color: var(--gold); white-space: nowrap; }
+.w-og { display: block; width: 100%; margin: 0; padding: 9px 12px 10px; text-align: left; border: 1px solid #4a3e18; border-radius: 14px; background: linear-gradient(180deg, #1f1a0c, #141311 80%); color: var(--text); font-weight: 400; }
+.w-og .t { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+.w-og .t b { color: var(--gold); font-weight: 600; }
+.w-og .n { display: flex; align-items: center; gap: 8px; margin-top: 5px; }
+.w-og .g { font: 600 29px/1 var(--f-numeri); color: var(--gold-hi); white-space: nowrap; }
+.w-og .g em { font-style: normal; font-size: 17px; color: var(--muted); margin: 0 2px; }
+.w-og .g.pz { flex: 1; padding: 6px 9px; border-radius: 10px; border: 1px solid var(--line); font-size: 22px; color: var(--muted); text-align: center; }
+.w-og .g.pz.on { border-color: var(--gold); background: var(--gold-bg); color: var(--gold-hi); }
+.w-og .g.pz.ok { color: var(--good); border-color: #1f4a2c; }
+.w-og .pa { display: flex; gap: 5px; margin-left: auto; }
+.w-og .pa i { width: 9px; height: 9px; border-radius: 50%; background: #3a362d; }
+.w-og .pa i.ok { background: var(--good); }
+.w-og .pa i.no { background: #d99a66; }
+.w-og .pa i.or { background: none; box-shadow: inset 0 0 0 2px var(--gold); }
+.w-og p { margin: 6px 0 0; font-size: 12.8px; line-height: 1.35; color: #cfcabf; }
+.w-og p.ri { color: #e9ad7b; }
+.w-og p.su { color: var(--good); }
+.w-og p.come { margin-top: 3px; font-size: 12px; color: var(--muted); }
+.w-oggi { display: block; font: 600 16.5px/1.15 var(--f-numeri); color: var(--gold-hi); margin-top: 3px; }
+.w-oggi.ri { color: #e9ad7b; }
+.w-ta { display: grid; margin-top: 12px; }
+.w-ta div { display: grid; grid-template-columns: 30px 58px 1fr auto; gap: 8px; align-items: baseline; padding: 8px 6px; border-top: 1px solid var(--line-soft); font-size: 13.5px; }
+.w-ta b { font: 600 18px/1 var(--f-numeri); }
+.w-ta .d { color: var(--muted); font-size: 12.5px; }
+.w-ta .k { font: 600 17px/1 var(--f-numeri); text-align: right; white-space: nowrap; }
+.w-ta .sc { color: #8fb4c4; }
+.w-ta .on { background: var(--gold-bg); border-radius: 10px; border-color: transparent; }
+.w-ta .on b, .w-ta .on .k { color: var(--gold-hi); }

@@ -964,12 +964,40 @@ export interface PianoFonte {
   giorni?: number
   /** Da quando si contano i cicli: il giorno in cui sono cambiate le schede. */
   cicloDal?: ISODate
+  /** Le settimane del ciclo, se il Cockpit le ha scritte (vedi rs/settimane.ts). */
+  settimane?: SettimanePiano
   storia: { fonte: 'RS' | 'EP'; n: number; dal: ISODate; ciclo?: string; nota?: string }[]
 }
 
+export type FaseSettimana = 'rientro' | 'misura' | 'base' | 'scarico' | 'pesante' | 'test'
+/** Da che giorno parte la settimana 1, e la fase di ognuna; la numero 0 e' il rientro prima di quel giorno. */
+export interface SettimanePiano {
+  dal: ISODate; fasi: FaseSettimana[]
+  /** I giorni del rientro, scheda per scheda: li' il giro non e' di una settimana. */
+  rientro?: Record<string, ISODate>
+}
+/** Serie, ripetizioni e kg di un esercizio, una casella a settimana: «4x5@92.5», «1x3@105+3x4@95», null = non c'e'. */
+export interface ProgrammaRiga {
+  w: (string | null)[]
+  /** Fondamentale: i kg li decide il piano, e di quanto si scende se una settimana si ripete. */
+  passo?: number
+  /** I kg seguono la settimana ma non si ripetono: la seconda volta, leggera, di un fondamentale. */
+  guidata?: boolean
+  /** Il massimo che c'e' in palestra. */
+  max?: number
+  /** Secondi al posto delle ripetizioni. */
+  secondi?: boolean
+}
+
 /** Una riga di scheda come viaggia fra Cockpit e telefono. */
-export interface RigaScheda { id: string | null; nome: string; muscolo?: string; sr: string; coppia?: string | null }
-export interface SchedaPiano { uid: string; codice: string; nome: string; tipo?: string; focus?: string; righe: RigaScheda[] }
+export interface RigaScheda { id: string | null; nome: string; muscolo?: string; sr: string; coppia?: string | null; programma?: ProgrammaRiga }
+export interface SchedaPiano {
+  uid: string; codice: string; nome: string; tipo?: string; focus?: string; righe: RigaScheda[]
+  /** Il giorno della settimana in cui cade: 1 = lunedi'. */
+  giorno?: number
+  /** Esercizi che ci sono solo in alcune settimane; `dopo` = quanti ne ha davanti. */
+  soloAlcune?: (RigaScheda & { dopo: number })[]
+}
 
 export interface PianoTenuto {
   il: ISODate
@@ -997,4 +1025,10 @@ export interface WorkoutTemplate extends BaseRecord {
   focus?: string
   /** Le prescrizioni di quando era in uso (id esercizio → riga): fuori dal piano non stanno piu' nelle note. */
   prescrizioni?: Record<string, string>
+  /** Le settimane, esercizio per esercizio. */
+  programma?: Record<string, ProgrammaRiga>
+  /** Il giorno della settimana previsto: 1 = lunedi'. */
+  giorno?: number
+  /** Esercizi di alcune settimane soltanto (l'RDL leggero del rientro). */
+  soloAlcune?: { exerciseId: string; dopo: number; sr: string; programma: ProgrammaRiga }[]
 }

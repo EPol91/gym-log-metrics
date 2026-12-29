@@ -29,6 +29,8 @@ import { RigaFastidio, TastoFastidio } from './Fastidio'
 import { fmtRest } from '../util/format'
 import type { ExerciseEntry, SetEntry } from '../db/schema'
 import { Nome } from './SegnoPiano'
+import { obiettivoEntry, partenzaObiettivo, pesoPiano, type Obiettivo } from '../rs/settimane'
+import { RiquadroObiettivo, useObiettivo } from './Settimane'
 
 const REST_PRESETS = [60, 90, 120, 150, 180]
 
@@ -505,7 +507,7 @@ function rigaCoach(r: string): { codice: string; pezzi: string[]; lungo: number 
  * uguali dentro un superset: li' un esercizio resta un esercizio, e prima
  * perdeva tutto — storico, foto della macchina, prescrizione, tutto.
  */
-function StrumentiEsercizio({ entry, name, settings, inclinazione, foto, peso, isFirst, isLast, nelGruppo, onGroup, onUngroup, storicoAperto, onStorico }: {
+function StrumentiEsercizio({ entry, name, settings, inclinazione, foto, peso, isFirst, isLast, nelGruppo, senzaRiga, onGroup, onUngroup, storicoAperto, onStorico }: {
   entry: ExerciseEntry; name: string; settings: string
   inclinazione?: number; foto?: string
   /** il carico scritto adesso: serve al calcolo dei dischi */
@@ -513,6 +515,8 @@ function StrumentiEsercizio({ entry, name, settings, inclinazione, foto, peso, i
   isFirst: boolean; isLast: boolean
   /** dentro un superset i tasti su/giu' spostano nel giro, non nella seduta */
   nelGruppo?: boolean
+  /** c'e' gia' il riquadro dell'obiettivo: la riga della prescrizione non si ripete */
+  senzaRiga?: boolean
   onGroup?: () => void
   /** stacca questo esercizio dal superset */
   onUngroup?: () => void
@@ -625,7 +629,7 @@ function StrumentiEsercizio({ entry, name, settings, inclinazione, foto, peso, i
       )}
       {/* La prescrizione si tocca per aprire la scheda intera del coach: il
           tasto 🦠 nella fila non serve piu'. */}
-      {!showCoach && coachMostrate.length > 0 && (
+      {!senzaRiga && !showCoach && coachMostrate.length > 0 && (
         <button onClick={() => { setShowCoach(true); setShowSettings(false) }}
           style={{ background: 'none', border: 0, padding: 0, borderRadius: 0, fontSize: 12.5, color: 'var(--rs-riga)', textAlign: 'center', lineHeight: 1.45, ...(affiancate ? { width: '100%' } : {}) }}>
           {affiancate ? (
@@ -719,6 +723,8 @@ function EntryCard({ entry, name, settings, inclinazione, foto, sessionId, restS
   const [prevPronti, setPrevPronti] = useState(false)
   const prefilled = useRef(false)
   const storico = useStorico(entry.exerciseId, sessionId)
+  // Col piano a settimane: serie e kg di oggi. Senza, tutto resta sulla volta scorsa.
+  const ob = useObiettivo(entry)
 
   useEffect(() => { lastWorkingSet(entry.exerciseId, sessionId).then(setHint) }, [entry.exerciseId, sessionId])
   useEffect(() => { historicalBestE1rm(entry.exerciseId, sessionId).then(setHistBest) }, [entry.exerciseId, sessionId])
@@ -732,19 +738,26 @@ function EntryCard({ entry, name, settings, inclinazione, foto, sessionId, restS
    * con cui l'avevi chiuso. Se la scorsa volta ne avevi fatte meno, vale
    * l'ultima che c'era.
    */
-  const fatte = sets.filter((s) => !s.isWarmup).length
+  const diLavoro = sets.filter((s) => !s.isWarmup)
+  const fatte = diLavoro.length
+  const finito = !!ob && fatte >= ob.serie.length
   const daFare = prevSets[fatte] ?? prevSets[prevSets.length - 1] ?? hint
 
   useEffect(() => {
     // Anche le serie di oggi devono essere arrivate: senza, rientrando a meta'
     // esercizio la seconda serie partirebbe coi numeri della prima.
-    if (prefilled.current || !prevPronti || !lette) return
+    if (prefilled.current || !prevPronti || !lette || ob === undefined) return
+    if (ob) {
+      const { peso, reps } = partenzaObiettivo(ob, diLavoro, prevSets)
+      setW(peso == null ? '' : String(peso)); setR(String(reps)); prefilled.current = true
+      return
+    }
     // Rientrando a meta' esercizio: come se non fossi mai uscito.
     const ultimaOggi = [...lette].reverse().find((s) => !s.isWarmup)
     const da = partenza(prevSets, fatte, ultimaOggi?.weight ?? null)
       ?? (ultimaOggi ? { peso: ultimaOggi.weight, reps: ultimaOggi.reps } : daFare && { peso: daFare.weight, reps: daFare.reps })
     if (da) { setW(String(da.peso)); setR(String(da.reps)); prefilled.current = true }
-  }, [daFare, prevPronti, lette]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [daFare, prevPronti, lette, ob]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const canAdd = parseNum(w, { min: 0 }) != null && parseNum(r, { min: 1, int: true }) != null
   const stepKg = (d: number) => setW((v) => String(Math.max(0, +((parseNum(v, { min: 0 }) ?? 0) + d * PASSO_KG).toFixed(2))))
@@ -766,8 +779,8 @@ function EntryCard({ entry, name, settings, inclinazione, foto, sessionId, restS
       const id = await addSet(entry.id, { weight: wn, reps: rn, rir: rirToSave, isWarmup: warmup, restSec: warmup ? undefined : restSec })
       setGuasto(null)
       setRir(null); setWarmup(false)
-      const dopo = warmup ? null : partenza(prevSets, fatte + 1, wn)
-      if (dopo) { setW(String(dopo.peso)); setR(String(dopo.reps)) }
+      const dopo = warmup ? null : ob ? partenzaObiettivo(ob, [...diLavoro, { weight: wn, reps: rn }], prevSets) : partenza(prevSets, fatte + 1, wn)
+      if (dopo && dopo.peso != null) { setW(String(dopo.peso)); setR(String(dopo.reps)) }
       if (!warmup) onLogged(restSec, entry.exerciseId, id)
     } catch (e) {
       // Kg e reps restano dove sono: ritocchi il tasto e basta.
@@ -801,10 +814,11 @@ function EntryCard({ entry, name, settings, inclinazione, foto, sessionId, restS
       <StrumentiEsercizio entry={entry} name={name} settings={settings}
         inclinazione={inclinazione} foto={foto}
         peso={parseNum(w, { min: 0, max: 1000 }) ?? 0}
-        isFirst={isFirst} isLast={isLast} onGroup={onGroup}
+        isFirst={isFirst} isLast={isLast} onGroup={onGroup} senzaRiga={!!ob}
         storicoAperto={storico.aperto} onStorico={storico.cambia} />
       {storico.aperto && <HistoryPanel history={storico.righe} />}
       <RigaFastidio entry={entry} />
+      {ob && <RiquadroObiettivo ob={ob} sets={sets} entry={entry} />}
 
       {/* Tabella set */}
       <div className="card" style={{ padding: '4px 12px 8px', margin: 0 }}>
@@ -817,7 +831,7 @@ function EntryCard({ entry, name, settings, inclinazione, foto, sessionId, restS
           const prev = s.isWarmup ? '—' : (prevSets[idx - 1] ? `${kg(prevSets[idx - 1].weight)}×${prevSets[idx - 1].reps}` : '—')
           return <SetRowT key={s.id} s={s} index={idx} prev={prev} isPR={!s.isWarmup && histBest > 0 && e1rm(s.weight, s.reps) > histBest} />
         })}
-        <div style={SROW_ORA}>
+        {(!finito || warmup) && <div style={SROW_ORA}>
           <span style={{ ...NUMT, fontSize: 16 }}>{warmup ? 'W' : sets.filter((x) => !x.isWarmup).length + 1}</span>
           {/* La riga che stai per registrare: il precedente e' la serie di pari
               numero della volta scorsa, come nelle righe gia' fatte sopra. */}
@@ -825,11 +839,11 @@ function EntryCard({ entry, name, settings, inclinazione, foto, sessionId, restS
           <span style={NUMT}>{w === '' ? '—' : w.replace('.', ',')}</span>
           <span style={NUMT}>{r === '' ? '—' : r}</span>
           <span style={{ textAlign: 'center' }}>○</span>
-        </div>
+        </div>}
       </div>
 
       {/* I kg coi tasti grandi, le reps a striscia: un tocco e fatto. */}
-      <RigaKg valore={w} onSet={setW} onPasso={stepKg} scorsa={daFare?.weight ?? null} warmup={warmup} />
+      <RigaKg valore={w} onSet={setW} onPasso={stepKg} scorsa={daFare?.weight ?? null} piano={ob ? pesoPiano(ob, diLavoro) : undefined} warmup={warmup} />
       <StrisciaReps valore={r} onSet={setR} scorsa={daFare?.reps ?? null} />
 
       {/* Barra recupero (sotto le card, come nel mockup) */}
@@ -847,9 +861,16 @@ function EntryCard({ entry, name, settings, inclinazione, foto, sessionId, restS
       {guasto && <AvvisoSerie testo={guasto} />}
 
       {/* Registra serie */}
-      <button className="primary" style={{ width: '100%', padding: '15px', fontSize: 16 }} disabled={!canAdd} onClick={add}>
-        {warmup ? '✓ Registra riscaldamento' : `✓ Registra serie ${fatte + 1}`}
-      </button>
+      {finito && !warmup && onNext ? (
+        <div className="row" style={{ gap: 8 }}>
+          <button className="ghost" style={{ flex: '0 0 118px', height: 52, fontSize: 13.5 }} disabled={!canAdd} onClick={add}>＋ Serie {fatte + 1}</button>
+          <button className="primary" style={{ flex: 1, height: 52, fontSize: 16 }} onClick={onNext}>Prossimo esercizio ›</button>
+        </div>
+      ) : (
+        <button className="primary" style={{ width: '100%', padding: '15px', fontSize: 16 }} disabled={!canAdd} onClick={add}>
+          {warmup ? '✓ Registra riscaldamento' : `✓ Registra serie ${fatte + 1}`}
+        </button>
+      )}
     </div>
   )
 }
@@ -939,6 +960,7 @@ function GroupExercise({ entry, name, settings, inclinazione, foto, values, onCh
   const [prevSets, setPrevSets] = useState<SetEntry[]>([])
   const [histBest, setHistBest] = useState(0)
   const storico = useStorico(entry.exerciseId, entry.sessionId)
+  const ob = useObiettivo(entry)
 
   useEffect(() => { serieDellaScorsa(entry.exerciseId, entry.sessionId).then(setPrevSets) }, [entry.exerciseId, entry.sessionId])
   useEffect(() => { historicalBestE1rm(entry.exerciseId, entry.sessionId).then(setHistBest) }, [entry.exerciseId, entry.sessionId])
@@ -969,10 +991,11 @@ function GroupExercise({ entry, name, settings, inclinazione, foto, values, onCh
         <StrumentiEsercizio entry={entry} name={name} settings={settings}
           inclinazione={inclinazione} foto={foto}
           peso={parseNum(values.w, { min: 0, max: 1000 }) ?? 0}
-          isFirst={isFirst} isLast={isLast} nelGruppo onUngroup={onUngroup}
+          isFirst={isFirst} isLast={isLast} nelGruppo senzaRiga={!!ob} onUngroup={onUngroup}
           storicoAperto={storico.aperto} onStorico={storico.cambia} />
       </div>
       <RigaFastidio entry={entry} />
+      {ob && <div style={{ marginTop: 8 }}><RiquadroObiettivo ob={ob} sets={sets} entry={entry} /></div>}
 
       {sets.length > 0 && (
         <div style={{ marginTop: 6 }}>
@@ -1032,6 +1055,7 @@ function GroupCard({ entries, nameOf, datiOf, restSec, pos, total, restNode, onL
   const [vals, setVals] = useState<Record<string, { w: string; r: string; rir: number | null }>>({})
   const [guasto, setGuasto] = useState<string | null>(null)
   const [prevByEntry, setPrevByEntry] = useState<Record<string, SetEntry[]>>({})
+  const [obByEntry, setObByEntry] = useState<Record<string, Obiettivo | null>>({})
   const ids = sorted.map((e) => e.id).join(',')
   // Serie di tutti gli esercizi del gruppo, reattive: giri e precompilazione restano allineati.
   const setsByEntry = useLiveQuery(async () => {
@@ -1044,12 +1068,14 @@ function GroupCard({ entries, nameOf, datiOf, restSec, pos, total, restNode, onL
   // perche' il riferimento e' la serie di pari numero, non l'ultima.
   useEffect(() => {
     let alive = true
-    Promise.all(sorted.map(async (e) => ({ id: e.id, sets: await serieDellaScorsa(e.exerciseId, e.sessionId) })))
+    Promise.all(sorted.map(async (e) => ({ id: e.id, sets: await serieDellaScorsa(e.exerciseId, e.sessionId), ob: await obiettivoEntry(e.sessionId, e.exerciseId, e.alPostoDi).catch(() => null) })))
       .then((rows) => {
         if (!alive) return
         const p: Record<string, SetEntry[]> = {}
-        for (const r of rows) p[r.id] = r.sets
+        const o: Record<string, Obiettivo | null> = {}
+        for (const r of rows) { p[r.id] = r.sets; o[r.id] = r.ob }
         setPrevByEntry(p)
+        setObByEntry(o)
       })
     return () => { alive = false }
   }, [ids]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -1068,13 +1094,19 @@ function GroupCard({ entries, nameOf, datiOf, restSec, pos, total, restNode, onL
         if (next[e.id]) continue
         const fatte = (setsByEntry[e.id] ?? []).filter((s) => !s.isWarmup).length
         const scorsa = prevByEntry[e.id] ?? []
+        const ob = obByEntry[e.id]
+        if (ob && setsByEntry[e.id]) {
+          const { peso, reps } = partenzaObiettivo(ob, setsByEntry[e.id].filter((s) => !s.isWarmup), scorsa)
+          next[e.id] = { w: peso == null ? '' : String(peso), r: String(reps), rir: null }
+          continue
+        }
         const src = scorsa[fatte] ?? scorsa[scorsa.length - 1]
         if (!src) continue
         next[e.id] = { w: String(src.weight), r: String(src.reps), rir: null }
       }
       return next
     })
-  }, [ids, setsByEntry, prevByEntry]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [ids, setsByEntry, prevByEntry, obByEntry]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const rounds = Math.min(...sorted.map((e) => (setsByEntry[e.id] ?? []).filter((s) => !s.isWarmup).length))
   const ready = sorted.every((e) => {
@@ -1104,7 +1136,15 @@ function GroupCard({ entries, nameOf, datiOf, restSec, pos, total, restNode, onL
     setGuasto(null)
     setVals((old) => {
       const next = { ...old }
-      for (const e of sorted) next[e.id] = { ...next[e.id], rir: null }
+      for (const e of sorted) {
+        const ob = obByEntry[e.id], v = next[e.id]
+        // `setsByEntry` e' ancora quello di prima del giro: la serie appena chiusa si aggiunge qui.
+        const wn = parseNum(v.w, { min: 0 }), rn = parseNum(v.r, { min: 1, int: true })
+        if (!ob || wn == null || rn == null) { next[e.id] = { ...v, rir: null }; continue }
+        const fatte = [...(setsByEntry[e.id] ?? []).filter((s) => !s.isWarmup), { weight: wn, reps: rn }]
+        const { peso, reps } = partenzaObiettivo(ob, fatte, prevByEntry[e.id] ?? [])
+        next[e.id] = { w: peso == null ? v.w : String(peso), r: String(reps), rir: null }
+      }
       return next
     })
     onLogged(restSec, sorted[0].exerciseId)

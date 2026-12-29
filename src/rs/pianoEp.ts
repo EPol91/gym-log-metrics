@@ -22,8 +22,9 @@ import { fonteDi, schedaInPiano, pezziScheda, type Fonte } from './fonte'
 import { conVersione } from '../db/targetStorico'
 import { pianoDi, applicaPiano, confrontaPiano, type ConfrontoGiornata } from './piano'
 import { cicloValido } from './ciclo'
+import { settimaneBuone, programmaBuono } from './settimane'
 import type {
-  Exercise, GiornataPianoRs, MuscleGroup, SchedaPiano, TemplateItem, User, WorkoutTemplate, WorkoutType,
+  Exercise, GiornataPianoRs, MuscleGroup, SchedaPiano, SettimanePiano, TemplateItem, User, WorkoutTemplate, WorkoutType,
 } from '../db/schema'
 
 const U = LOCAL_USER_ID
@@ -44,7 +45,7 @@ export interface PianoArrivato {
   at: string
   nota?: string
   dieta?: { giornate: { key: string; targets: Totali }[]; ciclo: string }
-  schede?: { nome: string; giorni: number; lista: SchedaPiano[] }
+  schede?: { nome: string; giorni: number; lista: SchedaPiano[]; settimane?: SettimanePiano }
 }
 
 const TIPI: WorkoutType[] = ['push', 'pull', 'legs', 'upper', 'lower', 'fullbody', 'brosplit', 'custom']
@@ -56,10 +57,12 @@ const n = (s: string) => s.trim().toLowerCase()
 export function foglioBuono(p: Partial<PianoArrivato> | null): p is PianoArrivato {
   if (!p || !(p.fonte === 'RS' || p.fonte === 'EP') || !Number.isInteger(p.n) || !/^\d{4}-\d{2}-\d{2}$/.test(p.dal ?? '') || !p.at) return false
   if (p.fonte === 'RS') return true
-  const g = p.dieta?.giornate, l = p.schede?.lista
+  const g = p.dieta?.giornate, l = p.schede?.lista, w = p.schede?.settimane
+  if (w && !settimaneBuone(w)) return false
   return Array.isArray(g) && CHIAVI.every((k) => g.some((x) => x.key === k && ['kcal', 'carbs', 'protein', 'fat'].every((m) => Number(x.targets?.[m as keyof Totali]) > 0)))
     && Array.isArray(l) && l.length > 0 && new Set(l.map((s) => s.uid)).size === l.length && new Set(l.map((s) => s.codice)).size === l.length
-    && l.every((s) => !!s.uid && /^D\d+$/.test(s.codice) && !!s.nome?.trim() && Array.isArray(s.righe) && s.righe.length > 0 && s.righe.every((r) => !!r.nome?.trim()))
+    && l.every((s) => !!s.uid && /^D\d+$/.test(s.codice) && !!s.nome?.trim() && Array.isArray(s.righe) && s.righe.length > 0 && s.righe.every((r) => !!r.nome?.trim())
+      && [...s.righe, ...(s.soloAlcune ?? [])].every((r) => !r.programma || (!!w && programmaBuono(r.programma, w.fasi.length))))
 }
 
 /** L'ultimo foglio arrivato, applicato o no. */
@@ -127,7 +130,7 @@ export function schedeDi(templates: WorkoutTemplate[], esercizi: Map<string, Exe
         const e = esercizi.get(it.exerciseId)
         const sr = t.prescrizioni?.[it.exerciseId]
           ?? righe(e?.settings).map((r) => r.trim().match(RIGA)).find((m) => m?.[1] === p.codice)?.[2] ?? ''
-        return { id: it.exerciseId, nome: e?.name ?? '', muscolo: e?.muscle, sr, ...(it.coppia ? { coppia: it.coppia } : {}) }
+        return { id: it.exerciseId, nome: e?.name ?? '', muscolo: e?.muscle, sr, ...(it.coppia ? { coppia: it.coppia } : {}), ...(t.programma?.[it.exerciseId] ? { programma: t.programma[it.exerciseId] } : {}) }
       }),
     }
   }).filter((x): x is NonNullable<typeof x> => !!x).sort((a, b) => Number(a.codice.slice(1)) - Number(b.codice.slice(1)))
@@ -160,7 +163,7 @@ export interface Anteprima {
   ciclo: { prima: string; dopo: string } | null
   schede: CambioScheda[]
   /** Il nome del ciclo e i giorni di un giro. */
-  giro: { nome: string; giorni: number } | null
+  giro: { nome: string; giorni: number; settimane?: SettimanePiano } | null
 }
 
 /** Dieta e schede che questo foglio porta davvero: per RS, la copia tenuta quando sei passato a EP. */
@@ -187,6 +190,7 @@ function confrontaScheda(a: SchedaPiano, b: SchedaPiano): string[] {
     const v = prima.get(ch(r))
     if (!v) out.push(`+ ${r.nome}`)
     else if (n(v.sr) !== n(r.sr)) out.push(`${r.nome}: ${r.sr || 'senza prescrizione'}`)
+    else if (JSON.stringify(v.programma ?? null) !== JSON.stringify(r.programma ?? null)) out.push(`${r.nome}: ${r.programma ? 'cambiano le settimane' : 'senza settimane'}`)
     else if (!!v.coppia !== !!r.coppia) out.push(`${r.nome}: ${r.coppia ? 'in superset' : 'non più in superset'}`)
   }
   for (const r of a.righe) if (!dopo.has(ch(r))) out.push(`− ${r.nome}`)
@@ -213,7 +217,7 @@ export async function anteprimaPiano(p: PianoArrivato): Promise<Anteprima> {
       }),
       ...adesso.filter((s) => !nuove.has(s.uid)).map((s): CambioScheda => ({ codice: s.codice, nome: s.nome, stato: 'esce', dettagli: [] })),
     ],
-    giro: p.schede ? { nome: p.schede.nome, giorni: p.schede.giorni } : null,
+    giro: p.schede ? { nome: p.schede.nome, giorni: p.schede.giorni, ...(p.schede.settimane ? { settimane: p.schede.settimane } : {}) } : null,
   }
 }
 
@@ -251,10 +255,18 @@ async function scriviSchede(lista: SchedaPiano[], ts: string, sciolte: { id: str
   const foto: Record<string, { nome: string; ids: string[] }> = {}
   for (const s of [...lista].sort((a, b) => Number(a.codice.slice(1)) - Number(b.codice.slice(1)))) {
     const items: TemplateItem[] = []
+    const programma: NonNullable<WorkoutTemplate['programma']> = {}
     for (const r of s.righe) {
       const id = await esercizioDi(r, esercizi, ts)
       items.push({ exerciseId: id, order: items.length, ...(r.coppia ? { coppia: r.coppia } : {}) })
+      if (r.programma) programma[id] = r.programma
       if (r.sr.trim()) nuove.set(id, [...(nuove.get(id) ?? []), `🦠 ${s.codice} · ${r.sr.trim()}`])
+    }
+    // Gli esercizi di alcune settimane soltanto non sono righe della scheda: restano a parte.
+    const soloAlcune: NonNullable<WorkoutTemplate['soloAlcune']> = []
+    for (const r of s.soloAlcune ?? []) if (r.programma) soloAlcune.push({ exerciseId: await esercizioDi(r, esercizi, ts), dopo: r.dopo, sr: r.sr, programma: r.programma })
+    const settimane = {
+      ...(Object.keys(programma).length ? { programma } : {}), ...(soloAlcune.length ? { soloAlcune } : {}), ...(s.giorno ? { giorno: s.giorno } : {}),
     }
     const nome = `🦠 ${s.codice} · ${s.nome.trim()}`
     const tipo = TIPI.includes(s.tipo as WorkoutType) ? s.tipo as WorkoutType : 'custom'
@@ -262,9 +274,9 @@ async function scriviSchede(lista: SchedaPiano[], ts: string, sciolte: { id: str
     const t = templates.find((x) => x.id === s.uid)
     if (t) {
       // put e non update: `fuoriPiano` e `prescrizioni` devono sparire, non restare a undefined.
-      const { fuoriPiano: _f, prescrizioni: _p, focus: _m, ...resto } = t
-      await db.templates.put({ ...resto, name: nome, type: s.tipo ? tipo : t.type, items, ...(s.focus ? { focus: s.focus } : {}), updatedAt: ts })
-    } else await db.templates.add({ id: s.uid, userId: U, createdAt: ts, updatedAt: ts, name: nome, type: tipo, items, ...(s.focus ? { focus: s.focus } : {}) })
+      const { fuoriPiano: _f, prescrizioni: _p, focus: _m, programma: _w, soloAlcune: _s, giorno: _g, ...resto } = t
+      await db.templates.put({ ...resto, name: nome, type: s.tipo ? tipo : t.type, items, ...(s.focus ? { focus: s.focus } : {}), ...settimane, updatedAt: ts })
+    } else await db.templates.add({ id: s.uid, userId: U, createdAt: ts, updatedAt: ts, name: nome, type: tipo, items, ...(s.focus ? { focus: s.focus } : {}), ...settimane })
   }
 
   for (const x of sciolte) if (esercizi.has(x.id)) nuove.set(x.id, [...x.righe, ...(nuove.get(x.id) ?? [])])
@@ -341,7 +353,7 @@ export async function applicaPianoArrivato(p: PianoArrivato): Promise<void> {
       rsSeduteStorico: [...(u?.rsSeduteStorico ?? []).filter((x) => x.dal !== oggi), { dal: oggi, sedute: foto }].sort((a, b) => a.dal.localeCompare(b.dal)),
       pianoFonte: {
         fonte: p.fonte, n: p.n, dal: oggi, applicato: ts,
-        ...(p.schede ? { ciclo: p.schede.nome, giorni: p.schede.giorni } : {}),
+        ...(p.schede ? { ciclo: p.schede.nome, giorni: p.schede.giorni, ...(p.schede.settimane ? { settimane: p.schede.settimane } : {}) } : {}),
         ...(cicloDal ? { cicloDal } : {}),
         storia: [...(u?.pianoFonte?.storia ?? []), passo],
       },

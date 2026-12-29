@@ -15,6 +15,8 @@ import type { SetEntry } from '../db/schema'
 import { segno } from '../rs/fonte'
 import { codiceScheda } from '../scores/confronto'
 import { Nome } from './SegnoPiano'
+import { schedaDiOggi } from '../rs/settimane'
+import { RigaObiettivo } from './Settimane'
 
 /** L'ultima volta che hai fatto un esercizio, in due parole. */
 async function ultimaVolta(exerciseId: string): Promise<{ data: string; sets: SetEntry[] } | null> {
@@ -40,8 +42,10 @@ export function SchedaVista({ templateId, onClose, onInizia }: {
     return out
   }, [templateId]) ?? {}
 
+  const oggi = useLiveQuery(() => schedaDiOggi(templateId), [templateId])
+
   if (!scheda) return null
-  const righe = [...scheda.items].sort((a, b) => a.order - b.order)
+  const righe = oggi?.righe ?? [...scheda.items].sort((a, b) => a.order - b.order)
   const nome = (id: string) => esercizi.find((e) => e.id === id)?.name ?? '—'
   // Una scheda di un ciclo conservato ha le sue prescrizioni con se', non nelle note.
   const codice = codiceScheda(scheda.name)
@@ -87,6 +91,7 @@ export function SchedaVista({ templateId, onClose, onInizia }: {
                   </span>
                 )}
               </div>
+              {'ob' in it && it.ob && <div style={{ marginLeft: 26 }}><RigaObiettivo ob={it.ob} /></div>}
               {dalCoach.map((r, k) => (
                 <p key={k} className="small" style={{ margin: '3px 0 0 26px', color: 'var(--rs)' }}>{scheda.fuoriPiano ? segno(r) : <Nome testo={r} />}</p>
               ))}

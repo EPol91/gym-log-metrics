@@ -6,6 +6,7 @@ import { todayLocal } from '../util/date'
 import { bestE1rm } from '../metrics/metrics'
 import { snapshotAndDelete, type Trash } from './trash'
 import { annota, conferma } from './serieInSospeso'
+import { contestoScheda, righeSettimana } from '../rs/settimane'
 import type {
   WorkoutSession, WorkoutType, ExerciseEntry, Fastidio, SetEntry, Exercise,
   ReadinessCheck, MuscleGroup, TrainingPhase, Phase, Unit, WorkoutTemplate,
@@ -222,7 +223,9 @@ export async function startFromTemplate(templateId: string, readiness: Readiness
   // Da dove viene la seduta lo si sa solo adesso: dopo, restano gli esercizi, e
   // quelli non dicono chi ha scritto l'allenamento.
   await db.sessions.update(sessionId, { srcTemplateId: tpl.id })
-  const ordered = [...tpl.items].sort((a, b) => a.order - b.order)
+  // Col piano a settimane, gli esercizi di questa: nel rientro c'e' l'RDL leggero, dopo no.
+  const c = await contestoScheda(tpl.id).catch(() => null)
+  const ordered = c ? righeSettimana(c.t, c.w) : [...tpl.items].sort((a, b) => a.order - b.order)
   const nati: { entryId: string; coppia?: string }[] = []
   for (const it of ordered) {
     const entryId = await addExerciseEntry(sessionId, it.exerciseId)
