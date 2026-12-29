@@ -20,6 +20,8 @@ const SECTION: React.CSSProperties = {
 export function HabitsScreen() {
   const habit = useLiveQuery(() => getHabit(STEPS), [])
   const recent = useLiveQuery(() => recentHabitEntries(STEPS, 7), [])
+  const user = useLiveQuery(getUser, [])
+  const dalPiano = user?.pianoFonte?.fonte === 'EP' && !!user.pianoFonte.movimento
   // La scrittura sta in un effetto, mai dentro una query reattiva.
   useEffect(() => { ensureHabits() }, [])
 
@@ -35,12 +37,13 @@ export function HabitsScreen() {
       <div className="card" style={{ marginTop: 0 }}>
         <label className="fl">Obiettivo al giorno</label>
         <div className="row" style={{ gap: 6, alignItems: 'center' }}>
-          <button onClick={() => adjustHabitTarget(STEPS, -500)}>−</button>
+          {!dalPiano && <button onClick={() => adjustHabitTarget(STEPS, -500)}>−</button>}
           <strong style={{ flex: 1, textAlign: 'center', fontSize: 26, color: 'var(--gold)', fontVariantNumeric: 'tabular-nums' }}>
             {target.toLocaleString('it-IT')}
           </strong>
-          <button onClick={() => adjustHabitTarget(STEPS, +500)}>＋</button>
+          {!dalPiano && <button onClick={() => adjustHabitTarget(STEPS, +500)}>＋</button>}
         </div>
+        {dalPiano && <p className="muted small" style={{ margin: '6px 0 0', textAlign: 'center' }}>Dal tuo piano: si cambia nel Cockpit.</p>}
 
         {ultimo ? (
           <div style={{ marginTop: 12 }}>

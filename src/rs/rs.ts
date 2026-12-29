@@ -24,6 +24,7 @@ import { statoDieta } from './dieta'
 import { pianoRs, giornataDelPiano } from './piano'
 import { sedutaRs, aderenzaDelCoach, sedutePreviste } from './allenamento'
 import { passiRs } from './passiEquivalenti'
+import { fonteAl, giornataMia } from './fonte'
 import type { RsDay } from '../db/schema'
 
 const U = LOCAL_USER_ID
@@ -154,7 +155,7 @@ async function calcolati(date: string): Promise<Partial<Record<RsCampo, string |
   // distinguere le sue giornate dalle tue: a lui va il nome e basta.
   if (nutri?.dayType) {
     const tipo = (await db.dayTypes.where('userId').equals(U).toArray()).find((d) => d.key === nutri.dayType)
-    if (tipo) out.giornata = tipo.name.replace(/^🦠\s*/, '')
+    if (tipo) out.giornata = (fonteAl(await db.users.get(U), date) === 'EP' ? giornataMia(tipo.name) : tipo.name).replace(/^🦠\s*/u, '')
   }
 
   const sale = stato.attiva ? stato.saleG : await saleDelDiario(date)

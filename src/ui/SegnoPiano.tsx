@@ -5,7 +5,7 @@
 // del piano», vedi rs/fonte.ts), ma chi guarda vede il suo simbolo.
 
 import { Fragment, useId } from 'react'
-import { conEp } from '../rs/fonte'
+import { conEp, giornataMia } from '../rs/fonte'
 
 const punto = (i: number) => {
   const a = ((i * 40 - 90) * Math.PI) / 180
@@ -44,5 +44,5 @@ export const SegnoEp = () => (conEp() ? <Inline /> : null)
 /** Un nome o una riga del piano: con RS com'e' scritto, con EP il 🦠 diventa l'enneagramma. */
 export function Nome({ testo }: { testo: string }) {
   if (!conEp()) return <>{testo}</>
-  return <>{testo.split(/🦠\s*/u).map((p, i) => <Fragment key={i}>{i > 0 && <Inline />}{p}</Fragment>)}</>
+  return <>{giornataMia(testo).split(/🦠\s*/u).map((p, i) => <Fragment key={i}>{i > 0 && <Inline />}{p}</Fragment>)}</>
 }

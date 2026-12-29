@@ -23,8 +23,11 @@ import { conVersione } from '../db/targetStorico'
 import { pianoDi, applicaPiano, confrontaPiano, type ConfrontoGiornata } from './piano'
 import { cicloValido } from './ciclo'
 import { settimaneBuone, programmaBuono } from './settimane'
+import { NOME_CARDIO } from './passiEquivalenti'
+import { updateUser } from '../db/repo'
+import { STEPS, ensureHabits, getHabit, setHabitTarget } from '../db/habits'
 import type {
-  Exercise, GiornataPianoRs, MuscleGroup, SchedaPiano, SettimanePiano, TemplateItem, User, WorkoutTemplate, WorkoutType,
+  CardioType, MovimentoPiano, Exercise, GiornataPianoRs, MuscleGroup, SchedaPiano, SettimanePiano, TemplateItem, User, WorkoutTemplate, WorkoutType,
 } from '../db/schema'
 
 const U = LOCAL_USER_ID
@@ -44,7 +47,7 @@ export interface PianoArrivato {
   dal: string
   at: string
   nota?: string
-  dieta?: { giornate: { key: string; targets: Totali }[]; ciclo: string }
+  dieta?: { giornate: { key: string; targets: Totali }[]; ciclo: string; passi?: number; cardio?: { tipo: string; volte: number; minuti: number } }
   schede?: { nome: string; giorni: number; lista: SchedaPiano[]; settimane?: SettimanePiano }
 }
 
@@ -52,6 +55,14 @@ const TIPI: WorkoutType[] = ['push', 'pull', 'legs', 'upper', 'lower', 'fullbody
 const MUSCOLI: MuscleGroup[] = ['petto', 'schiena', 'spalle', 'bicipiti', 'tricipiti', 'quadricipiti', 'femorali', 'glutei', 'polpacci', 'core', 'altro']
 const CHIAVI = ['rs_low_on', 'rs_low_off', 'rs_high_on', 'rs_high_off']
 const n = (s: string) => s.trim().toLowerCase()
+
+/** Passi e cardio del foglio; un numero che non torna e' come se non ci fosse. */
+export function movimentoDi(p: PianoArrivato): MovimentoPiano | null {
+  const passi = Number(p.dieta?.passi), c = p.dieta?.cardio
+  if (p.fonte !== 'EP' || !(passi >= 500 && passi <= 50000)) return null
+  const tipo = c && c.tipo in NOME_CARDIO ? c.tipo as CardioType : null
+  return { passi: Math.round(passi), ...(c && tipo && c.volte > 0 && c.minuti > 0 ? { cardio: { tipo, volte: c.volte, minuti: c.minuti } } : {}) }
+}
 
 /** Un foglio a meta' non si propone: o e' intero, o e' come se non fosse arrivato. */
 export function foglioBuono(p: Partial<PianoArrivato> | null): p is PianoArrivato {
@@ -164,6 +175,9 @@ export interface Anteprima {
   schede: CambioScheda[]
   /** Il nome del ciclo e i giorni di un giro. */
   giro: { nome: string; giorni: number; settimane?: SettimanePiano } | null
+  /** L'obiettivo passi, se cambia; e il cardio del piano (null = niente cardio). */
+  passi: { prima: number; dopo: number } | null
+  cardio: MovimentoPiano['cardio'] | null
 }
 
 /** Dieta e schede che questo foglio porta davvero: per RS, la copia tenuta quando sei passato a EP. */
@@ -203,6 +217,7 @@ export async function anteprimaPiano(p: PianoArrivato): Promise<Anteprima> {
   const u = await db.users.get(U)
   const c = contenuto(p, u), adesso = await schedeAdesso()
   const vecchie = new Map(adesso.map((s) => [s.uid, s])), nuove = new Set(c.lista.map((s) => s.uid))
+  const mov = movimentoDi(p), passiOra = (await getHabit(STEPS))?.target, passiDopo = mov?.passi ?? (p.fonte === 'RS' ? u?.pianoRsTenuto?.passi : undefined)
   const cicloOra = cicloValido(u?.rsCiclo), cicloNuovo = c.ciclo ? cicloValido(c.ciclo) : cicloOra
   return {
     piano: p,
@@ -218,6 +233,8 @@ export async function anteprimaPiano(p: PianoArrivato): Promise<Anteprima> {
       ...adesso.filter((s) => !nuove.has(s.uid)).map((s): CambioScheda => ({ codice: s.codice, nome: s.nome, stato: 'esce', dettagli: [] })),
     ],
     giro: p.schede ? { nome: p.schede.nome, giorni: p.schede.giorni, ...(p.schede.settimane ? { settimane: p.schede.settimane } : {}) } : null,
+    passi: passiOra != null && passiDopo != null && passiOra !== passiDopo ? { prima: passiOra, dopo: passiDopo } : null,
+    cardio: mov?.cardio ?? null,
   }
 }
 
@@ -326,16 +343,19 @@ async function conservaGiornateRs(ts: string, oggi: string): Promise<void> {
 export async function applicaPianoArrivato(p: PianoArrivato): Promise<void> {
   const oggi = todayLocal(), ts = nowISO()
   if (oggi < p.dal) throw new Error('Questo piano parte più avanti.')
-  await db.transaction('rw', [db.users, db.dayTypes, db.dayTemplates, db.foods, db.templates, db.exercises], async () => {
+  await ensureHabits()
+  let settimanale: number | undefined
+  await db.transaction('rw', [db.users, db.dayTypes, db.dayTemplates, db.foods, db.templates, db.exercises, db.habits], async () => {
     const u = await db.users.get(U)
     if (!daApplicare(u, p)) return
     const c = contenuto(p, u)
     if (!c.lista.length) throw new Error('Manca la copia delle schede di RS.')
 
     // La copia di RS si fa una volta sola, uscendo da RS.
-    const adesso = await schedeAdesso()
+    const adesso = await schedeAdesso(), passi = (await getHabit(STEPS))?.target, mov = movimentoDi(p)
     const tenuto = p.fonte === 'EP' && fonteDi(u) === 'RS'
-      ? { il: oggi, piano: { aggiornato: u?.rsPiano?.aggiornato ?? oggi, giornate: pianoDi(u), ...(u?.rsPiano?.pubblicato ? { pubblicato: u.rsPiano.pubblicato } : {}) }, ciclo: cicloValido(u?.rsCiclo), schede: adesso, sciolte: await righeSciolte(adesso) }
+      ? { il: oggi, piano: { aggiornato: u?.rsPiano?.aggiornato ?? oggi, giornate: pianoDi(u), ...(u?.rsPiano?.pubblicato ? { pubblicato: u.rsPiano.pubblicato } : {}) }, ciclo: cicloValido(u?.rsCiclo), schede: adesso, sciolte: await righeSciolte(adesso), ...(passi ? { passi } : {}),
+          ...(u ? { obiettivo: { cicloSedute: u.cicloSedute, cicloGiorni: u.cicloGiorni, cicloInizio: u.cicloInizio, weeklyTarget: u.weeklyTarget } } : {}) }
       : null
 
     if (tenuto) await conservaGiornateRs(ts, oggi)
@@ -344,10 +364,22 @@ export async function applicaPianoArrivato(p: PianoArrivato): Promise<void> {
     if (cambia) await applicaPiano(c.giornate, p.fonte === 'RS' ? u?.pianoRsTenuto?.piano?.pubblicato : null, oggi)
     const { altroCiclo, foto } = await scriviSchede(c.lista, ts, p.fonte === 'RS' ? u?.pianoRsTenuto?.sciolte : [])
 
+    // L'obiettivo passi segue il piano; tornando a RS torna quello di prima.
+    const nuoviPassi = mov?.passi ?? (p.fonte === 'RS' ? u?.pianoRsTenuto?.passi : undefined)
+    if (nuoviPassi) await setHabitTarget(STEPS, nuoviPassi)
+
+    // Cosi' anche le sedute per ciclo: la costanza si misura sul piano che stai seguendo.
+    const s = p.schede
+    const { weeklyTarget, ...ciclo } = s
+      ? { cicloSedute: s.lista.length, cicloGiorni: s.giorni, cicloInizio: s.settimane?.dal ?? oggi, weeklyTarget: Math.max(1, Math.round((s.lista.length / s.giorni) * 7)) }
+      : u?.pianoRsTenuto?.obiettivo ?? { weeklyTarget: undefined }
+    settimanale = weeklyTarget
+
     const passo = { fonte: p.fonte, n: p.n, dal: oggi, ...(p.schede?.nome ? { ciclo: p.schede.nome } : {}), ...(p.nota ? { nota: p.nota } : {}) }
     const cicloDal = altroCiclo ? oggi : u?.pianoFonte?.cicloDal
     await db.users.update(U, {
       ...(c.ciclo ? { rsCiclo: cicloValido(c.ciclo) } : {}),
+      ...ciclo,
       ...(tenuto ? { pianoRsTenuto: tenuto } : {}),
       // L'aderenza delle sedute da oggi si conta su queste schede; prima, su quelle di allora.
       rsSeduteStorico: [...(u?.rsSeduteStorico ?? []).filter((x) => x.dal !== oggi), { dal: oggi, sedute: foto }].sort((a, b) => a.dal.localeCompare(b.dal)),
@@ -355,11 +387,14 @@ export async function applicaPianoArrivato(p: PianoArrivato): Promise<void> {
         fonte: p.fonte, n: p.n, dal: oggi, applicato: ts,
         ...(p.schede ? { ciclo: p.schede.nome, giorni: p.schede.giorni, ...(p.schede.settimane ? { settimane: p.schede.settimane } : {}) } : {}),
         ...(cicloDal ? { cicloDal } : {}),
+        ...(mov ? { movimento: mov } : {}),
         storia: [...(u?.pianoFonte?.storia ?? []), passo],
       },
       updatedAt: ts,
     })
   })
+  // Passa da qui e non dalla transazione: il cambio va scritto anche nello storico degli obiettivi.
+  if (settimanale) await updateUser({ weeklyTarget: settimanale })
   try { localStorage.setItem(DA_DIRE, JSON.stringify({ fonte: p.fonte, n: p.n, applicato: ts })) } catch { /* storage pieno */ }
   window.dispatchEvent(new Event(EVENTO_PIANO))
   void mandaEsito().catch(() => { /* riparte alla prossima apertura */ })

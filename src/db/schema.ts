@@ -966,8 +966,12 @@ export interface PianoFonte {
   cicloDal?: ISODate
   /** Le settimane del ciclo, se il Cockpit le ha scritte (vedi rs/settimane.ts). */
   settimane?: SettimanePiano
+  /** Passi al giorno (sola camminata) e cardio alla settimana, come li hai messi nel Cockpit. */
+  movimento?: MovimentoPiano
   storia: { fonte: 'RS' | 'EP'; n: number; dal: ISODate; ciclo?: string; nota?: string }[]
 }
+
+export interface MovimentoPiano { passi: number; cardio?: { tipo: CardioType; volte: number; minuti: number } }
 
 export type FaseSettimana = 'rientro' | 'misura' | 'base' | 'scarico' | 'pesante' | 'test'
 /** Da che giorno parte la settimana 1, e la fase di ognuna; la numero 0 e' il rientro prima di quel giorno. */
@@ -1006,6 +1010,9 @@ export interface PianoTenuto {
   schede: SchedaPiano[]
   /** Prescrizioni rimaste su esercizi che non stanno piu' in nessuna scheda: tornano anche loro. */
   sciolte?: { id: string; righe: string[] }[]
+  /** Gli obiettivi di prima, passi e sedute: con EP li decide il piano. */
+  passi?: number
+  obiettivo?: Pick<User, 'cicloSedute' | 'cicloGiorni' | 'cicloInizio' | 'weeklyTarget'>
 }
 
 /** Template = struttura di una seduta (solo esercizi ordinati, nessun carico). */

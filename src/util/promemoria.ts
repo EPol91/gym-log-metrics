@@ -12,9 +12,12 @@ import { todayLocal, shiftDate } from '../util/date'
 import { cicloDi } from '../scores/consistency'
 import { getUser } from '../db/repo'
 import { ultimoBackup } from '../db/backupAuto'
+import type { User } from '../db/schema'
 import { orariDi, fasceDeiPasti, minuti, oraAdesso } from '../tempo/orari'
 import { haCirc, prossimeCirc } from '../db/noteCorpo'
 import { eFeedback, prossimoFeedback, FEEDBACK_OGNI } from '../rs/feedback'
+import { conEp, fonteDi } from '../rs/fonte'
+import { cicloRs } from '../rs/cicloSedute'
 import { viaggioDi, viaggioFra, dopoIlViaggio } from './viaggi'
 import { daPrendere, istante, nomeMomento, type GruppoInteg } from '../db/integratori'
 
@@ -39,6 +42,9 @@ export const PROMEMORIA: { tipo: Tipo; nome: string; nota: string }[] = [
   { tipo: 'backup', nome: 'Backup vecchio', nota: 'Alle 9:00, quando l’ultimo backup ha più di quattordici giorni.' },
   { tipo: 'recupero', nome: 'Recupero alto', nota: 'Solo in Oggi: il recupero di oggi c’è solo dopo che l’app ha sincronizzato il WHOOP, quindi ad app chiusa non si può sapere.' },
 ]
+
+/** Con EP il giorno del check lo decidi tu: niente domenica fissa, quindi niente voce da accendere. */
+export const promemoriaVisibili = () => PROMEMORIA.filter((p) => p.tipo !== 'check' || !conEp())
 
 /** Quelle che il telefono consegna da solo, anche ad app chiusa. */
 export const AD_APP_CHIUSA: Tipo[] = ['mattino', 'check', 'pasto', 'integratori', 'uscita', 'ciclo', 'peso', 'whoop', 'backup']
@@ -199,6 +205,21 @@ function messiVia(chiave: string, oggi: string): Set<string> {
 /** «scomparti 3, 7, 9» */
 const scomparti = (g: GruppoInteg) => `${g.scomparti.length === 1 ? 'scomparto' : 'scomparti'} ${g.scomparti.join(', ')}`
 
+/**
+ * A che punto e' il ciclo, per l'avviso: con RS l'obiettivo del Profilo, con EP il
+ * giro del piano, lo stesso che si legge in Oggi. Nel rientro non c'e' un giro da chiudere.
+ */
+async function puntoCiclo(oggi: string, user: User | undefined, sedute: { date: string }[]): Promise<{ dal: string; giorno: number; giorni: number; mancano: number } | null> {
+  if (fonteDi(user) === 'EP') {
+    const c = await cicloRs(oggi)
+    return c && c.settimana !== 0 ? { dal: c.dal, giorno: c.giorno, giorni: c.giorniPrevisti, mancano: c.totale - c.fatte } : null
+  }
+  const perCiclo = user?.cicloSedute ?? 5, giorni = user?.cicloGiorni ?? 8
+  const { giorno } = cicloDi(oggi, { sedute: perCiclo, giorni, inizio: user?.cicloInizio ?? undefined })
+  const dal = shiftDate(oggi, -(giorno - 1))
+  return { dal, giorno, giorni, mancano: perCiclo - sedute.filter((s) => s.date >= dal && s.date <= oggi).length }
+}
+
 async function tutti(): Promise<Avviso[]> {
   const oggi = todayLocal()
   const out: Avviso[] = []
@@ -208,20 +229,15 @@ async function tutti(): Promise<Avviso[]> {
 
   // Ciclo a rischio: solo quando i giorni che restano non bastano piu' a
   // starci comodi. Prima e' un allarme inutile.
-  const sedutePerCiclo = user?.cicloSedute ?? 5
-  const giorniCiclo = user?.cicloGiorni ?? 8
-  const c = cicloDi(oggi, { sedute: sedutePerCiclo, giorni: giorniCiclo, inizio: user?.cicloInizio ?? undefined })
-  const dal = shiftDate(oggi, -(c.giorno - 1))
-  const fatte = sedute.filter((s) => s.date >= dal && s.date <= oggi).length
-  const mancano = sedutePerCiclo - fatte
-  const restano = giorniCiclo - c.giorno + 1
+  const c = await puntoCiclo(oggi, user, sedute)
+  const restano = c ? c.giorni - c.giorno + 1 : 0
   // In viaggio, o in un ciclo a meta' col viaggio, non c'e' niente da recuperare.
   const viaggio = viaggioDi(oggi)
-  if (mancano > 0 && restano <= mancano && !viaggioFra(dal, oggi)) {
+  if (c && c.mancano > 0 && restano <= c.mancano && !viaggioFra(c.dal, oggi)) {
     out.push({
       tipo: 'ciclo',
       titolo: 'Ciclo a rischio',
-      testo: `Giorno ${c.giorno} di ${giorniCiclo}: ti mancano ${mancano} sedute in ${restano} giorni.`,
+      testo: `Giorno ${c.giorno} di ${c.giorni}: ${c.mancano === 1 ? 'ti manca 1 seduta' : `ti mancano ${c.mancano} sedute`}${restano > 0 ? ` in ${restano} ${restano === 1 ? 'giorno' : 'giorni'}` : ''}.`,
     })
   }
 
@@ -245,7 +261,7 @@ async function tutti(): Promise<Avviso[]> {
   const ultimaPesata = pesate.map((m) => m.date).sort().pop()
   // Quella del mattino, passata l'ora: finche' il peso di oggi non c'e'. Se c'e'
   // lei, quella dei quattro giorni direbbe la stessa cosa due volte.
-  const domenicaDelCheck = attivo('check') && eFeedback(oggi)
+  const domenicaDelCheck = attivo('check') && fonteDi(user) === 'RS' && eFeedback(oggi)
   const mattino = !viaggio && attivo('mattino') && !domenicaDelCheck && ultimaPesata !== oggi && minuti(oraAdesso()) >= minuti(oraPesata())
   if (mattino) {
     out.push({ tipo: 'mattino', titolo: 'Registra il peso di oggi', testo: 'Appena sveglio, prima di bere e mangiare.' })
@@ -355,12 +371,7 @@ export async function programmaAvvisi(): Promise<void> {
     // Ciclo: con le sedute fatte finora, il giorno in cui i giorni che restano
     // diventano pochi quanto le sedute che mancano.
     const sedute = (await db.sessions.where('userId').equals(U).toArray()).filter((s) => s.finishedAt)
-    const perCiclo = user?.cicloSedute ?? 5
-    const giorniCiclo = user?.cicloGiorni ?? 8
-    const c = cicloDi(oggi, { sedute: perCiclo, giorni: giorniCiclo, inizio: user?.cicloInizio ?? undefined })
-    const dal = shiftDate(oggi, -(c.giorno - 1))
-    const fatte = sedute.filter((s) => s.date >= dal && s.date <= oggi).length
-    const mancano = perCiclo - fatte
+    const { dal, giorni: giorniCiclo, mancano } = await puntoCiclo(oggi, user, sedute) ?? { dal: oggi, giorni: 0, mancano: 0 }
     // Quel giorno restano esattamente tanti giorni quante sedute.
     const g = giorniCiclo - mancano + 1
     if (mancano > 0 && mancano <= giorniCiclo && !viaggioFra(dal, shiftDate(dal, g - 1))) {
@@ -476,7 +487,7 @@ export async function programmaCheck(): Promise<void> {
   if (!p) return
   try {
     await p.cancel({ notifications: [0, 1, 2, 3].map((k) => ({ id: ID_CHECK + k })) })
-    if (!attivo('check')) return
+    if (!attivo('check') || fonteDi(await getUser()) === 'EP') return
     const prima = prossimoFeedback(todayLocal())
     const adesso = Date.now()
     const da: DaProgrammare[] = []
@@ -628,6 +639,7 @@ export async function programmaPesataMattino(): Promise<void> {
   try {
     await p.cancel({ notifications: Array.from({ length: GIORNI_MATTINO }, (_, k) => ({ id: ID_MATTINO + k })) })
     if (!attivo('mattino')) return
+    const conCheck = attivo('check') && fonteDi(await getUser()) === 'RS'
     const pesatoOggi = (await db.bodyMeasurements.where('date').equals(oggi).filter((m) => m.userId === U).count()) > 0
     const ora = oraPesata()
     const adesso = Date.now()
@@ -636,7 +648,7 @@ export async function programmaPesataMattino(): Promise<void> {
       const giorno = shiftDate(oggi, k)
       if (k === 0 && pesatoOggi) continue
       if (viaggioDi(giorno)) continue // in viaggio la bilancia non c'e'
-      if (attivo('check') && eFeedback(giorno)) continue // la dice il check
+      if (conCheck && eFeedback(giorno)) continue // la dice il check
       const quando = new Date(`${giorno}T${ora}:00`)
       if (quando.getTime() <= adesso) continue
       da.push({

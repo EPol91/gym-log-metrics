@@ -11,12 +11,14 @@
 
 import { useLiveQuery } from 'dexie-react-hooks'
 import { consiglioGiornata } from '../rs/ciclo'
+import { conEp } from '../rs/fonte'
 
 export function GiornataConsigliata({ date }: { date: string }) {
   const consiglio = useLiveQuery(() => consiglioGiornata(date), [date])
   if (!consiglio) return null
 
-  const parte = consiglio.carbo === 'H' ? 'HIGH' : 'LOW'
+  // Con EP: HIGH, oppure ON o OFF. Se la seduta c'e' gia', e' ON.
+  const parte = consiglio.carbo === 'H' ? 'HIGH' : !conEp() ? 'LOW' : consiglio.allenato ? 'ON' : 'ON / OFF'
   const colore = consiglio.carbo === 'H' ? 'var(--carb)' : 'var(--gold)'
 
   return (

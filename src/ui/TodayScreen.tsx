@@ -6,7 +6,7 @@ import { computeDiary, todayDiet, listDayTypes } from '../db/diet'
 import { whoopDay, whoopStatus, whoopDaysRecent, syncWhoop, lastAutoSync } from '../db/whoop'
 import { STEPS, getHabit, getHabitValue, ensureHabits } from '../db/habits'
 import { cicloRs, chiudiCicloAMano, annullaChiusuraAMano } from '../rs/cicloSedute'
-import { comeTitolo, pezziScheda } from '../rs/fonte'
+import { comeTitolo, nomeGiornata, pezziScheda } from '../rs/fonte'
 import { PianoPronto } from './Piano'
 import { useHoldDrag } from './useHoldDrag'
 import { parseNum } from '../util/validate'
@@ -313,7 +313,7 @@ function CardNutrizione({ onOpen }: { onOpen: () => void }) {
             ...(dalCoach
               ? { color: 'var(--rs-chiaro)', borderColor: 'var(--rs-bordo)', background: 'var(--rs-fondo)' }
               : { color: 'var(--gold)', borderColor: '#5a4a18', background: 'var(--gold-bg)' }),
-          }}>{giornata.name.replace('🦠 ', '')}</span>
+          }}>{nomeGiornata(giornata.name)}</span>
         )}
       </div>
       {/* Solo i numeri: le barre sono in Cibo, qui rubavano spazio. Tocca e vai al diario. */}

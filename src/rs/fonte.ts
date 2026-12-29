@@ -37,12 +37,22 @@ export function segnaFonte(f: Fonte) {
   if (document.documentElement.dataset.piano !== f) document.documentElement.dataset.piano = f
 }
 export const conEp = (): boolean => typeof document !== 'undefined' && document.documentElement.dataset.piano === 'EP'
+/**
+ * Le giornate del piano quando comandi tu: ON, OFF e un HIGH solo. Nei dati e
+ * nel viaggio verso il Cockpit restano le quattro di sempre («🦠 LOW ON» …).
+ */
+export const giornataMia = (testo: string): string =>
+  testo.replace(/(🦠\s*)LOW (ON|OFF)\b/gu, '$1$2').replace(/(🦠\s*)HIGH (?:ON|OFF)\b/gu, '$1HIGH')
 /** Un nome o una riga del piano in solo testo (tendine, messaggi): con EP senza 🦠. */
-export const segno = (testo: string): string => (conEp() ? testo.replace(/🦠\s*/g, '') : testo)
+export const segno = (testo: string): string => (conEp() ? giornataMia(testo).replace(/🦠\s*/g, '') : testo)
+/** Il nome della giornata senza il segno, con RS e con EP. */
+export const nomeGiornata = (nome: string): string => (conEp() ? giornataMia(nome) : nome).replace(/^🦠\s*/u, '')
+/** HIGH con la seduta e HIGH di riposo hanno gli stessi numeri: con EP se ne vede uno. */
+const DOPPIONE = '🦠 HIGH OFF'
 /**
  * Le giornate e gli obiettivi di RS tenuti da parte si vedono solo mentre comandi
  * tu: con RS sarebbero il doppione di quelli in uso.
  */
-export const siVede = (x: { conservata?: boolean }): boolean => !x.conservata || conEp()
+export const siVede = (x: { conservata?: boolean; name?: string }): boolean => (conEp() ? x.name !== DOPPIONE : !x.conservata)
 /** «riga del piano del coach» o «riga del tuo piano». */
 export const delPiano = (): string => (conEp() ? 'del tuo piano' : 'del piano del coach')

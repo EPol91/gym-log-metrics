@@ -12,12 +12,14 @@ import { getUser } from '../db/repo'
 import { fmtData } from '../util/format'
 import { todayLocal } from '../util/date'
 import { targetsAl } from '../db/targetStorico'
-import { fonteDi, schedaInPiano, pezziScheda, comeTitolo, type Fonte } from '../rs/fonte'
+import { fonteDi, schedaInPiano, pezziScheda, comeTitolo, giornataMia, siVede, type Fonte } from '../rs/fonte'
+import { NOME_CARDIO, migliaia } from '../rs/passiEquivalenti'
+import { programmaTutto } from '../util/promemoria'
 import {
   pianoArrivato, daApplicare, anteprimaPiano, applicaPianoArrivato, leggiPiano, EVENTO_PIANO, type PianoArrivato, type CambioScheda,
 } from '../rs/pianoEp'
 import { cicloValido, GIORNI } from '../rs/ciclo'
-import type { GiornataPianoRs } from '../db/schema'
+import type { GiornataPianoRs, MovimentoPiano } from '../db/schema'
 import { Nome, SegnoEp } from './SegnoPiano'
 
 const APRI = 'rs-apri-piano'
@@ -29,6 +31,7 @@ export function vuoleSezionePiano(): boolean {
 
 const NOME: Record<Fonte, string> = { RS: 'RS · coach', EP: 'EP · mio' }
 const macro = (t: GiornataPianoRs['targets']) => `C: ${t.carbs}, P: ${t.protein}, G: ${t.fat}`
+const testoCardio = (c: MovimentoPiano['cardio'] | null) => (c ? `${c.volte} ${c.volte === 1 ? 'volta' : 'volte'} a settimana, ${c.minuti}′ di ${NOME_CARDIO[c.tipo]}` : 'nessuno')
 const inOrdine = (t: { name: string }[]) => [...t].sort((a, b) => a.name.localeCompare(b.name, 'it', { numeric: true }))
 
 function useArrivato(): PianoArrivato | null {
@@ -64,7 +67,7 @@ export function SezionePiano() {
   const [giro, setGiro] = useState<string | null>(null)
   useEffect(() => { void leggiPiano(true) }, [])
   const dati = useLiveQuery(async () => ({
-    tipi: (await db.dayTypes.where('userId').equals(LOCAL_USER_ID).toArray()).filter((d) => d.key.startsWith('rs_')),
+    tipi: (await db.dayTypes.where('userId').equals(LOCAL_USER_ID).toArray()).filter((d) => d.key.startsWith('rs_') && siVede(d)),
     schede: inOrdine((await db.templates.where('userId').equals(LOCAL_USER_ID).toArray()).filter(schedaInPiano)) as { id: string; name: string; items: unknown[] }[],
   }), [])
   if (!user || !dati) return null
@@ -101,8 +104,16 @@ export function SezionePiano() {
             </div>
           )
         })}
-        <Ciclizzazione ciclo={ciclo} />
+        <Ciclizzazione ciclo={ciclo} ep={fonte === 'EP'} />
       </div>
+
+      {fonte === 'EP' && f?.movimento && (
+        <div className="card" style={{ marginBottom: 0 }}>
+          <label className="fl">Movimento</label>
+          <Riga nome="Passi al giorno" valore={migliaia(f.movimento.passi)} />
+          <Riga nome="Cardio" valore={testoCardio(f.movimento.cardio)} />
+        </div>
+      )}
 
       <div className="card" style={{ marginBottom: 0 }}>
         <label className="fl">Schede</label>
@@ -141,13 +152,21 @@ export function SezionePiano() {
   )
 }
 
-function Ciclizzazione({ ciclo }: { ciclo: string }) {
+const Riga = ({ nome, valore }: { nome: string; valore: string }) => (
+  <div className="row spread" style={{ padding: '6px 0', borderBottom: '1px solid var(--line)', alignItems: 'baseline' }}>
+    <span style={{ fontSize: 13.5 }}>{nome}</span>
+    <strong className="small" style={{ fontVariantNumeric: 'tabular-nums' }}>{valore}</strong>
+  </div>
+)
+
+/** I giorni alti della settimana. Con EP gli altri sono ON o OFF: lo decide la seduta. */
+function Ciclizzazione({ ciclo, ep }: { ciclo: string; ep: boolean }) {
   return (
     <div className="row" style={{ gap: 4, marginTop: 8 }}>
       {ciclo.split('').map((c, i) => (
         <span key={i} style={{ flex: 1, textAlign: 'center', fontSize: 10, color: 'var(--muted)' }}>
           {GIORNI[i].slice(0, 3)}
-          <b style={{ display: 'block', fontSize: 11.5, color: c === 'H' ? 'var(--rs)' : 'var(--text)' }}>{c === 'H' ? 'HIGH' : 'LOW'}</b>
+          <b style={{ display: 'block', fontSize: ep && c !== 'H' ? 10 : 11.5, lineHeight: '17px', fontWeight: ep && c !== 'H' ? 400 : 700, color: c === 'H' ? 'var(--rs)' : 'var(--text)' }}>{c === 'H' ? 'HIGH' : ep ? 'ON/OFF' : 'LOW'}</b>
         </span>
       ))}
     </div>
@@ -162,9 +181,11 @@ function Arrivo({ piano }: { piano: PianoArrivato }) {
   const [errore, setErrore] = useState<string | null>(null)
   const [occupato, setOccupato] = useState(false)
   if (!a) return null
+  // Passando a EP le giornate si chiamano ON, OFF e HIGH; quella di riposo e' uguale e non si ripete.
+  const ep = piano.fonte === 'EP', dieta = ep ? a.dieta.filter((g) => g.nome !== '🦠 HIGH OFF') : a.dieta
   const applica = async () => {
     setOccupato(true); setErrore(null)
-    try { await applicaPianoArrivato(piano) } catch (e) { setErrore(`Non applicato, è rimasto tutto com'era: ${(e as Error).message}`) } finally { setOccupato(false) }
+    try { await applicaPianoArrivato(piano); void programmaTutto() } catch (e) { setErrore(`Non applicato, è rimasto tutto com'era: ${(e as Error).message}`) } finally { setOccupato(false) }
   }
   return (
     <div className="card" style={{ marginBottom: 0, borderColor: 'var(--gold)' }}>
@@ -175,18 +196,26 @@ function Arrivo({ piano }: { piano: PianoArrivato }) {
       </p>
 
       <label className="fl">Dieta</label>
-      {a.dieta.length === 0
+      {dieta.length === 0
         ? <p className="small" style={{ margin: 0 }}>Uguale a quella di adesso.</p>
-        : a.dieta.map((g) => (
+        : dieta.map((g) => (
           <div key={g.nome} className="small" style={{ padding: '4px 0', fontVariantNumeric: 'tabular-nums' }}>
-            <strong>{g.nome.replace('🦠 ', '')}</strong> {Math.round(g.prima.kcal)} → <strong>{Math.round(g.dopo.kcal)}</strong> kcal
+            <strong>{(ep ? giornataMia(g.nome) : g.nome).replace('🦠 ', '')}</strong> {Math.round(g.prima.kcal)} → <strong>{Math.round(g.dopo.kcal)}</strong> kcal
             <span className="muted" style={{ display: 'block' }}>{macro(g.prima)} → {macro(g.dopo)}</span>
           </div>
         ))}
       {a.ciclo && (
         <>
           <p className="small" style={{ margin: '6px 0 0' }}>Giorni HIGH: cambiano.</p>
-          <Ciclizzazione ciclo={a.ciclo.dopo} />
+          <Ciclizzazione ciclo={a.ciclo.dopo} ep={ep} />
+        </>
+      )}
+
+      {(a.passi || a.cardio) && (
+        <>
+          <label className="fl" style={{ marginTop: 12 }}>Movimento</label>
+          {a.passi && <p className="small" style={{ margin: '4px 0', fontVariantNumeric: 'tabular-nums' }}><strong>Passi al giorno</strong> {migliaia(a.passi.prima)} → <strong>{migliaia(a.passi.dopo)}</strong></p>}
+          {a.cardio && <p className="small" style={{ margin: '4px 0' }}><strong>Cardio</strong> {testoCardio(a.cardio)}</p>}
         </>
       )}
 

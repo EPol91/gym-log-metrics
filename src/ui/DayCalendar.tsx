@@ -6,6 +6,7 @@ import { loggedDates, listDayTypes, todayDiet } from '../db/diet'
 import { db } from '../db/db'
 import { LOCAL_USER_ID } from '../db/seed'
 import { Nome } from './SegnoPiano'
+import { siVede } from '../rs/fonte'
 
 /** Colore del pallino per tipo giornata: i tre di partenza hanno il loro, gli altri oro. */
 const DOT: Record<string, string> = { on: 'var(--gold)', off: '#85B7EB', reload: 'var(--prot)' }
@@ -100,7 +101,7 @@ export function DayCalendar({ date, onPick, onClose }: {
         </div>
 
         <div className="row wrap" style={{ gap: 10, marginTop: 12 }}>
-          {dayTypes.filter((t) => !t.conservata).map((t) => (
+          {dayTypes.filter((t) => !t.conservata && siVede(t)).map((t) => (
             <span key={t.id} className="muted" style={{ fontSize: 10 }}>
               <span style={{ display: 'inline-block', width: 5, height: 5, borderRadius: 999, background: DOT[t.key] ?? 'var(--gold)', marginRight: 4 }} />
               <Nome testo={t.name} />

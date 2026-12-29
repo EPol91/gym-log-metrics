@@ -15,6 +15,8 @@ import { SceltaTag, ChipTags, ChipAuto, RigaAuto, GuidaMisure, AZZURRO } from '.
 import { CIRC, haCirc, prossimeCirc, haNota, correggiMisura, salvaNota, listaTag, tagAuto, autoAttivi, whoopPerData, TAG_AUTO, type CircKey, type TagAuto } from '../db/noteCorpo'
 import type { BodyMeasurement, TagNota } from '../db/schema'
 import { conEp } from '../rs/fonte'
+import { CHECK_MINIMO } from '../rs/feedback'
+import { daysBetween, shiftDate } from '../util/date'
 
 const virgola = (n: number) => String(n).replace('.', ',')
 const cm = (v: string) => (v.trim() === '' ? undefined : (parseNum(v, { min: 10, max: 300 }) ?? undefined))
@@ -237,7 +239,13 @@ function Storico({ rows }: { rows: BodyMeasurement[] }) {
   )
 }
 
-/** Circonferenze: la domenica del feedback a RS, mattina a digiuno. Vanno sulla pesata del giorno. */
+/** «ieri», «16 giorni fa». */
+const quantoFa = (g: number) => (g <= 0 ? 'oggi' : g === 1 ? 'ieri' : `${g} giorni fa`)
+
+/**
+ * Circonferenze: con RS la domenica del feedback, con EP quando decidi tu (almeno
+ * due settimane dopo le ultime). Mattina a digiuno; vanno sulla pesata del giorno.
+ */
 function CardCirconferenze({ rows, date }: { rows: BodyMeasurement[]; date: string }) {
   const [v, setV] = useState<Record<string, string>>({})
   const [spiega, setSpiega] = useState<string | null>(null)
@@ -248,6 +256,7 @@ function CardCirconferenze({ rows, date }: { rows: BodyMeasurement[]; date: stri
   const ultimoDi = (k: CircKey) => [...conCirc].reverse().find((m) => m[k] != null)?.[k] as number | undefined
   const oggi = todayISO()
   const prossime = prossimeCirc(ultima?.date ?? null, oggi)
+  const ep = conEp(), dal = ultima ? shiftDate(ultima.date, CHECK_MINIMO) : oggi
   const misura = rows.find((m) => m.date === date)
   const valori = Object.fromEntries(CIRC.map((c) => [c.k, cm(v[c.k] ?? '')]).filter(([, n]) => n != null))
   const pronte = Object.keys(valori).length > 0
@@ -256,12 +265,15 @@ function CardCirconferenze({ rows, date }: { rows: BodyMeasurement[]; date: stri
     <div className="card">
       <div className="row spread">
         <label className="fl" style={{ margin: 0 }}>Circonferenze (cm)</label>
-        {prossime === oggi
+        {ep ? <span className="muted" style={{ fontSize: 11.5 }}>{oggi >= dal ? 'quando vuoi' : `di nuovo dal ${fmtData(dal).slice(0, 5)}`}</span>
+          : prossime === oggi
           ? <span className="small" style={{ color: 'var(--gold)', fontWeight: 600 }}>tocca oggi</span>
           : <span className="muted" style={{ fontSize: 11.5 }}>prossime dom. {fmtData(prossime).slice(0, 5)}</span>}
       </div>
       <div className="muted" style={{ fontSize: 11.5, margin: '2px 0 8px' }}>
-        {conEp() ? 'La domenica del check' : 'La domenica del feedback a RS'}, ogni 2 settimane, mattina a digiuno.{ultima ? ` Ultime il ${fmtData(ultima.date)}.` : ''}
+        {ep
+          ? <>Con le foto, almeno 2 settimane dopo le ultime, mattina a digiuno.{ultima ? ` Ultime il ${fmtData(ultima.date)}, ${quantoFa(daysBetween(ultima.date, oggi))}.` : ''}</>
+          : <>La domenica del feedback a RS, ogni 2 settimane, mattina a digiuno.{ultima ? ` Ultime il ${fmtData(ultima.date)}.` : ''}</>}
       </div>
       <div className="grid2" style={{ gap: '7px 8px' }}>
         {CIRC.flatMap((c) => {

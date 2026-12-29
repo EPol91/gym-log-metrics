@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
-import { PROMEMORIA, attivo, accendi, promemoriaDisponibili, oraPesata, impostaOraPesata, programmaTutto, AD_APP_CHIUSA, diagnosiNotifiche, notificaDiProva, type Tipo, type Diagnosi } from '../util/promemoria'
+import { PROMEMORIA, promemoriaVisibili, attivo, accendi, promemoriaDisponibili, oraPesata, impostaOraPesata, programmaTutto, AD_APP_CHIUSA, diagnosiNotifiche, notificaDiProva, type Tipo, type Diagnosi } from '../util/promemoria'
 
 
 /** Quante sono accese, e a che ora la pesata: la riga del Profilo dice questo. */
 export function riassuntoNotifiche(): string {
-  const accese = PROMEMORIA.filter((p) => attivo(p.tipo)).length
+  const accese = promemoriaVisibili().filter((p) => attivo(p.tipo)).length
   return attivo('mattino') ? `pesata ${oraPesata()} · ${accese} accese` : `${accese} accese`
 }
 
@@ -53,9 +53,9 @@ export function NotificheSettings() {
       <p className="muted small" style={{ margin: 0, lineHeight: 1.45 }}>
         Arrivano solo quando c’è qualcosa da fare, e compaiono anche in Oggi finché non le metti via. Quelle qui sotto le consegna il telefono da solo, anche ad app chiusa.
       </p>
-      <div className="lista-p">{PROMEMORIA.filter((p) => AD_APP_CHIUSA.includes(p.tipo)).map(riga)}</div>
+      <div className="lista-p">{promemoriaVisibili().filter((p) => AD_APP_CHIUSA.includes(p.tipo)).map(riga)}</div>
       <span className="etichetta-p">Solo in Oggi</span>
-      <div className="lista-p">{PROMEMORIA.filter((p) => !AD_APP_CHIUSA.includes(p.tipo)).map(riga)}</div>
+      <div className="lista-p">{promemoriaVisibili().filter((p) => !AD_APP_CHIUSA.includes(p.tipo)).map(riga)}</div>
       {!promemoriaDisponibili() && (
         <p className="muted small" style={{ margin: 0 }}>
           Le notifiche arrivano solo nell’app installata: nel browser restano le righe in Oggi.

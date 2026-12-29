@@ -99,7 +99,7 @@ export function DietTargets({ onBack, suggested }: { onBack: () => void; suggest
         </p>
       )}
 
-      {dayTypes.filter((d) => !d.conservata).map((d) => <TargetEditor key={d.id} d={d} suggested={suggested} />)}
+      {dayTypes.filter((d) => !d.conservata && siVede(d)).map((d) => <TargetEditor key={d.id} d={d} suggested={suggested} />)}
 
       {dayTypes.some((d) => d.conservata && siVede(d)) && (
         <>

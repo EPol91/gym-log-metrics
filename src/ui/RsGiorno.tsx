@@ -20,7 +20,7 @@ import { todayLocal } from '../util/date'
 import { fmtData } from '../util/format'
 import { settimanaGiorno, RS_START_DEFAULT } from '../rs/rs'
 import type { DayType } from '../db/schema'
-import { conEp, segno } from '../rs/fonte'
+import { conEp, segno, siVede } from '../rs/fonte'
 import { Enneagramma, Nome } from './SegnoPiano'
 
 const U = LOCAL_USER_ID
@@ -63,7 +63,7 @@ export function RsGiorno() {
     }
   }, [])
 
-  const rsTipi = tipi.filter((t) => t.name.startsWith('🦠'))
+  const rsTipi = tipi.filter((t) => t.name.startsWith('🦠') && siVede(t))
   const attivo = user?.rsActive ?? true
   const chiedi = user?.rsAskDaily ?? true
   if (!aperto || !attivo || !chiedi || !rsTipi.length) return null

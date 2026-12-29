@@ -1061,7 +1061,8 @@ function TendineGiornata({ dayTypes, scelta, onScegli, terzo }: {
   /** il terzo riquadro: quale giornata tocca oggi */
   terzo?: React.ReactNode
 }) {
-  const rs = dayTypes.filter((d) => d.name.startsWith('🦠'))
+  // Un HIGH solo, con EP: quello scelto, se quel giorno era l'altro.
+  const rs = dayTypes.filter((d) => d.name.startsWith('🦠') && (d.key === scelta || (siVede(d) && !(conEp() && scelta === 'rs_high_off' && d.key === 'rs_high_on'))))
   const mie = dayTypes.filter((d) => !d.name.startsWith('🦠') && (siVede(d) || d.key === scelta))
   const attiva = dayTypes.find((d) => d.key === scelta) ?? null
 

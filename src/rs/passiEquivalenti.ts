@@ -29,7 +29,7 @@ export const PASSI_AL_MINUTO: Record<CardioType, number> = {
 const GIA_NEI_PASSI: CardioType[] = ['camminata', 'tapis', 'corsa']
 
 /** Come si dice nella riga: minuscolo, le sigle restano sigle. */
-const NOME: Record<CardioType, string> = {
+export const NOME_CARDIO: Record<CardioType, string> = {
   corsa: 'corsa', camminata: 'camminata', tapis: 'tapis roulant', cyclette: 'cyclette', ellittica: 'ellittica',
   vogatore: 'vogatore', assaultbike: 'assault bike', hiit: 'HIIT', tabata: 'tabata', liss: 'LISS',
   intervalli: 'intervalli', altro: 'altro',
@@ -69,7 +69,7 @@ export async function passiRs(date: string): Promise<PassiRs> {
   const voci: VocePassi[] = [...perTipo].map(([tipo, minuti]) => {
     const passi = Math.round(minuti * PASSI_AL_MINUTO[tipo])
     const esito = passi > 0 ? 'convertita' : GIA_NEI_PASSI.includes(tipo) ? 'nei-passi' : 'non-convertita'
-    return { tipo, nome: NOME[tipo], minuti, passi, esito }
+    return { tipo, nome: NOME_CARDIO[tipo], minuti, passi, esito }
   })
   const equivalenti = voci.reduce((s, v) => s + v.passi, 0)
   const totale = reali == null && equivalenti === 0 ? null : (reali ?? 0) + equivalenti

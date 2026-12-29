@@ -14,6 +14,7 @@ import { tagAuto, autoAttivi } from './noteCorpo'
 import { PASSI_AL_MINUTO } from '../rs/passiEquivalenti'
 import type { CardioType, LivelloFastidio } from './schema'
 import { todayLocal } from '../util/date'
+import { fonteAl } from '../rs/fonte'
 
 const INVII = 'autog-invii'
 const DOMENICA = 'autog-domenica'
@@ -122,11 +123,14 @@ export async function riepilogoGiorni(): Promise<GiornoRiepilogo[]> {
   }
 
   const perChiave = new Map(tipi.map((t) => [t.key, t]))
+  const conSeduta = new Set(tieni(sedute).map((s) => s.date)), utente = await db.users.get(U), oggi = todayLocal()
   for (const n of tieni(nutri)) {
     const t = n.dayType ? perChiave.get(n.dayType) : undefined
     if (!t) continue
     const x = g(n.date)
     x.tipo = t.name.replace(/^[^\p{L}\p{N}]+/u, '').trim()
+    // Con EP sul telefono c'e' un HIGH solo: a giornata finita, senza seduta, era di riposo.
+    if (t.key === 'rs_high_on' && n.date < oggi && !conSeduta.has(n.date) && fonteAl(utente, n.date) === 'EP') x.tipo = 'HIGH OFF'
     const v = targetsAl(t, n.date)
     x.target = { kcal: v.kcal, C: v.carbs, P: v.protein, G: v.fat }
   }

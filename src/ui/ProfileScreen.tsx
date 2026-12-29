@@ -272,7 +272,7 @@ export function ProfileScreen({ onEditTemplate, onNewTemplate }: { onEditTemplat
     fase: () => <FaseCard />,
     metabolismo: () => <MetabolismCard />,
     acqua: () => <AcquaSale />,
-    obiettivo: () => <CicloAllenamento sedute={user?.cicloSedute ?? 5} giorni={user?.cicloGiorni ?? 8} inizio={user?.cicloInizio ?? null} />,
+    obiettivo: () => <CicloAllenamento sedute={user?.cicloSedute ?? 5} giorni={user?.cicloGiorni ?? 8} inizio={user?.cicloInizio ?? null} dalPiano={conEp()} />,
     recupero: () => (
       <div className="card">
         <label className="fl">Recupero di default</label>
@@ -467,7 +467,7 @@ function CuoreZone({ fcWhoop }: { fcWhoop: number | null }) {
  * ogni ricalcolo e "giorno 6 di 8" non vorrebbe dire niente. Chi si allena a
  * settimane mette 4 su 7 e non cambia nulla per lui.
  */
-function CicloAllenamento({ sedute, giorni, inizio }: { sedute: number; giorni: number; inizio: string | null }) {
+function CicloAllenamento({ sedute, giorni, inizio, dalPiano }: { sedute: number; giorni: number; inizio: string | null; dalPiano: boolean }) {
   const oggi = todayLocal()
   // Se non hai scelto una data, i cicli si contano dalla tua prima seduta: e'
   // l'unica ancora che esiste davvero, e senza saresti sempre al "giorno 1".
@@ -494,6 +494,14 @@ function CicloAllenamento({ sedute, giorni, inizio }: { sedute: number; giorni: 
         <strong style={{ fontSize: 20, minWidth: 28 }}>{valore}</strong>
         <button style={{ padding: '8px 0', flex: 1 }} onClick={() => salva({ [campo]: Math.min(max, valore + 1) })}>＋</button>
       </div>
+    </div>
+  )
+
+  if (dalPiano) return (
+    <div className="card">
+      <label className="fl">Obiettivo allenamento</label>
+      <strong style={{ fontSize: 20 }}>{sedute} sedute ogni {giorni} giorni</strong>
+      <p className="muted small" style={{ margin: '6px 0 0' }}>Dal tuo piano: si cambia nel Cockpit. Alimenta il Consistency Score.</p>
     </div>
   )
 
