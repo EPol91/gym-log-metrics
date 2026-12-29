@@ -22,7 +22,7 @@ import { conNumeri, fonteDi, schedaInPiano, pezziScheda, type Fonte } from './fo
 import { conVersione } from '../db/targetStorico'
 import { pianoDi, applicaPiano, confrontaPiano, type ConfrontoGiornata } from './piano'
 import { cicloValido } from './ciclo'
-import { settimaneBuone, programmaBuono } from './settimane'
+import { settimaneBuone, programmaBuono, noteCambiate } from './settimane'
 import { NOME_CARDIO } from './passiEquivalenti'
 import { updateUser } from '../db/repo'
 import { STEPS, ensureHabits, getHabit, setHabitTarget } from '../db/habits'
@@ -136,7 +136,7 @@ export function schedeDi(templates: WorkoutTemplate[], esercizi: Map<string, Exe
     const p = pezziScheda(t.name)
     if (!p) return null
     return {
-      uid: t.id, codice: p.codice, nome: p.nome, tipo: t.type, ...(t.focus ? { focus: t.focus } : {}),
+      uid: t.id, codice: p.codice, nome: p.nome, tipo: t.type, ...(t.focus ? { focus: t.focus } : {}), ...(t.notaSeduta ? { nota: t.notaSeduta } : {}),
       righe: [...t.items].sort((a, b) => a.order - b.order).map((it) => {
         const e = esercizi.get(it.exerciseId)
         const sr = t.prescrizioni?.[it.exerciseId]
@@ -175,6 +175,8 @@ export interface Anteprima {
   schede: CambioScheda[]
   /** Il nome del ciclo e i giorni di un giro. */
   giro: { nome: string; giorni: number; settimane?: SettimanePiano } | null
+  /** I testi delle fasi, quelli che cambiano. */
+  noteFasi: string[]
   /** L'obiettivo passi, se cambia; e il cardio del piano (null = niente cardio). */
   passi: { prima: number; dopo: number } | null
   cardio: MovimentoPiano['cardio'] | null
@@ -198,6 +200,7 @@ function confrontaScheda(a: SchedaPiano, b: SchedaPiano): string[] {
   const out: string[] = []
   if (a.codice !== b.codice) out.push(`era ${a.codice}`)
   if (n(a.nome) !== n(b.nome)) out.push(`si chiamava ${a.nome}`)
+  if (n(a.nota ?? '') !== n(b.nota ?? '')) out.push(b.nota ? `nota della seduta: «${b.nota}»` : 'senza nota della seduta')
   // Un esercizio nuovo viaggia senza id e sul telefono ne prende uno: se il nome e' lo stesso, e' lui.
   const ids = new Set(b.righe.map((r) => r.id).filter(Boolean)), daNome = new Map(a.righe.filter((r) => !r.id || !ids.has(r.id)).map((r) => [n(r.nome), r.id ?? n(r.nome)]))
   const suoi = new Set(a.righe.map((r) => r.id).filter(Boolean))
@@ -237,6 +240,7 @@ export async function anteprimaPiano(p: PianoArrivato): Promise<Anteprima> {
       ...adesso.filter((s) => !nuove.has(s.uid)).map((s): CambioScheda => ({ codice: s.codice, nome: s.nome, stato: 'esce', dettagli: [] })),
     ],
     giro: p.schede ? { nome: p.schede.nome, giorni: p.schede.giorni, ...(p.schede.settimane ? { settimane: p.schede.settimane } : {}) } : null,
+    noteFasi: p.schede ? noteCambiate(u?.pianoFonte?.settimane, p.schede.settimane) : [],
     passi: passiOra != null && passiDopo != null && passiOra !== passiDopo ? { prima: passiOra, dopo: passiDopo } : null,
     cardio: mov?.cardio ?? null,
   }
@@ -290,7 +294,7 @@ async function scriviSchede(lista: SchedaPiano[], ts: string, sciolte: { id: str
     for (const r of s.soloAlcune ?? []) if (r.programma) soloAlcune.push({ exerciseId: await esercizioDi(r, esercizi, ts), dopo: r.dopo, sr: r.sr, programma: r.programma })
     const settimane = {
       ...(Object.keys(programma).length ? { programma } : {}), ...(soloAlcune.length ? { soloAlcune } : {}), ...(s.giorno ? { giorno: s.giorno } : {}),
-      ...(Object.keys(notePrima).length ? { notePrima } : {}),
+      ...(Object.keys(notePrima).length ? { notePrima } : {}), ...(s.nota?.trim() ? { notaSeduta: s.nota.trim() } : {}),
     }
     const nome = `🦠 ${s.codice} · ${s.nome.trim()}`
     const tipo = TIPI.includes(s.tipo as WorkoutType) ? s.tipo as WorkoutType : 'custom'
@@ -298,7 +302,7 @@ async function scriviSchede(lista: SchedaPiano[], ts: string, sciolte: { id: str
     const t = templates.find((x) => x.id === s.uid)
     if (t) {
       // put e non update: `fuoriPiano` e `prescrizioni` devono sparire, non restare a undefined.
-      const { fuoriPiano: _f, prescrizioni: _p, focus: _m, programma: _w, soloAlcune: _s, giorno: _g, notePrima: _n, ...resto } = t
+      const { fuoriPiano: _f, prescrizioni: _p, focus: _m, programma: _w, soloAlcune: _s, giorno: _g, notePrima: _n, notaSeduta: _d, ...resto } = t
       await db.templates.put({ ...resto, name: nome, type: s.tipo ? tipo : t.type, items, ...(s.focus ? { focus: s.focus } : {}), ...settimane, updatedAt: ts })
     } else await db.templates.add({ id: s.uid, userId: U, createdAt: ts, updatedAt: ts, name: nome, type: tipo, items, ...(s.focus ? { focus: s.focus } : {}), ...settimane })
   }

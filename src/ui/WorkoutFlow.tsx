@@ -61,7 +61,7 @@ export function WorkoutFlow({ onExit, resumeSessionId, onSessionStarted, schedaI
           onCancel={onExit}
         />
       )}
-      {step === 'readiness' && <ReadinessScreen onStart={begin} />}
+      {step === 'readiness' && <ReadinessScreen onStart={begin} templateId={source.kind === 'template' ? source.templateId : undefined} />}
       {/* Il ‹ dell'allenamento porta alla panoramica; da lì un altro ‹ porta alla Home. */}
       {step === 'live' && sessionId && (
         <LiveWorkout sessionId={sessionId} onFinish={finish} onHome={() => setStep('overview')} jumpTo={jumpTo}

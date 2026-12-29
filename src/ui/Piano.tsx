@@ -221,6 +221,7 @@ function Arrivo({ piano }: { piano: PianoArrivato }) {
 
       <label className="fl" style={{ marginTop: 12 }}>Schede{a.giro ? ` · ${a.giro.nome}, ${a.giro.giorni} giorni a giro` : ''}</label>
       {a.schede.map((s) => <RigaScheda key={s.stato + s.codice} s={s} />)}
+      {a.noteFasi.length > 0 && <p className="small" style={{ margin: '8px 0 0', lineHeight: 1.5 }}><strong>Note delle fasi</strong>{a.noteFasi.map((x) => <span key={x} className="muted" style={{ display: 'block' }}>{x}</span>)}</p>}
 
       <p className="muted small" style={{ margin: '10px 0' }}>
         Diario, pasti e sedute già fatte non si toccano.

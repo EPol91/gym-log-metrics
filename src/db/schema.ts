@@ -979,6 +979,8 @@ export interface SettimanePiano {
   dal: ISODate; fasi: FaseSettimana[]
   /** I giorni del rientro, scheda per scheda: li' il giro non e' di una settimana. */
   rientro?: Record<string, ISODate>
+  /** Come affrontare la seduta, fase per fase; `prima` = finche' il ciclo non comincia. */
+  note?: Partial<Record<FaseSettimana | 'prima', string>>
 }
 /** Serie, ripetizioni e kg di un esercizio, una casella a settimana: «4x5@92.5», «1x3@105+3x4@95», null = non c'e'. */
 export interface ProgrammaRiga {
@@ -997,6 +999,8 @@ export interface ProgrammaRiga {
 export interface RigaScheda { id: string | null; nome: string; muscolo?: string; sr: string; coppia?: string | null; programma?: ProgrammaRiga; notaPrima?: string }
 export interface SchedaPiano {
   uid: string; codice: string; nome: string; tipo?: string; focus?: string; righe: RigaScheda[]
+  /** Come affrontare questa seduta, scritto nel Cockpit. */
+  nota?: string
   /** Il giorno della settimana in cui cade: 1 = lunedi'. */
   giorno?: number
   /** Esercizi che ci sono solo in alcune settimane; `dopo` = quanti ne ha davanti. */
@@ -1036,6 +1040,10 @@ export interface WorkoutTemplate extends BaseRecord {
   programma?: Record<string, ProgrammaRiga>
   /** Come affrontare un esercizio finche' il ciclo a settimane non comincia (id esercizio → nota): da quel giorno non si vede piu'. */
   notePrima?: Record<string, string>
+  /** Come affrontare la seduta: arriva col piano, si legge all'inizio e nel Riepilogo. */
+  notaSeduta?: string
+  /** La riga tua, scritta qui: nessun piano la tocca. */
+  notaMia?: string
   /** Il giorno della settimana previsto: 1 = lunedi'. */
   giorno?: number
   /** Esercizi di alcune settimane soltanto (l'RDL leggero del rientro). */

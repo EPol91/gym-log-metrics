@@ -28,6 +28,10 @@ export const SOTTO_FASE: Record<FaseSettimana, string> = {
   scarico: 'metà serie, −10%', pesante: 'una da 3, poi 3×4', test: 'il tuo miglior 5',
 }
 const FASI = Object.keys(NOME_FASE) as FaseSettimana[]
+/** I testi delle fasi che un piano nuovo cambia, gia' da leggere. */
+export const noteCambiate = (ora: SettimanePiano | undefined, dopo: SettimanePiano | undefined): string[] =>
+  (['prima', ...FASI] as const).filter((f) => (ora?.note?.[f] ?? '') !== (dopo?.note?.[f] ?? ''))
+    .map((f) => `${f === 'prima' ? 'Prima del ciclo' : NOME_FASE[f]}: ${dopo?.note?.[f] || 'senza nota'}`)
 
 export interface SerieObiettivo { k: number | null; r: string; /** in % della prima serie fatta oggi */ pct?: number }
 export type Tono = '' | 'ri' | 'su'
@@ -150,6 +154,18 @@ export async function contestoScheda(templateId: string, sessione?: WorkoutSessi
   const passate = new Map<number, { id: string; date: string }>()
   if (w > 0) for (const g of ciclo.giri) if (g.numero < w) for (const s of g.sedute) if (s.codice === codice) passate.set(g.numero, { id: s.id, date: s.date })
   return { t, codice, w, settimane, ciclo, passate, oggi: sessione?.date ?? oggi, finoA: sessione?.startedAt ?? '9999' }
+}
+
+/** La riga della fase per una seduta, o per quella che stai per iniziare. Null = niente da dire. */
+export async function notaFase(templateId: string, sessione?: WorkoutSession): Promise<{ nome: string; testo: string } | null> {
+  const [u, t] = await Promise.all([db.users.toCollection().first(), db.templates.get(templateId)])
+  const s = u?.pianoFonte?.fonte === 'EP' ? u.pianoFonte.settimane : undefined
+  if (!s?.note || !t || !schedaInPiano(t)) return null
+  const al = inizioSettimane(s)
+  if ((sessione?.date ?? todayLocal()) < al) return s.note.prima ? { nome: `Fino al ${ggmm(al)}`, testo: s.note.prima } : null
+  const c = await contestoScheda(templateId, sessione), fase = c?.settimane.fasi[c.w]
+  const testo = fase && s.note[fase]
+  return testo ? { nome: NOME_FASE[fase], testo } : null
 }
 
 const diLavoro = async (entryId: string) => (await db.sets.where({ entryId }).sortBy('order')).filter((s) => !s.isWarmup)

@@ -7,6 +7,7 @@ import { fmtOre } from '../util/format'
 import { PesoOggi, usePesoOggi } from './PesoOggi'
 import { ScoreRing } from './anim'
 import { PiedeFisso } from './PiedeFisso'
+import { NotaSeduta } from './NotaSeduta'
 import { useLiveQuery } from 'dexie-react-hooks'
 import type { ReadinessCheck } from '../db/schema'
 
@@ -23,10 +24,12 @@ const gradino = (v: number) => [0, 25, 50, 75, 100].reduce((best, g) => (Math.ab
  * - `mode: 'workout'` → precede l'allenamento (precompilato se hai già risposto oggi).
  * - `mode: 'daily'`   → dalla Home, senza allenarsi: salva e basta.
  */
-export function ReadinessScreen({ onStart, mode = 'workout', onCancel }: {
+export function ReadinessScreen({ onStart, mode = 'workout', onCancel, templateId }: {
   onStart: (r: ReadinessCheck | null) => void
   mode?: 'workout' | 'daily'
   onCancel?: () => void
+  /** La scheda che stai per iniziare: in cima c'e' come affrontarla. */
+  templateId?: string
 }) {
   const [a, setA] = useState<Answers>({})
   const [prefilled, setPrefilled] = useState(false)
@@ -90,8 +93,23 @@ export function ReadinessScreen({ onStart, mode = 'workout', onCancel }: {
     peso != null && `peso ✓ ${String(peso).replace('.', ',')} kg`,
   ].filter(Boolean).join(' · ')
 
+  const voto = preview ? `Prontezza ${preview.value} · ${preview.reliability}` : null
+  const riga = whoopRiga || (prefilled ? 'Risposte di oggi già inserite: conferma o correggi.' : mode === 'daily' ? 'Check del giorno · 15 secondi' : 'Check prima della seduta · 15 secondi')
+
   return (
     <div className="col" style={{ gap: 10 }}>
+      {/* Con la nota della scheda il voto sale nella riga in alto: cosi' tutto sta in una schermata. */}
+      {templateId ? <>
+        <div className="barra-s" style={{ gap: 12 }}>
+          {onCancel && <button className="ind" onClick={onCancel}>‹ Indietro</button>}
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <span style={{ display: 'block', fontWeight: 600, fontSize: 15 }}>{voto ?? 'Come stai oggi?'}</span>
+            <span className="muted" style={{ display: 'block', fontSize: 12, marginTop: 1 }}>{riga}</span>
+          </span>
+          <ScoreRing value={preview?.value ?? null} size={42} />
+        </div>
+        <NotaSeduta templateId={templateId} />
+      </> : <>
       <div className="barra-s">
         {onCancel ? <button className="ind" onClick={onCancel}>‹ Indietro</button> : <span style={{ width: 70 }} />}
         <span className="tit">Come stai oggi?</span>
@@ -102,13 +120,14 @@ export function ReadinessScreen({ onStart, mode = 'workout', onCancel }: {
         <ScoreRing value={preview?.value ?? null} size={58} />
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontWeight: 600, fontSize: 14.5 }}>
-            {preview ? `Prontezza ${preview.value} · ${preview.reliability}` : 'Prontezza'}
+            {voto ?? 'Prontezza'}
           </div>
           <div className="muted" style={{ fontSize: 12, marginTop: 2 }}>
-            {whoopRiga || (prefilled ? 'Risposte di oggi già inserite: conferma o correggi.' : mode === 'daily' ? 'Check del giorno · 15 secondi' : 'Check prima della seduta · 15 secondi')}
+            {riga}
           </div>
         </div>
       </div>
+      </>}
 
       {/* Il peso sta qui perché qui ci passi ogni giorno: se manca, si chiede. */}
       {letto && peso == null && <PesoOggi dentro="check" />}

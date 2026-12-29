@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useIndietro } from './useBloccoScroll'
 import { Cuore } from './Cuore'
 import { PiedeFisso } from './PiedeFisso'
+import { NotaSeduta } from './NotaSeduta'
 import { TYPE_LABEL as CARDIO } from './CardioBlock'
 import { useWakeLock } from '../util/wakeLock'
 import { db } from '../db/db'
@@ -111,6 +112,8 @@ export function WorkoutOverview({ sessionId, onBack, onOpenBlock, onCardio, post
       </div>
 
       <div ref={postoCardio} className="posto-cardio" />
+
+      {d.session?.srcTemplateId && <NotaSeduta templateId={d.session.srcTemplateId} sessione={d.session} />}
 
       <div className="card" style={{ margin: 0, padding: '12px 12px 13px' }}>
         <div className="row spread" style={{ marginBottom: 8, alignItems: 'baseline' }}>
