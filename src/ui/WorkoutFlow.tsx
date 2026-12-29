@@ -6,6 +6,7 @@ import { ReadinessScreen } from './ReadinessScreen'
 import { LiveWorkout } from './LiveWorkout'
 import { FinishScreen } from './FinishScreen'
 import { WorkoutOverview } from './WorkoutOverview'
+import { useIndietroSe } from './useBloccoScroll'
 import type { WorkoutType, ReadinessCheck } from '../db/schema'
 
 type Step = 'start' | 'readiness' | 'live' | 'overview' | 'finish'
@@ -23,6 +24,11 @@ export function WorkoutFlow({ onExit, resumeSessionId, onSessionStarted, schedaI
   const [sessionId, setSessionId] = useState<string | null>(resumeSessionId ?? null)
   // Quale blocco aprire tornando dalla panoramica (il nonce forza il salto anche sullo stesso indice).
   const [jumpTo, setJumpTo] = useState<{ index: number; nonce: number } | null>(null)
+
+  // Il tasto indietro del telefono fa un passo, non esce: dalla seduta al
+  // Riepilogo, dal check alla scelta. Dal Riepilogo si torna ad Allena.
+  useIndietroSe(step === 'live', () => setStep('overview'), true)
+  useIndietroSe(step === 'readiness' && !schedaIniziale, () => setStep('start'), true)
 
   async function begin(r: ReadinessCheck | null) {
     const id = source.kind === 'template'

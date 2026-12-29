@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } 
 import { createPortal } from 'react-dom'
 import { tick, goSound, restCue, finishCue } from '../util/sound'
 import { useWallTick } from '../util/useWallClock'
+import { useIndietro } from './useBloccoScroll'
 import { programmaBip, annullaBip, type Bip } from '../util/sedutaViva'
 import { estimateCalories } from '../util/calories'
 
@@ -154,6 +155,9 @@ export function CardioRunner({ mode, rounds = 8, workSec = 20, restSec = 10, tar
   function stopSave() { onComplete(+Math.max(0.1, elapsed / 60).toFixed(1)) }
   const cuoricino = <span style={{ fontSize: 28, color: '#ef4444', animation: running ? `heartBeat ${(60 / (bpm || 60)).toFixed(2)}s ease-in-out infinite` : 'none' }}>♥</span>
 
+  // Col cardio in corso l'indietro non fa niente: un tocco storto non deve
+  // buttarlo via. Si ferma coi suoi tasti.
+  useIndietro(() => 'resta')
   return createPortal(
     <div style={{
       position: 'fixed', inset: 0, zIndex: 200, background: 'var(--bg)',

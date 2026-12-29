@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useIndietro } from './useBloccoScroll'
+import { useIndietro, useIndietroSe } from './useBloccoScroll'
 import { hrStartRecording, hrFlush } from '../util/heartRate'
 import { TastoFascia, ChiediFascia } from './fascia'
 import { Inclinometro } from './Inclinometro'
@@ -531,6 +531,8 @@ function StrumentiEsercizio({ entry, name, settings, inclinazione, foto, peso, i
   const [dischi, setDischi] = useState(false)
   const [fotoGrande, setFotoGrande] = useState(false)
   const [altro, setAltro] = useState(false)
+  useIndietroSe(altro, () => setAltro(false))
+  useIndietroSe(fotoGrande, () => setFotoGrande(false))
   const [sostituisci, setSostituisci] = useState(false)
   const fotoRef = useRef<HTMLInputElement>(null)
   // Sostituito in questa seduta: l'originale della scheda, per il nome e per la

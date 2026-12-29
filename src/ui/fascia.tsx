@@ -6,6 +6,7 @@
 // partiva mai — il registratore c'era, il modo di accenderlo no.
 
 import { useEffect, useState } from 'react'
+import { useIndietroSe } from './useBloccoScroll'
 import { isHeartRateSupported, hrSubscribe, hrGetState, hrConnect, hrDisconnect, hrResetAvg, hrReconnectKnown } from '../util/heartRate'
 
 export function useHeartRate() {
@@ -53,7 +54,9 @@ export function ChiediFascia({ sessionId }: { sessionId: string }) {
     setRifiutato(true)
   }
 
-  if (!hr.supported || hr.connected || hr.connecting || hr.retrying || rifiutato) return null
+  const chiede = hr.supported && !hr.connected && !hr.connecting && !hr.retrying && !rifiutato
+  useIndietroSe(chiede, rifiuta)
+  if (!chiede) return null
 
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 1150, background: 'rgba(0,0,0,.6)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -83,6 +86,7 @@ export function ChiediFascia({ sessionId }: { sessionId: string }) {
 export function TastoFascia() {
   const hr = useHeartRate()
   const [aperto, setAperto] = useState(false)
+  useIndietroSe(aperto, () => setAperto(false))
   if (!hr.supported) return null
 
   return (

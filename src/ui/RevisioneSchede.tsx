@@ -7,7 +7,7 @@ import { createPortal } from 'react-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { allExercises } from '../db/repo'
 import { ExercisePicker } from './ExercisePicker'
-import { useBloccoScroll } from './useBloccoScroll'
+import { useBloccoScroll, useIndietro } from './useBloccoScroll'
 import { prossimaDomanda, applicaRevisione, type Revisione, type Scelta } from '../rs/schede'
 
 const titolo = (nome: string) => nome.replace(/^🦠\s*/, '')
@@ -28,6 +28,13 @@ export function RevisioneSchede({ rev, onFine }: { rev: Revisione; onFine: (salv
     setSalvo(true); setErrore(null)
     try { await applicaRevisione(rev, scelte); onFine(true) } catch (e) { setErrore((e as Error).message); setSalvo(false) }
   }
+
+  // Come «← indietro»: una decisione per volta, e solo alla prima si esce.
+  useIndietro(() => {
+    if (salvo) return 'resta'
+    if (scelte.length) { setScelte(scelte.slice(0, -1)); return 'resta' }
+    onFine(false)
+  })
 
   const bottone = { width: '100%', marginTop: 6 } as const
   const scatola = { background: 'var(--surface-2)', border: '1px solid var(--line)', borderRadius: 12, padding: '10px 12px', marginTop: 8 } as const

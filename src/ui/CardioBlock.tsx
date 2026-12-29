@@ -12,6 +12,7 @@ import { computeCardioAverages } from '../scores/cardioStats'
 import { parseNum } from '../util/validate'
 import { useHeartRate } from './fascia'
 import { useWallTick } from '../util/useWallClock'
+import { useIndietroSe } from './useBloccoScroll'
 import { CardioViz } from './CardioViz'
 import { CardioRunner } from './CardioRunner'
 import type { CardioMethod, CardioType, CardioSession, CardioPreset } from '../db/schema'
@@ -181,6 +182,9 @@ export function CardioBlock({ sessionId, flushRef, open, onOpenChange, onFine }:
   const [phase, setPhase] = useState<'idle' | 'setup' | 'running'>('idle')
   const [manual, setManual] = useState(false)
   const [dur, setDur] = useState('')
+  useIndietroSe(open && phase !== 'running', () => onOpenChange(false))
+  // Un cardio finito e non ancora salvato non si perde con un tocco: si salva o si annulla.
+  useIndietroSe(open && phase !== 'running' && manual, () => { if (dur !== '') return 'resta'; setManual(false) })
   const [bpm, setBpm] = useState('')
   const [watt, setWatt] = useState('')
   const [method, setMethod] = useState<CardioMethod>('hrr') // HRR default (blueprint); fallback a Standard se manca FC riposo

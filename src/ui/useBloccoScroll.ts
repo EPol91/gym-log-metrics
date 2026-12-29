@@ -37,11 +37,22 @@ export function useBloccoScroll(): void {
  * sempre insieme, ma restano separate: una finestra puo' voler comparire
  * nell'elenco dell'indietro senza per forza bloccare la pagina sotto.
  */
-export function useIndietro(chiudi: () => void): void {
+export function useIndietro(chiudi: () => void | 'resta'): void {
   // Il riferimento tiene l'ultima versione della funzione senza rifare
   // l'iscrizione a ogni render: rifarla sposterebbe la finestra in cima
   // all'elenco a ogni battito, e l'ordine non sarebbe piu' quello di apertura.
   const ultimo = useRef(chiudi)
   ultimo.current = chiudi
   useEffect(() => registraStrato(() => ultimo.current()), [])
+}
+
+/**
+ * Come `useIndietro`, per le finestre che vivono dentro una schermata sempre
+ * montata: conta solo mentre `aperta`. `sotto` e' per i passi di un percorso
+ * (check, seduta): stanno in fondo, sotto a ogni finestra.
+ */
+export function useIndietroSe(aperta: boolean, chiudi: () => void | 'resta', sotto = false): void {
+  const ultimo = useRef(chiudi)
+  ultimo.current = chiudi
+  useEffect(() => (aperta ? registraStrato(() => ultimo.current(), sotto) : undefined), [aperta, sotto])
 }

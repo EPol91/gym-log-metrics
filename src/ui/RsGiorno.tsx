@@ -10,6 +10,7 @@
 
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { useIndietroSe } from './useBloccoScroll'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/db'
 import { LOCAL_USER_ID } from '../db/seed'
@@ -66,11 +67,13 @@ export function RsGiorno() {
   const rsTipi = tipi.filter((t) => t.name.startsWith('🦠') && siVede(t))
   const attivo = user?.rsActive ?? true
   const chiedi = user?.rsAskDaily ?? true
-  if (!aperto || !attivo || !chiedi || !rsTipi.length) return null
+  const chiudi = () => { segnaChiesto(giorno); setAperto(false) }
+  const siApre = aperto && attivo && chiedi && rsTipi.length > 0
+  useIndietroSe(siApre, chiudi)
+  if (!siApre) return null
 
   const inizio = user?.rsStart ?? RS_START_DEFAULT
   const sg = settimanaGiorno(giorno, inizio)
-  const chiudi = () => { segnaChiesto(giorno); setAperto(false) }
 
   /**
    * Qui compilare e' chiesto: il permesso e' la risposta che hai appena dato.

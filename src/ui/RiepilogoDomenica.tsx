@@ -1,5 +1,6 @@
 import { lazy, Suspense, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { useIndietroSe } from './useBloccoScroll'
 import { lunediDi, todayLocal } from '../util/date'
 import { riepilogoSettimana, settimanaIso, type Carta } from '../scores/riepilogoSettimana'
 
@@ -21,6 +22,7 @@ export function RiepilogoDomenica() {
   const prova = import.meta.env.DEV && location.search.includes('riepilogo')
   const [carte, setCarte] = useState<Carta[] | null>(null)
   const [carico, setCarico] = useState(false)
+  useIndietroSe(!!carte, () => setCarte(null))
   if (new Date(oggi + 'T00:00:00').getDay() !== 0 && !prova) return null
 
   const apri = async () => {

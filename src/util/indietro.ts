@@ -9,7 +9,8 @@
 // solo quella. Quando non ce n'e' piu' nessuna il tasto torna a fare il suo
 // mestiere: la cronologia dell'app, e in cima l'uscita.
 
-type Chiusura = () => void
+/** Chi risponde 'resta' e' ancora aperto: il prossimo indietro tocca di nuovo a lui. */
+type Chiusura = () => void | 'resta'
 
 const strati: Chiusura[] = []
 
@@ -17,9 +18,12 @@ const strati: Chiusura[] = []
  * Dichiara che una finestra e' aperta, e come si chiude. Il ritorno la toglie
  * dall'elenco — va chiamato quando la finestra sparisce, altrimenti il tasto
  * indietro proverebbe a chiudere qualcosa che non c'e' piu'.
+ *
+ * `sotto`: non e' una finestra ma il passo della schermata (la seduta). Va in
+ * fondo all'elenco, cosi' tutto quello che ci si apre sopra si chiude prima.
  */
-export function registraStrato(chiudi: Chiusura): () => void {
-  strati.push(chiudi)
+export function registraStrato(chiudi: Chiusura, sotto = false): () => void {
+  if (sotto) strati.unshift(chiudi); else strati.push(chiudi)
   return () => {
     const i = strati.lastIndexOf(chiudi)
     if (i >= 0) strati.splice(i, 1)
@@ -30,7 +34,7 @@ export function registraStrato(chiudi: Chiusura): () => void {
 export function chiudiUltimoStrato(): boolean {
   const chiudi = strati.pop()
   if (!chiudi) return false
-  chiudi()
+  if (chiudi() === 'resta') strati.push(chiudi)
   return true
 }
 
@@ -56,6 +60,9 @@ export function ascoltaIndietro(): void {
   if (!app) return // nel browser il tasto indietro e' gia' quello del browser
 
   void app.addListener('backButton', ({ canGoBack }) => {
+    // Quello che stai scrivendo si salva quando lasci la casella: col tasto a
+    // schermo la lasci toccandolo, col tasto del telefono no.
+    ;(document.activeElement as HTMLElement | null)?.blur?.()
     // Prima le finestre aperte, una per volta.
     if (chiudiUltimoStrato()) return
     // Poi la cronologia dell'app: schede, sezioni, allenamento aperto.
