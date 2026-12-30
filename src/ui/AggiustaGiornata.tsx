@@ -7,7 +7,7 @@ import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { createPortal } from 'react-dom'
 import { useBloccoScroll, useIndietro } from './useBloccoScroll'
-import { calcolaAggiusta, applicaAggiusta, annullaAggiusta, type Aggiusta, type Tre } from '../rs/aggiusta'
+import { calcolaAggiusta, applicaAggiusta, annullaAggiusta, SOGLIA_EXTRA, type Aggiusta, type Tre } from '../rs/aggiusta'
 import { todayDiet, listFoods, type DiaryDay } from '../db/diet'
 import { pushUndo } from '../util/undo'
 import { copione, type ColonnaAggiusta, type Tripla } from './3d/aggiustaCopione'
@@ -115,6 +115,13 @@ function FoglioAggiusta({ diary, date, onClose }: { diary: DiaryDay; date: strin
   const totale = a.dopoConExtra
   const fuori = { carbs: senza.piano.carbs - senza.dopo.carbs, protein: senza.piano.protein - senza.dopo.protein, fat: senza.piano.fat - senza.dopo.fat }
 
+  // Quello che non ci sta da nessuna parte: si dice, non si lascia da indovinare
+  // dalla tabella. I grassi che aspettano la scelta dell'alimento li chiede gia' il riquadro.
+  const nonCiSta = conExtra ? (['carbs', 'protein', 'fat'] as const)
+    .map((k) => ({ k, g: a.piano[k] - totale[k] - (k === 'fat' ? ex?.grassiDaScegliere ?? 0 : 0) }))
+    .filter((x) => x.g >= SOGLIA_EXTRA[x.k])
+    .map((x) => `${{ carbs: 'C', protein: 'P', fat: 'G' }[x.k]} ${n0(x.g)}`) : []
+
   // I pasti fermi uno dopo l'altro si mostrano in una riga sola, come nel mockup.
   const blocchi: ({ tipo: 'fermi'; nomi: string[]; gia: boolean } | { tipo: 'pasto'; i: number })[] = []
   a.pasti.forEach((p, i) => {
@@ -180,6 +187,7 @@ function FoglioAggiusta({ diary, date, onClose }: { diary: DiaryDay; date: strin
             const m = (k2: keyof Tre, l: string) => <>{l} {su(k2) ? <b style={{ color: 'var(--gold)', fontWeight: 600 }}>{n0(p.dopo[k2])}</b> : n0(p.dopo[k2])}</>
             const nota = p.ruolo === 'pre' ? 'Solo carbo veloci e proteine in polvere: niente grassi né fibre prima di allenarti.'
               : p.ruolo === 'post' && su('carbs') ? 'Carbo in più prima nel peri-workout, la parte grossa qui: dopo l\'allenamento se ne gestiscono di più.'
+                + (p.dopo.fat - p.prima.fat >= 2 ? ' Anche un po\' di grassi, che negli altri pasti non ci stavano.' : '')
               : null
             return (
               <div key={k} style={scatola}>
@@ -273,6 +281,11 @@ function FoglioAggiusta({ diary, date, onClose }: { diary: DiaryDay; date: strin
             {(['carbs', 'protein', 'fat'] as const).map((k2) => <span key={k2} style={{ fontFamily: 'var(--f-numeri)', fontSize: 15, textAlign: 'right' }}>{n0(totale[k2])}</span>)}
             <span className="eyebrow">Piano</span>
             {(['carbs', 'protein', 'fat'] as const).map((k2) => <span key={k2} style={{ fontFamily: 'var(--f-numeri)', fontSize: 15, textAlign: 'right', color: 'var(--muted)' }}>{n0(a.piano[k2])}</span>)}
+            {nonCiSta.length > 0 && (
+              <span style={{ gridColumn: '1 / -1', borderTop: '1px solid var(--line)', marginTop: 3, paddingTop: 6, fontSize: 12.5, color: 'var(--text)' }}>
+                Restano fuori <b style={{ color: 'var(--gold)' }}>{nonCiSta.join(' · ')}</b>: nei pasti che restano non ci stanno.
+              </span>
+            )}
           </div>
         </div>
 
