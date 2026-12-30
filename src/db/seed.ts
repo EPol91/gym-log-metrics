@@ -75,6 +75,13 @@ async function semina(): Promise<User> {
   const newFoods = baseRows.filter((f) => !existingFoods.has(f.id))
   if (newFoods.length) await db.foods.bulkPut(newFoods)
 
+  // «Mandorle» e' nata coi valori dei confetti (C 73,9): chi ce l'ha ancora cosi'
+  // prende quelli giusti. Se l'hai corretta tu, resta la tua.
+  const mandorle = await db.foods.get('base-mandorle')
+  if (mandorle && !mandorle.edited && mandorle.per100.carbs === 73.9) {
+    await db.foods.update(mandorle.id, { per100: BASE_FOODS.find((f) => f.name === 'Mandorle')!.per100, updatedAt: ts2 })
+  }
+
   await dedupeSeeded()
   await ensureRecipeSeed()
   // import dinamico: targetStorico importa seed, non il contrario all'avvio del modulo

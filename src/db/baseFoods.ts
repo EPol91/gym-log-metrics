@@ -1435,15 +1435,14 @@ export const BASE_FOODS: BaseFood[] = [
     }
   },
   {
+    // Non da Ciqual: la voce presa all'inizio era «Dragée amande», i confetti.
+    // Valori scelti da Emanuel il 30.12.2026.
     name: 'Mandorle',
     per100: {
-      kcal: 470,
-      protein: 5,
-      carbs: 73.9,
-      fat: 17.2,
-      fiber: 0,
-      sugar: 71.9,
-      salt: 0.2
+      kcal: 619,
+      protein: 24,
+      carbs: 6,
+      fat: 53
     }
   },
   {
