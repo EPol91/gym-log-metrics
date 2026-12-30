@@ -86,15 +86,19 @@ export interface GiornoRiepilogo {
   /** il cardio del giorno per tipo, con i passi equivalenti per RS (stessa regola della scheda RS) */
   cardio?: { tipo: string; minuti: number; passi: number }[]
   passiEquivalenti?: number
-  /** gli esercizi con almeno una serie di lavoro: dicono quando un fastidio NON c'era */
+  /** il nome della scheda fatta quel giorno, senza l'icona: «D1 · PUSH A» (due sedute: «… + …») */
+  seduta?: string
+  /** gli esercizi con almeno una serie di lavoro, nell'ordine della seduta: dicono anche quando un fastidio NON c'era */
   esercizi?: string[]
+  /** il muscolo di ogni esercizio, stessa posizione di `esercizi`: il Cockpit colora anche quelli che non ha mai visto */
+  muscoli?: string[]
   fastidi?: { esercizio: string; livello: LivelloFastidio; dove: string }[]
 }
 
 export async function riepilogoGiorni(): Promise<GiornoRiepilogo[]> {
   const U = LOCAL_USER_ID
   const tieni = <T extends { userId: string; deleted?: boolean; date: string }>(r: T[]) => r.filter((x) => x.userId === U && !x.deleted && x.date >= DAL)
-  const [misure, nutri, tipi, abitudini, whoop, cardio, sedute, voci, serie, esercizi] = await Promise.all([
+  const [misure, nutri, tipi, abitudini, whoop, cardio, sedute, voci, serie, esercizi, schede] = await Promise.all([
     db.bodyMeasurements.where('userId').equals(U).toArray(),
     db.nutrition.where('userId').equals(U).toArray(),
     db.dayTypes.where('userId').equals(U).toArray(),
@@ -105,6 +109,7 @@ export async function riepilogoGiorni(): Promise<GiornoRiepilogo[]> {
     db.exerciseEntries.where('userId').equals(U).toArray(),
     db.sets.where('userId').equals(U).toArray(),
     db.exercises.where('userId').equals(U).toArray(),
+    db.templates.where('userId').equals(U).toArray(),
   ])
   const giorni = new Map<string, GiornoRiepilogo>()
   const g = (data: string) => { let x = giorni.get(data); if (!x) { x = { data }; giorni.set(data, x) } return x }
@@ -155,12 +160,23 @@ export async function riepilogoGiorni(): Promise<GiornoRiepilogo[]> {
 
   // I fastidi segnati nelle sedute, con gli esercizi fatti quel giorno: il Cockpit
   // avvisa se ti limitano, ti fermano o si ripetono.
-  const giornoDi = new Map(tieni(sedute).map((s) => [s.id, s.date]))
+  const seduteDi = new Map(tieni(sedute).map((s) => [s.id, s]))
   const nomeDi = new Map(esercizi.map((e) => [e.id, e.name]))
+  const muscoloDi = new Map(esercizi.map((e) => [e.name, e.muscle]))
+  const schedaDi = new Map(schede.map((t) => [t.id, t.name]))
+  const nomiSedute = new Map<string, Map<string, string>>()
   const conSerie = new Set(serie.filter((s) => !s.deleted && !s.isWarmup).map((s) => s.entryId))
-  for (const v of voci) {
-    const data = giornoDi.get(v.sessionId)
-    if (!data || v.deleted) continue
+  // Dal database le voci escono in ordine di codice, cioe' a caso: si rimettono come nella seduta.
+  const inFila = voci.filter((v) => !v.deleted && seduteDi.has(v.sessionId)).sort((a, b) =>
+    seduteDi.get(a.sessionId)!.startedAt.localeCompare(seduteDi.get(b.sessionId)!.startedAt)
+    || a.order - b.order || (a.groupOrder ?? 0) - (b.groupOrder ?? 0))
+  for (const v of inFila) {
+    const sed = seduteDi.get(v.sessionId)!, data = sed.date
+    if (conSerie.has(v.id)) {
+      const m = nomiSedute.get(data) ?? new Map<string, string>()
+      m.set(sed.id, ((sed.srcTemplateId && schedaDi.get(sed.srcTemplateId)) || sed.type).replace(/^[^\p{L}\p{N}]+/u, '').trim())
+      nomiSedute.set(data, m)
+    }
     const fastidi = (v.fastidi ?? []).map((f) => ({ esercizio: nomeDi.get(f.exerciseId) ?? '?', livello: f.livello, dove: f.dove }))
     const fatti = [...(conSerie.has(v.id) ? [nomeDi.get(v.exerciseId) ?? '?'] : []), ...fastidi.map((f) => f.esercizio)]
     if (!fatti.length) continue
@@ -168,6 +184,8 @@ export async function riepilogoGiorni(): Promise<GiornoRiepilogo[]> {
     x.esercizi = [...new Set([...(x.esercizi ?? []), ...fatti])]
     if (fastidi.length) x.fastidi = [...(x.fastidi ?? []), ...fastidi]
   }
+  for (const [data, m] of nomiSedute) g(data).seduta = [...m.values()].join(' + ')
+  for (const x of giorni.values()) if (x.esercizi) x.muscoli = x.esercizi.map((n) => muscoloDi.get(n) ?? 'altro')
 
   return [...giorni.values()].sort((a, b) => a.data.localeCompare(b.data))
 }
