@@ -32,6 +32,7 @@ export function vuoleSezionePiano(): boolean {
 
 const NOME: Record<Fonte, string> = { RS: 'RS · coach', EP: 'EP · mio' }
 const macro = (t: GiornataPianoRs['targets']) => `C: ${t.carbs}, P: ${t.protein}, G: ${t.fat}`
+const litri = (n: number) => String(n).replace('.', ',')
 const testoCardio = (c: MovimentoPiano['cardio'] | null) => (c ? `${c.volte} ${c.volte === 1 ? 'volta' : 'volte'} a settimana, ${c.minuti}′ di ${NOME_CARDIO[c.tipo]}` : 'nessuno')
 const inOrdine = (t: { name: string }[]) => [...t].sort((a, b) => a.name.localeCompare(b.name, 'it', { numeric: true }))
 
@@ -210,6 +211,16 @@ function Arrivo({ piano }: { piano: PianoArrivato }) {
           <label className="fl" style={{ marginTop: 12 }}>Pasti delle giornate tipo</label>
           {[...new Set(a.pasti.map((x) => x.giornata))].map((g) => <RigaPasti key={g} nome={(ep ? giornataMia(g) : g).replace('🦠 ', '')} pasti={a.pasti.filter((x) => x.giornata === g)} />)}
           {a.alimentiNuovi.length > 0 && <p className="muted small" style={{ margin: '6px 0 0' }}>Alimenti nuovi: {a.alimentiNuovi.join(', ')}.</p>}
+        </>
+      )}
+      {a.acquaSale.length > 0 && (
+        <>
+          <label className="fl" style={{ marginTop: 12 }}>Acqua e sale</label>
+          {a.acquaSale.map((g) => (
+            <p key={g.nome} className="small" style={{ margin: '4px 0', fontVariantNumeric: 'tabular-nums' }}>
+              <strong>{giornataMia(g.nome).replace('🦠 ', '')}</strong> {litri(g.prima.acqua)} → <strong>{litri(g.dopo.acqua)} L</strong>, sale {g.prima.sale == null ? '—' : litri(g.prima.sale)} → <strong>{litri(g.dopo.sale)} g</strong>
+            </p>
+          ))}
         </>
       )}
       {a.ciclo && (

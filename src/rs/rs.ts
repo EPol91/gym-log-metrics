@@ -21,7 +21,7 @@ import { whoopDay } from '../db/whoop'
 import { bestE1rm } from '../metrics/metrics'
 import { CAMPI, type RsCampo } from './campi'
 import { statoDieta } from './dieta'
-import { pianoRs, giornataDelPiano } from './piano'
+import { pianoRs, giornataDelPiano, acquaSaleAl } from './piano'
 import { sedutaRs, aderenzaDelCoach, sedutePreviste } from './allenamento'
 import { passiRs } from './passiEquivalenti'
 import { fonteAl, giornataMia } from './fonte'
@@ -306,9 +306,10 @@ export async function dettagliRs(date: string): Promise<Partial<Record<RsCampo, 
   if (nutri?.dayType) {
     const tipo = (await db.dayTypes.where('userId').equals(U).toArray()).find((d) => d.key === nutri.dayType)
     if (tipo) {
-      const acqua = giornataDelPiano(await pianoRs(), tipo.name)?.acqua ?? null
+      const g = giornataDelPiano(await pianoRs(), tipo.name), mio = acquaSaleAl(g, date)
+      const acqua = mio?.acqua ?? g?.acqua ?? null
       if (acqua != null) out.acqua = `target ${String(acqua).replace('.', ',')} L`
-      const sale = await saleDelPiano(tipo.name)
+      const sale = mio?.sale ?? await saleDelPiano(tipo.name)
       if (sale != null) out.sale = `target ${String(sale).replace('.', ',')} g`
     }
   }

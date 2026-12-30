@@ -321,6 +321,8 @@ export interface GiornataPianoRs {
   targets: { kcal: number; protein: number; carbs: number; fat: number }
   /** Litri d'acqua al giorno. */
   acqua: number
+  /** Acqua (L) e sale (g) decisi nel Cockpit per questa giornata, con il giorno da cui valgono. */
+  acquaSale?: { dal: ISODate; acqua: number; sale: number }[]
   pasti: {
     nome: string
     righe: { alimento: string; g: number }[]

@@ -38,6 +38,19 @@ export function giornataDelPiano(piano: GiornataPianoRs[], nome: string): Giorna
   return piano.find((g) => g.nome === nome)
 }
 
+/**
+ * Acqua e sale del Cockpit in vigore quel giorno. Prima della prima versione non
+ * c'e' niente: li' valgono ancora l'acqua fissa e il sale scritto nei pasti.
+ */
+export function acquaSaleAl(g: GiornataPianoRs | undefined, data: string): { acqua: number; sale: number } | null {
+  let v: { acqua: number; sale: number } | null = null
+  for (const x of g?.acquaSale ?? []) if (x.dal <= data) v = x
+  return v
+}
+
+/** Sale oltre il target: mezzo grammo di tolleranza, sotto non e' uno sforo. */
+export const saleSforato = (sale: number, target: number | null) => target != null && sale - target > 0.55
+
 // --- Cosa chiede il coach ADESSO, riga per riga --------------------------------
 //
 // La riga della tua giornata tipo porta scritto a quale voce del coach

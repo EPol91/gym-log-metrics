@@ -21,7 +21,8 @@ import { collegato } from '../db/autogestione'
 import { todayLocal } from '../util/date'
 import { conNumeri, fonteDi, schedaInPiano, pezziScheda, type Fonte } from './fonte'
 import { conVersione } from '../db/targetStorico'
-import { pianoDi, applicaPiano, confrontaPiano, type ConfrontoGiornata } from './piano'
+import { saleDelPiano } from '../db/diet'
+import { pianoDi, applicaPiano, confrontaPiano, acquaSaleAl, type ConfrontoGiornata } from './piano'
 import { pastiBuoni, riferimentoDi, cambiPasti, scriviPasti, rimettiPastiRs, type CambioPasto, type PastiPiano } from './pastiPiano'
 import { cicloValido } from './ciclo'
 import { settimaneBuone, programmaBuono, noteCambiate } from './settimane'
@@ -49,7 +50,7 @@ export interface PianoArrivato {
   dal: string
   at: string
   nota?: string
-  dieta?: { giornate: { key: string; targets: Totali }[]; ciclo: string; passi?: number; cardio?: { tipo: string; volte: number; minuti: number }; pasti?: PastiPiano }
+  dieta?: { giornate: { key: string; targets: Totali }[]; ciclo: string; passi?: number; cardio?: { tipo: string; volte: number; minuti: number }; pasti?: PastiPiano; acqua?: Partial<Record<'ON' | 'OFF' | 'HIGH', { a: number; s: number }>> }
   schede?: { nome: string; giorni: number; lista: SchedaPiano[]; settimane?: SettimanePiano }
 }
 
@@ -64,6 +65,20 @@ export function movimentoDi(p: PianoArrivato): MovimentoPiano | null {
   if (p.fonte !== 'EP' || !(passi >= 500 && passi <= 50000)) return null
   const tipo = c && c.tipo in NOME_CARDIO ? c.tipo as CardioType : null
   return { passi: Math.round(passi), ...(c && tipo && c.volte > 0 && c.minuti > 0 ? { cardio: { tipo, volte: c.volte, minuti: c.minuti } } : {}) }
+}
+
+/** Acqua e sale di una giornata nel foglio; un numero che non torna e' come se non ci fosse. */
+const TIPO_DI: Record<string, 'ON' | 'OFF' | 'HIGH'> = { rs_low_on: 'ON', rs_low_off: 'OFF', rs_high_on: 'HIGH', rs_high_off: 'HIGH' }
+function acquaSaleDi(p: PianoArrivato, key: string): { acqua: number; sale: number } | null {
+  const x = p.fonte === 'EP' ? p.dieta?.acqua?.[TIPO_DI[key]] : undefined, acqua = Number(x?.a), sale = Number(x?.s)
+  return x && acqua > 0 && acqua <= 15 && sale >= 0 && sale <= 50 ? { acqua, sale } : null
+}
+
+/** La versione nuova vale da oggi: i giorni prima tengono la loro. */
+function conAcquaSale(g: GiornataPianoRs, nuovo: { acqua: number; sale: number } | null): Pick<GiornataPianoRs, 'acquaSale'> {
+  const oggi = todayLocal(), ora = acquaSaleAl(g, oggi)
+  if (!nuovo || (ora && ora.acqua === nuovo.acqua && ora.sale === nuovo.sale)) return {}
+  return { acquaSale: [...(g.acquaSale ?? []).filter((v) => v.dal < oggi), { dal: oggi, ...nuovo }] }
 }
 
 /** Un foglio a meta' non si propone: o e' intero, o e' come se non fosse arrivato. */
@@ -180,6 +195,8 @@ export interface Anteprima {
   /** I pasti delle giornate tipo che cambiano, e gli alimenti che sul telefono non ci sono ancora. */
   pasti: CambioPasto[]
   alimentiNuovi: string[]
+  /** Acqua e sale delle giornate in cui cambiano. */
+  acquaSale: { nome: string; prima: { acqua: number; sale: number | null }; dopo: { acqua: number; sale: number } }[]
   ciclo: { prima: string; dopo: string } | null
   schede: CambioScheda[]
   /** Il nome del ciclo e i giorni di un giro. */
@@ -200,7 +217,7 @@ function contenuto(p: PianoArrivato, u?: User | null): { giornate: GiornataPiano
   // Dal Cockpit arrivano i macro; i pasti di riferimento restano quelli in uso, se non li hai scritti.
   const giornate = pianoDi(u).flatMap((g) => {
     const x = p.dieta!.giornate.find((y) => y.key === g.key)
-    return x ? [{ ...g, targets: { ...x.targets }, ...(p.dieta!.pasti ? { pasti: riferimentoDi(p.dieta!.pasti, g) } : {}) }] : []
+    return x ? [{ ...g, targets: { ...x.targets }, ...conAcquaSale(g, acquaSaleDi(p, g.key)), ...(p.dieta!.pasti ? { pasti: riferimentoDi(p.dieta!.pasti, g) } : {}) }] : []
   })
   return { giornate, ciclo: p.dieta!.ciclo, lista: p.schede!.lista }
 }
@@ -236,13 +253,19 @@ export async function anteprimaPiano(p: PianoArrivato): Promise<Anteprima> {
   const mov = movimentoDi(p), passiOra = (await getHabit(STEPS))?.target, passiDopo = mov?.passi ?? (p.fonte === 'RS' ? u?.pianoRsTenuto?.passi : undefined)
   const cicloOra = cicloValido(u?.rsCiclo), cicloNuovo = c.ciclo ? cicloValido(c.ciclo) : cicloOra
   const tuoi = p.fonte === 'EP' && p.dieta?.pasti ? await cambiPasti(p.dieta.pasti, c.giornate) : { pasti: [], nuovi: [] }
+  const acquaSale: Anteprima['acquaSale'] = []
+  for (const g of pianoDi(u)) {
+    const dopo = acquaSaleDi(p, g.key), ora = acquaSaleAl(g, todayLocal())
+    const prima = ora ?? { acqua: g.acqua, sale: await saleDelPiano(g.nome) }
+    if (dopo && g.key !== 'rs_high_off' && (dopo.acqua !== prima.acqua || dopo.sale !== prima.sale)) acquaSale.push({ nome: g.nome, prima, dopo })
+  }
   const stessi = (g: ConfrontoGiornata) => (['kcal', 'carbs', 'protein', 'fat'] as const).every((k) => g.prima[k] === g.dopo[k])
   return {
     piano: p,
     pronto: todayLocal() >= p.dal,
     // Coi pasti scritti da te qui restano i macro: gli alimenti stanno in `pasti`, a confronto coi tuoi di adesso.
     dieta: (await confrontaPiano(c.giornate)).filter((g) => (p.dieta?.pasti ? !stessi(g) : g.cambiata)),
-    pasti: tuoi.pasti, alimentiNuovi: tuoi.nuovi,
+    pasti: tuoi.pasti, alimentiNuovi: tuoi.nuovi, acquaSale,
     ciclo: cicloOra === cicloNuovo ? null : { prima: cicloOra, dopo: cicloNuovo },
     schede: [
       ...c.lista.map((s): CambioScheda => {
@@ -384,7 +407,9 @@ export async function applicaPianoArrivato(p: PianoArrivato): Promise<void> {
 
     if (tenuto) await conservaGiornateRs(ts, oggi)
 
+    const inUso = pianoDi(u)
     const cambia = (await confrontaPiano(c.giornate)).some((g) => g.cambiata)
+      || c.giornate.some((g) => JSON.stringify(g.acquaSale ?? null) !== JSON.stringify(inUso.find((x) => x.key === g.key)?.acquaSale ?? null))
     if (cambia) await applicaPiano(c.giornate, p.fonte === 'RS' ? u?.pianoRsTenuto?.piano?.pubblicato : null, oggi)
     const pasti = p.fonte === 'EP' ? p.dieta?.pasti : undefined
     if (pasti) await scriviPasti(pasti, c.giornate, p.n, ts)

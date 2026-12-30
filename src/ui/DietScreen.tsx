@@ -35,7 +35,7 @@ import { integratoriDel, dividi } from '../db/integratori'
 import { ContaPasto, FuoriPasto, RiquadroPasto } from './Integratori'
 import { StrisciaKit } from './Kit'
 import { orariDi, fasceDeiPasti, oreDiSolito, propostaOra } from '../tempo/orari'
-import { pianoDi as pianoInUso, giornataDelPiano } from '../rs/piano'
+import { pianoDi as pianoInUso, giornataDelPiano, acquaSaleAl, saleSforato } from '../rs/piano'
 import { conEp, delPiano, segno, siVede } from '../rs/fonte'
 import { Nome } from './SegnoPiano'
 
@@ -245,19 +245,20 @@ export function DietScreen() {
   const activeType = dayTypes.find((d) => d.key === nutri?.dayType)
 
   // Acqua e sale: quanto ne hai preso e quanto ne prevede la giornata scelta.
-  // Il sale viene dal piano (le righe «Sale» dentro i pasti); l'acqua dal tuo
-  // obiettivo nel Profilo, perche' nel piano del coach non c'e'.
+  // Prima i due numeri decisi nel Cockpit per ON, OFF e HIGH; se mancano, il
+  // sale scritto nei pasti e l'acqua del piano o del Profilo.
   const acqua = nutri?.water ?? 0
-  // L'acqua del coach vince sulla tua: 5,5 L al giorno, ON e OFF uguale.
-  const obiettivoAcqua = (activeType ? giornataDelPiano(pianoInUso(user), activeType.name)?.acqua : null) ?? user?.waterTarget ?? null
+  const giornataPiano = activeType ? giornataDelPiano(pianoInUso(user), activeType.name) : undefined
+  const delCockpit = acquaSaleAl(giornataPiano, date)
+  const obiettivoAcqua = delCockpit?.acqua ?? giornataPiano?.acqua ?? user?.waterTarget ?? null
   const acquaOk = obiettivoAcqua != null && acqua >= obiettivoAcqua
   const sale = useLiveQuery(() => saleDelDiario(date), [date]) ?? 0
   const salePiano = useLiveQuery(
     () => (activeType ? saleDelPiano(activeType.name) : Promise.resolve(null)),
     [activeType?.name],
   )
-  const obiettivoSale = salePiano ?? user?.saltTarget ?? null
-  const saleOk = obiettivoSale != null && sale >= obiettivoSale
+  const obiettivoSale = delCockpit?.sale ?? salePiano ?? user?.saltTarget ?? null
+  const saleOk = obiettivoSale != null && sale >= obiettivoSale, saleTroppo = saleSforato(sale, obiettivoSale)
   const weight = meas.length ? meas[meas.length - 1].weight : 0
   const suggested = weight && user?.heightCm && user?.birthYear
     ? computeTargets({
@@ -590,9 +591,8 @@ export function DietScreen() {
         </div>
         {/*
           Acqua e sale accanto ai macro.
-          Il sale il coach lo prescrive riga per riga dentro i pasti: qui c'e' il
-          totale della giornata scelta, contro quello che hai davvero spuntato.
-          L'acqua nel suo piano non c'e', quindi il bersaglio e' il tuo (Profilo).
+          Contro il target della giornata scelta (ON, OFF, HIGH), deciso nel
+          Cockpit. Il sale oltre il target di piu' di mezzo grammo e' rosso.
         */}
         <div className="row" style={{ gap: 14, justifyContent: 'center', marginTop: 4, fontSize: 12, fontVariantNumeric: 'tabular-nums' }}>
           <span>
@@ -600,8 +600,8 @@ export function DietScreen() {
             <span className="muted"> / {obiettivoAcqua ? `${String(obiettivoAcqua).replace('.', ',')} L` : '— L'}</span>
           </span>
           <span>
-            🧂 <strong style={{ color: saleOk ? 'var(--good)' : 'var(--gold)' }}>{String(sale).replace('.', ',')}</strong>
-            <span className="muted"> / {obiettivoSale ? `${String(obiettivoSale).replace('.', ',')} g` : '— g'}</span>
+            🧂 <strong style={{ color: saleTroppo ? '#ff8a7f' : saleOk ? 'var(--good)' : 'var(--gold)' }}>{String(sale).replace('.', ',')}</strong>
+            <span className="muted"> / {obiettivoSale != null ? `${String(obiettivoSale).replace('.', ',')} g` : '— g'}</span>
           </span>
         </div>
         {!t && <p className="muted small" style={{ marginTop: 8, textAlign: 'center' }}>Imposta gli obiettivi con ⚙ qui sopra.</p>}

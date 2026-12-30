@@ -13,7 +13,7 @@ import { STEPS } from './habits'
 import { integratoriDel } from './integratori'
 import { WORKER, deviceId } from './whoop'
 import { collegato } from './autogestione'
-import { pianoDi as pianoInUso, giornataDelPiano } from '../rs/piano'
+import { pianoDi as pianoInUso, giornataDelPiano, acquaSaleAl } from '../rs/piano'
 import { fasceDeiPasti, minuti, orariDi } from '../tempo/orari'
 import { daysBetween, shiftDate, todayLocal } from '../util/date'
 import type { BodyMeasurement, Kit, KitUso, MisuraKit, SezioneKit, ValoriKit, VoceKit, WhoopDay } from './schema'
@@ -198,7 +198,8 @@ const orario = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, '0'
 async function obiettivoAcqua(data: string): Promise<number | null> {
   const [utente, riga, tipi] = await Promise.all([getUser(), db.nutrition.where('date').equals(data).first(), db.dayTypes.toArray()])
   const tipo = riga?.dayType ? tipi.find((t) => t.key === riga.dayType) : undefined
-  return (tipo ? giornataDelPiano(pianoInUso(utente), tipo.name)?.acqua : null) ?? utente?.waterTarget ?? null
+  const g = tipo ? giornataDelPiano(pianoInUso(utente), tipo.name) : undefined
+  return acquaSaleAl(g, data)?.acqua ?? g?.acqua ?? utente?.waterTarget ?? null
 }
 
 /** Com'e' messo il kit in un giorno: le voci lette dai dati e quelle spuntate da te. */
