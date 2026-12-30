@@ -18,6 +18,7 @@ import { programmaTutto } from '../util/promemoria'
 import {
   pianoArrivato, daApplicare, anteprimaPiano, applicaPianoArrivato, leggiPiano, EVENTO_PIANO, type PianoArrivato, type CambioScheda,
 } from '../rs/pianoEp'
+import type { CambioPasto } from '../rs/pastiPiano'
 import { cicloValido, GIORNI } from '../rs/ciclo'
 import type { GiornataPianoRs, MovimentoPiano } from '../db/schema'
 import { Nome, SegnoEp } from './SegnoPiano'
@@ -204,6 +205,13 @@ function Arrivo({ piano }: { piano: PianoArrivato }) {
             <span className="muted" style={{ display: 'block' }}>{macro(g.prima)} → {macro(g.dopo)}</span>
           </div>
         ))}
+      {a.pasti.length > 0 && (
+        <>
+          <label className="fl" style={{ marginTop: 12 }}>Pasti delle giornate tipo</label>
+          {[...new Set(a.pasti.map((x) => x.giornata))].map((g) => <RigaPasti key={g} nome={(ep ? giornataMia(g) : g).replace('🦠 ', '')} pasti={a.pasti.filter((x) => x.giornata === g)} />)}
+          {a.alimentiNuovi.length > 0 && <p className="muted small" style={{ margin: '6px 0 0' }}>Alimenti nuovi: {a.alimentiNuovi.join(', ')}.</p>}
+        </>
+      )}
       {a.ciclo && (
         <>
           <p className="small" style={{ margin: '6px 0 0' }}>Giorni HIGH: cambiano.</p>
@@ -224,13 +232,35 @@ function Arrivo({ piano }: { piano: PianoArrivato }) {
       {a.noteFasi.length > 0 && <p className="small" style={{ margin: '8px 0 0', lineHeight: 1.5 }}><strong>Note delle fasi</strong>{a.noteFasi.map((x) => <span key={x} className="muted" style={{ display: 'block' }}>{x}</span>)}</p>}
 
       <p className="muted small" style={{ margin: '10px 0' }}>
-        Diario, pasti e sedute già fatte non si toccano.
+        Diario e sedute già fatte non si toccano{a.pasti.length > 0 ? ': i pasti nuovi valgono dalle giornate che riempi da adesso.' : ', i pasti nemmeno.'}
         {piano.fonte === 'EP' ? ' Giornate tipo e obiettivi di RS restano in Cibo, con scritto «RS».' : ''}
       </p>
       <button className="primary" style={{ width: '100%' }} disabled={!a.pronto || occupato} onClick={() => void applica()}>
         {occupato ? 'Applico…' : a.pronto ? 'Applica' : `Si applica dal ${fmtData(piano.dal)}`}
       </button>
       {errore && <p className="small" style={{ margin: '8px 0 0', color: '#ff8a7f' }}>{errore}</p>}
+    </div>
+  )
+}
+
+const STATO_PASTO: Record<CambioPasto['stato'], string> = { nuovo: 'nuovo', cambia: 'cambia', esce: 'non c\'è più' }
+
+/** Una giornata tipo che cambia: si apre e dice cosa, pasto per pasto. */
+function RigaPasti({ nome, pasti }: { nome: string; pasti: CambioPasto[] }) {
+  const [aperta, setAperta] = useState(false)
+  return (
+    <div style={{ borderBottom: '1px solid var(--line)' }}>
+      <button aria-expanded={aperta} onClick={() => setAperta(!aperta)}
+        style={{ background: 'none', border: 0, borderRadius: 0, padding: '7px 0', width: '100%', display: 'flex', gap: 8, alignItems: 'baseline', textAlign: 'left', color: 'var(--text)', fontSize: 13.5 }}>
+        <strong style={{ color: 'var(--gold)' }}>{nome}</strong>
+        <span className="small" style={{ flex: 1, minWidth: 0 }}>{pasti.map((x) => x.pasto).join(', ')}</span>
+        <span className="small">{aperta ? '▴' : '▾'}</span>
+      </button>
+      {aperta && (
+        <div className="muted small" style={{ paddingBottom: 8, lineHeight: 1.5 }}>
+          {pasti.map((x) => <div key={x.pasto} style={{ marginTop: 3 }}><strong style={{ color: 'var(--text)' }}>{x.pasto}</strong>{x.stato === 'cambia' ? '' : ` · ${STATO_PASTO[x.stato]}`}{x.dettagli.map((d, i) => <div key={i}>{d}</div>)}</div>)}
+        </div>
+      )}
     </div>
   )
 }

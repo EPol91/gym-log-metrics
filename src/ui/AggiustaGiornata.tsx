@@ -7,7 +7,7 @@ import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { createPortal } from 'react-dom'
 import { useBloccoScroll, useIndietro } from './useBloccoScroll'
-import { calcolaAggiusta, applicaAggiusta, annullaAggiusta, SOGLIA_EXTRA, type Aggiusta, type Tre } from '../rs/aggiusta'
+import { calcolaAggiusta, applicaAggiusta, annullaAggiusta, SOGLIA_EXTRA, type Aggiusta, type OpzioniAggiusta, type Tre } from '../rs/aggiusta'
 import { todayDiet, listFoods, type DiaryDay } from '../db/diet'
 import { pushUndo } from '../util/undo'
 import { copione, type ColonnaAggiusta, type Tripla } from './3d/aggiustaCopione'
@@ -26,11 +26,14 @@ const n0 = (v: number) => Math.round(v)
 const testoTre = (t: Tre) => `C ${n0(t.carbs)} · P ${n0(t.protein)} · G ${n0(t.fat)}`
 const elenco = (nomi: string[]) => nomi.length <= 1 ? (nomi[0] ?? '') : `${nomi.slice(0, -1).join(', ')} e ${nomi[nomi.length - 1]}`
 
+/** Dove deve arrivare la giornata: vedi OpzioniAggiusta. */
+type Traguardo = Pick<OpzioniAggiusta, 'obiettivo' | 'grassiMax'>
+
 /** Il riquadro sopra i pasti. Solo da oggi in avanti: i giorni passati sono gia' andati. */
-export function RiquadroAggiusta({ diary, date }: { diary: DiaryDay | undefined; date: string }) {
+export function RiquadroAggiusta({ diary, date, obiettivo, grassiMax }: { diary: DiaryDay | undefined; date: string } & Traguardo) {
   const [aperto, setAperto] = useState(false)
   if (!diary || date < todayDiet()) return null
-  const a = calcolaAggiusta(diary)
+  const a = calcolaAggiusta(diary, { obiettivo, grassiMax })
   if (!a) return null
   const nomi = a.saltati.map((s) => s.nome)
   return (
@@ -45,7 +48,7 @@ export function RiquadroAggiusta({ diary, date }: { diary: DiaryDay | undefined;
           Aggiusta la giornata
         </button>
       </div>
-      {aperto && <FoglioAggiusta diary={diary} date={date} onClose={() => setAperto(false)} />}
+      {aperto && <FoglioAggiusta diary={diary} date={date} obiettivo={obiettivo} grassiMax={grassiMax} onClose={() => setAperto(false)} />}
     </>
   )
 }
@@ -95,7 +98,7 @@ function ScenaAggiusta({ a, extra, diary, totale }: { a: Aggiusta; extra: Aggius
   )
 }
 
-function FoglioAggiusta({ diary, date, onClose }: { diary: DiaryDay; date: string; onClose: () => void }) {
+function FoglioAggiusta({ diary, date, obiettivo, grassiMax, onClose }: { diary: DiaryDay; date: string; onClose: () => void } & Traguardo) {
   useBloccoScroll()
   useIndietro(onClose)
   const [conExtra, setConExtra] = useState(true)
@@ -103,11 +106,12 @@ function FoglioAggiusta({ diary, date, onClose }: { diary: DiaryDay; date: strin
   // Il grasso del pasto in piu': di base il burro di mandorle o di arachidi; «cambia» apre la scelta.
   const [grassoId, setGrassoId] = useState<string | null>(null)
   const [scegli, setScegli] = useState(false)
+  const [grassoPreId, setGrassoPreId] = useState<string | null>(null)
   // La libreria serve a trovare isolate e burro anche se oggi non sono nel diario.
   const libreria = useLiveQuery(listFoods, [])
   // Due conti: col pasto in piu' (i grassi si dividono anche su di lui) e senza.
-  const conE = calcolaAggiusta(diary, { conExtra: true, libreria, grassoId })
-  const senza = calcolaAggiusta(diary, { conExtra: false, libreria })
+  const conE = calcolaAggiusta(diary, { conExtra: true, libreria, grassoId, grassoPreId, obiettivo, grassiMax })
+  const senza = calcolaAggiusta(diary, { conExtra: false, libreria, grassoPreId, obiettivo, grassiMax })
   const a = conExtra ? conE : senza
   if (!a || !conE || !senza) return null
   const ex = conE.extra
@@ -185,7 +189,9 @@ function FoglioAggiusta({ diary, date, onClose }: { diary: DiaryDay; date: strin
             const p = a.pasti[b.i]
             const su = (k2: keyof Tre) => n0(p.dopo[k2]) !== n0(p.prima[k2])
             const m = (k2: keyof Tre, l: string) => <>{l} {su(k2) ? <b style={{ color: 'var(--gold)', fontWeight: 600 }}>{n0(p.dopo[k2])}</b> : n0(p.dopo[k2])}</>
-            const nota = p.ruolo === 'pre' ? 'Solo carbo veloci e proteine in polvere: niente grassi né fibre prima di allenarti.'
+            const grassoNelPre = p.righe.find((r) => r.aggiunta && r.gDopo > 0)
+            const nota = grassoNelPre ? `${n0(grassoNelPre.gDopo)} g di ${grassoNelPre.nome.toLowerCase()}: il pasto resta a ${n0(p.dopo.fat)} g di grassi. Negli altri pasti non ci stavano.`
+              : p.ruolo === 'pre' ? (p.dopo.fat >= 5 ? 'Carbo veloci e proteine in polvere: i grassi restano quelli che ci sono già.' : 'Solo carbo veloci e proteine in polvere: niente grassi né fibre prima di allenarti.')
               : p.ruolo === 'post' && su('carbs') ? 'Carbo in più prima nel peri-workout, la parte grossa qui: dopo l\'allenamento se ne gestiscono di più.'
                 + (p.dopo.fat - p.prima.fat >= 2 ? ' Anche un po\' di grassi, che negli altri pasti non ci stavano.' : '')
               : null
@@ -198,11 +204,21 @@ function FoglioAggiusta({ diary, date, onClose }: { diary: DiaryDay; date: strin
                 <div style={{ display: 'grid', gap: 2, marginTop: 5 }}>
                   {p.righe.filter((r) => !/^sale(\s|$)/i.test(r.nome.trim())).map((r) => {
                     const cambia = r.gDopo !== r.gPrima
+                    // Il grasso del Pre: un tocco lo scambia fra burro di mandorle e mandorle.
+                    const altro = r.aggiunta && r.gDopo > 0 ? a.grassoPre?.opzioni.find((o) => o.id !== r.foodId) : undefined
                     return (
-                      <div key={r.logId} className="row spread" style={{ fontSize: 12.5, color: cambia ? 'var(--text)' : '#c9c4b9' }}>
-                        <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.nome}</span>
+                      <div key={r.logId || r.foodId} className="row spread" style={{ fontSize: 12.5, gap: 8, color: cambia ? 'var(--text)' : '#c9c4b9' }}>
+                        <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {r.nome}
+                          {altro && (
+                            <button onClick={() => setGrassoPreId(altro.id)}
+                              style={{ marginLeft: 8, background: 'none', border: 0, padding: 0, color: 'var(--gold)', fontSize: 12, textDecoration: 'underline' }}>
+                              usa {altro.nome.toLowerCase()}
+                            </button>
+                          )}
+                        </span>
                         <span style={{ color: cambia ? 'var(--gold)' : 'var(--muted)', flex: 'none' }}>
-                          {cambia && <s style={{ color: 'var(--faint)', marginRight: 4, fontFamily: 'var(--f-numeri)', fontSize: 14 }}>{r.gPrima}</s>}
+                          {cambia && r.gPrima > 0 && <s style={{ color: 'var(--faint)', marginRight: 4, fontFamily: 'var(--f-numeri)', fontSize: 14 }}>{r.gPrima}</s>}
                           {g(r.gDopo)}
                         </span>
                       </div>
@@ -279,8 +295,13 @@ function FoglioAggiusta({ diary, date, onClose }: { diary: DiaryDay; date: strin
             {(['', 'C', 'P', 'G'] as const).map((t) => <span key={t} className="eyebrow" style={{ textAlign: t ? 'right' : undefined }}>{t}</span>)}
             <span className="eyebrow">Giornata</span>
             {(['carbs', 'protein', 'fat'] as const).map((k2) => <span key={k2} style={{ fontFamily: 'var(--f-numeri)', fontSize: 15, textAlign: 'right' }}>{n0(totale[k2])}</span>)}
-            <span className="eyebrow">Piano</span>
+            <span className="eyebrow">{a.daObiettivo ? 'Obiettivo' : 'Piano'}</span>
             {(['carbs', 'protein', 'fat'] as const).map((k2) => <span key={k2} style={{ fontFamily: 'var(--f-numeri)', fontSize: 15, textAlign: 'right', color: 'var(--muted)' }}>{n0(a.piano[k2])}</span>)}
+            {a.grassiFissi && (
+              <span style={{ gridColumn: '1 / -1', borderTop: '1px solid var(--line)', marginTop: 3, paddingTop: 6, fontSize: 12.5, color: 'var(--text)' }}>
+                Senza {elenco(a.saltati.length > 1 ? nomi : ['due pasti'])} i grassi si fermano a <b style={{ color: 'var(--gold)' }}>{n0(a.grassiFissi.a)}</b>, come nella ON: gli altri {n0(a.grassiFissi.da - a.grassiFissi.a)} g diventano {n0(a.grassiFissi.carbo)} g di carbo.
+              </span>
+            )}
             {nonCiSta.length > 0 && (
               <span style={{ gridColumn: '1 / -1', borderTop: '1px solid var(--line)', marginTop: 3, paddingTop: 6, fontSize: 12.5, color: 'var(--text)' }}>
                 Restano fuori <b style={{ color: 'var(--gold)' }}>{nonCiSta.join(' · ')}</b>: nei pasti che restano non ci stanno.

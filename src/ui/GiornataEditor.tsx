@@ -21,6 +21,7 @@ import { pianoDi, giornataDelPiano, rigaDelCoach, righeMancanti, macroDelPasto, 
 import { getUser } from '../db/repo'
 import { useBloccoScroll, useIndietro } from './useBloccoScroll'
 import type { DayTemplateItem, DayTemplateMeal, Food, Macros, Recipe } from '../db/schema'
+import { nomeVersione, quanteVersioni, righeVersione } from '../db/versioniPasto'
 import { conEp } from '../rs/fonte'
 import { Nome } from './SegnoPiano'
 
@@ -122,22 +123,29 @@ function TabellaPasto({ nome, tuo, rs }: { nome: string; tuo: Macros; rs: Macros
 }
 
 /** Il pannello di una riga: grammi, sostituzione, ritorno al coach, elimina. */
-function RigaSheet({ it, nome, suo, onGrammi, onSostituisci, onElimina, onClose }: {
+function RigaSheet({ it, nome, altro, suo, onGrammi, onSostituisci, onAlternativa, onElimina, onClose }: {
   it: DayTemplateItem; nome: string
+  /** Il nome dell'alternativa, se la riga ne ha una. */
+  altro?: string
   /** La voce del coach dietro questa riga, com'e' nel piano di adesso. */
   suo: RigaCoach | undefined
-  onGrammi: (g: number) => void; onSostituisci: () => void; onElimina: () => void; onClose: () => void
+  onGrammi: (g: number, gAltro?: number) => void; onSostituisci: () => void
+  /** Sceglie l'alternativa, o la toglie. */
+  onAlternativa: (togli?: boolean) => void
+  onElimina: () => void; onClose: () => void
 }) {
   useBloccoScroll()
   useIndietro(onClose)
   const [g, setG] = useState(String(it.grams))
+  const [gAltro, setGAltro] = useState(String(it.alternativa?.grams ?? ''))
   const originale = it.rsOriginale
   const tolta = originale != null && suo == null
   const cambiata = suo != null && (suo.alimento !== nome || suo.g !== it.grams)
 
   function salva() {
     const n = Number(g.replace(',', '.'))
-    if (Number.isFinite(n) && n > 0) onGrammi(Math.round(n))
+    const a = Number(gAltro.replace(',', '.'))
+    if (Number.isFinite(n) && n > 0) onGrammi(Math.round(n), it.alternativa && Number.isFinite(a) && a > 0 ? Math.round(a) : undefined)
     onClose()
   }
 
@@ -171,8 +179,20 @@ function RigaSheet({ it, nome, suo, onGrammi, onSostituisci, onElimina, onClose 
           </>
         )}
 
+        {/* L'alternativa: in Cibo la riga si scambia con un tocco, ognuna coi suoi grammi. */}
+        {it.alternativa && (
+          <div className="row" style={{ gap: 8, marginTop: 12, alignItems: 'center' }}>
+            <span style={{ flex: 1, minWidth: 0, fontSize: 13.5 }}>oppure {altro}</span>
+            <input inputMode="decimal" value={gAltro} onChange={(e) => setGAltro(e.target.value)} aria-label={`Grammi di ${altro}`}
+              style={{ width: 76, fontSize: 16, textAlign: 'center', padding: '6px 0', fontVariantNumeric: 'tabular-nums' }} />
+            <span className="muted small">g</span>
+            <button className="ghost" style={{ width: 34, height: 34, padding: 0 }} onClick={() => onAlternativa(true)} aria-label="Togli l'alternativa">✕</button>
+          </div>
+        )}
+
         <div className="row" style={{ gap: 6, marginTop: 10 }}>
           <button className="chip" style={{ flex: 1 }} onClick={onSostituisci}>⇄ Sostituisci</button>
+          {!it.recipeId && !it.alternativa && <button className="chip" style={{ flex: 1 }} onClick={() => onAlternativa()}>＋ Alternativa</button>}
           {/* Torna ai grammi che chiede ADESSO, non a quelli di quando hai importato. */}
           {cambiata && <button className="chip" style={{ flex: 1 }} onClick={() => { onClose(); onGrammi(suo!.g) }}>↺ Come {conEp() ? 'nel piano' : 'il coach'}</button>}
         </div>
@@ -244,7 +264,10 @@ export function GiornataEditor({ templateId, onClose }: { templateId: string; on
   // una giornata mezza corretta sarebbe peggio di non poterla correggere.
   const [bozza, setBozza] = useState<DayTemplateMeal[] | null>(null)
   const [apri, setApri] = useState<{ m: number; i: number } | null>(null)
-  const [scegli, setScegli] = useState<{ m: number; i: number | null } | null>(null)
+  const [scegli, setScegli] = useState<{ m: number; i: number | null; alternativa?: boolean } | null>(null)
+  // Quale versione di ogni pasto stai guardando: tutto quello che si tocca qui sotto vale per lei.
+  const [vista, setVista] = useState<Record<number, number>>({})
+  const vDi = (mi: number) => vista[mi] ?? 0
   const [ricetta, setRicetta] = useState<{ r: Recipe; dove: { m: number; i: number | null } } | null>(null)
   const [salvato, setSalvato] = useState(false)
   const [nota, setNota] = useState<string | null>(null)
@@ -255,7 +278,10 @@ export function GiornataEditor({ templateId, onClose }: { templateId: string; on
   // lo stesso della riga nella bozza, e una correzione non finisce sul pasto sbagliato.
   const copiaOrdinata = (meals: DayTemplateMeal[]) => [...meals]
     .sort((a, b) => a.order - b.order)
-    .map((m) => ({ ...m, items: m.items.map((it) => ({ ...it })) }))
+    .map((m) => ({
+      ...m, items: m.items.map((it) => ({ ...it })),
+      ...(m.versioni ? { versioni: m.versioni.map((v) => ({ ...v, items: v.items.map((it) => ({ ...it })) })) } : {}),
+    }))
 
   useEffect(() => {
     if (modello && bozza == null) setBozza(copiaOrdinata(modello.meals))
@@ -281,21 +307,57 @@ export function GiornataEditor({ templateId, onClose }: { templateId: string; on
   const totale = pasti.reduce((a, m) => m.items.reduce((x, it) => somma(x, macroDi(it, cibi)), a), VUOTO)
   const sporco = JSON.stringify(bozza) !== JSON.stringify(copiaOrdinata(modello.meals))
 
+  /** Riscrive le righe di un pasto, nella versione che stai guardando. */
+  function righe(mi: number, fai: (items: DayTemplateItem[]) => DayTemplateItem[]) {
+    const v = vDi(mi)
+    setBozza((b) => b?.map((m, i) => {
+      if (i !== mi) return m
+      if (v === 0) return { ...m, items: fai(m.items) }
+      return { ...m, versioni: m.versioni?.map((x, k) => (k === v - 1 ? { ...x, items: fai(x.items) } : x)) }
+    }) ?? b)
+  }
+
   /** Cambia una riga sul posto, tenendo la fotografia dei macro aggiornata. */
   function tocca(mi: number, ii: number, patch: Partial<DayTemplateItem>) {
-    setBozza((b) => {
-      if (!b) return b
-      const copia = b.map((m) => ({ ...m, items: m.items.map((it) => ({ ...it })) }))
-      const it = { ...copia[mi].items[ii], ...patch }
+    righe(mi, (items) => items.map((x, k) => {
+      if (k !== ii) return x
+      const it = { ...x, ...patch }
+      if ('alternativa' in patch && !patch.alternativa) delete it.alternativa
       const f = cibi.get(it.foodId)
       if (f && !it.recipeId) { it.macrosSnapshot = macrosFor(f.per100, it.grams); it.nameSnapshot = f.name }
-      copia[mi].items[ii] = it
-      return copia
-    })
+      return it
+    }))
   }
 
   function elimina(mi: number, ii: number) {
-    setBozza((b) => b?.map((m, i) => (i === mi ? { ...m, items: m.items.filter((_, x) => x !== ii) } : m)) ?? b)
+    righe(mi, (items) => items.filter((_, x) => x !== ii))
+  }
+
+  /** Una versione nuova parte da quella che stai guardando: si cambia solo quello che serve. */
+  function aggiungiVersione(mi: number) {
+    const m = bozza![mi]
+    const nuova = { items: righeVersione(m, vDi(mi)).map(({ rsOriginale: _r, ...it }) => ({ ...it })) }
+    setBozza((b) => b?.map((x, i) => (i === mi ? { ...x, versioni: [...(x.versioni ?? []), nuova] } : x)) ?? b)
+    setVista((s) => ({ ...s, [mi]: quanteVersioni(m) }))
+  }
+
+  /** Toglie la versione che stai guardando. La prima non si toglie. */
+  function togliVersione(mi: number) {
+    const v = vDi(mi)
+    if (!v) return
+    setBozza((b) => b?.map((x, i) => {
+      if (i !== mi) return x
+      const { versioni, ...resto } = x
+      const altre = versioni?.filter((_, k) => k !== v - 1) ?? []
+      return altre.length ? { ...resto, versioni: altre } : resto
+    }) ?? b)
+    setVista((s) => ({ ...s, [mi]: v - 1 }))
+  }
+
+  function chiamaVersione(mi: number, nome: string) {
+    const v = vDi(mi)
+    setBozza((b) => b?.map((x, i) => (i !== mi ? x : v === 0 ? { ...x, nomeVersione: nome }
+      : { ...x, versioni: x.versioni?.map((y, k) => (k === v - 1 ? { ...y, nome } : y)) })) ?? b)
   }
 
   /**
@@ -308,7 +370,7 @@ export function GiornataEditor({ templateId, onClose }: { templateId: string; on
     if (!appunti) return
     const p = await pastoComeItems(appunti.mealId)
     if (!p?.items.length) { setNota(`«${appunti.name}» non c'è più, o è vuoto.`); return }
-    setBozza((b) => b?.map((m, i) => (i === mi ? { ...m, items: [...m.items, ...p.items] } : m)) ?? b)
+    righe(mi, (items) => [...items, ...p.items])
     setNota(`${p.items.length} righe da «${p.nome}». Salva per tenerle.`)
   }
 
@@ -329,23 +391,21 @@ export function GiornataEditor({ templateId, onClose }: { templateId: string; on
    * quella voce non c'era.
    */
   function sostituisciConRiga(mi: number, ii: number, item: DayTemplateItem) {
-    setBozza((b) => {
-      if (!b) return b
-      const copia = b.map((m) => ({ ...m, items: m.items.map((it) => ({ ...it })) }))
-      const vecchia = copia[mi].items[ii]
-      copia[mi].items[ii] = { ...item, ...(vecchia.rsOriginale ? { rsOriginale: vecchia.rsOriginale } : {}) }
-      return copia
-    })
+    righe(mi, (items) => items.map((vecchia, k) => (k === ii ? { ...item, ...(vecchia.rsOriginale ? { rsOriginale: vecchia.rsOriginale } : {}) } : vecchia)))
   }
 
   function metti(f: Food) {
     const dove = scegli
     setScegli(null)
     if (!dove) return
+    if (dove.i != null && dove.alternativa) {
+      // Stessi grammi della riga: da li' li correggi.
+      tocca(dove.m, dove.i, { alternativa: { foodId: f.id, grams: righeVersione(pasti[dove.m], vDi(dove.m))[dove.i].grams } })
+      setApri({ m: dove.m, i: dove.i })
+      return
+    }
     if (dove.i != null) { tocca(dove.m, dove.i, { foodId: f.id, nameSnapshot: f.name }); return }
-    setBozza((b) => b?.map((m, i) => (i === dove.m
-      ? { ...m, items: [...m.items, { foodId: f.id, grams: 100, nameSnapshot: f.name, macrosSnapshot: macrosFor(f.per100, 100) }] }
-      : m)) ?? b)
+    righe(dove.m, (items) => [...items, { foodId: f.id, grams: 100, nameSnapshot: f.name, macrosSnapshot: macrosFor(f.per100, 100) }])
   }
 
   async function salva() {
@@ -354,7 +414,7 @@ export function GiornataEditor({ templateId, onClose }: { templateId: string; on
     setTimeout(() => setSalvato(false), 2500)
   }
 
-  const aperta = apri ? pasti[apri.m]?.items[apri.i] : null
+  const aperta = apri && pasti[apri.m] ? righeVersione(pasti[apri.m], vDi(apri.m))[apri.i] : null
 
   return (
     <div className="col">
@@ -369,8 +429,10 @@ export function GiornataEditor({ templateId, onClose }: { templateId: string; on
       </p>
 
       {pasti.map((m, mi) => {
-        const tot = m.items.reduce((a, it) => somma(a, macroDi(it, cibi)), VUOTO)
-        const rs = macroDelPasto(g, m.name)
+        const v = vDi(mi), quante = quanteVersioni(m), items = righeVersione(m, v)
+        const tot = items.reduce((a, it) => somma(a, macroDi(it, cibi)), VUOTO)
+        // Le versioni dopo la prima sono tue: il confronto riga per riga col piano vale per la prima.
+        const rs = v === 0 ? macroDelPasto(g, m.name) : undefined
         return (
           <div className="card" key={`${m.name}-${m.order}`} style={{ padding: '10px 12px' }}>
             {rs ? (
@@ -382,9 +444,27 @@ export function GiornataEditor({ templateId, onClose }: { templateId: string; on
               </div>
             )}
 
-            {m.items.map((it, ii) => {
+            {quante > 1 && (
+              <div className="row" style={{ gap: 8, alignItems: 'center', margin: '6px 0 8px' }}>
+                {quante > 1 && (
+                  <span className="versioni-pasto" role="group" aria-label={`Versione di ${m.name}`}>
+                    {Array.from({ length: quante }, (_, k) => (
+                      <button key={k} aria-pressed={k === v} onClick={() => setVista((s) => ({ ...s, [mi]: k }))}>{k + 1}</button>
+                    ))}
+                  </span>
+                )}
+                {quante > 1 && (
+                  <input value={(v === 0 ? m.nomeVersione : m.versioni?.[v - 1]?.nome) ?? ''} placeholder={nomeVersione({ ...m, nomeVersione: undefined, versioni: m.versioni?.map((x) => ({ items: x.items })) }, v)}
+                    onChange={(e) => chiamaVersione(mi, e.target.value)} aria-label="Nome della versione"
+                    style={{ flex: 1, minWidth: 0, padding: '6px 9px', fontSize: 13 }} />
+                )}
+                {v > 0 && <button className="ghost" style={{ width: 34, height: 32, padding: 0, color: '#e57373', flex: 'none' }} aria-label="Togli questa versione" onClick={() => togliVersione(mi)}>🗑</button>}
+              </div>
+            )}
+
+            {items.map((it, ii) => {
               const nome = nomeDi(it, cibi)
-              const orig = it.rsOriginale
+              const orig = v === 0 ? it.rsOriginale : undefined
               // Cosa chiede il coach qui adesso: se ha cambiato i grammi, la nota
               // cambia con lui senza reimportare niente.
               const suo = orig ? rigaDelCoach(g, m.name, orig.nome) : undefined
@@ -406,6 +486,7 @@ export function GiornataEditor({ templateId, onClose }: { templateId: string; on
                         : `${it.grams} g`}
                       {cambiata && suo ? ` · ${conEp() ? 'piano' : 'coach'}: ${suo.alimento} ${suo.g} g` : ''}
                       {tolta ? conEp() ? ' · nel piano non c\'è più' : ' · il coach l\'ha tolta' : ''}
+                      {it.alternativa ? ` · o ${cibi.get(it.alternativa.foodId)?.name ?? '?'} ${it.alternativa.grams} g` : ''}
                     </span>
                   </span>
                   <Macro m={macroDi(it, cibi)} />
@@ -416,6 +497,7 @@ export function GiornataEditor({ templateId, onClose }: { templateId: string; on
             {/* Quello che lui ha qui e tu no: righe aggiunte dopo, o che hai
                 tolto. Si dice e basta — cosa farne lo decidi tu. */}
             {(() => {
+              if (v > 0) return null
               const nomiTuoi = m.items.flatMap((it) => [it.rsOriginale?.nome ?? '', nomeDi(it, cibi)])
               const mancanti = righeMancanti(g, m.name, nomiTuoi)
               if (!mancanti.length) return null
@@ -431,6 +513,7 @@ export function GiornataEditor({ templateId, onClose }: { templateId: string; on
 
             <div className="row" style={{ gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
               <button className="chip" onClick={() => setScegli({ m: mi, i: null })}>＋ Aggiungi alimento</button>
+              {!modello.conservata && <button className="chip" onClick={() => aggiungiVersione(mi)}>＋ Versione {quante + 1}</button>}
               {/* Il pasto che hai gia' sistemato in Cibo entra qui dentro com'e':
                   le sostituzioni le hai gia' fatte una volta. */}
               {appunti && (
@@ -502,8 +585,13 @@ export function GiornataEditor({ templateId, onClose }: { templateId: string; on
         <RigaSheet
           it={aperta}
           nome={nomeDi(aperta, cibi)}
-          suo={aperta.rsOriginale ? rigaDelCoach(g, pasti[apri.m].name, aperta.rsOriginale.nome) : undefined}
-          onGrammi={(gr) => tocca(apri.m, apri.i, { grams: gr })}
+          altro={aperta.alternativa ? cibi.get(aperta.alternativa.foodId)?.name ?? '?' : undefined}
+          suo={aperta.rsOriginale && vDi(apri.m) === 0 ? rigaDelCoach(g, pasti[apri.m].name, aperta.rsOriginale.nome) : undefined}
+          onGrammi={(gr, altro) => tocca(apri.m, apri.i, { grams: gr, ...(altro && aperta.alternativa ? { alternativa: { ...aperta.alternativa, grams: altro } } : {}) })}
+          onAlternativa={(togli) => {
+            if (togli) tocca(apri.m, apri.i, { alternativa: undefined })
+            else { setScegli({ m: apri.m, i: apri.i, alternativa: true }); setApri(null) }
+          }}
           onSostituisci={() => { setScegli({ m: apri.m, i: apri.i }); setApri(null) }}
           onElimina={() => elimina(apri.m, apri.i)}
           onClose={() => setApri(null)}
@@ -525,7 +613,7 @@ export function GiornataEditor({ templateId, onClose }: { templateId: string; on
             const dove = ricetta.dove
             setRicetta(null)
             if (dove.i != null) sostituisciConRiga(dove.m, dove.i, item)
-            else setBozza((b) => b?.map((m, i) => (i === dove.m ? { ...m, items: [...m.items, item] } : m)) ?? b)
+            else righe(dove.m, (items) => [...items, item])
           }} />
       )}
     </div>

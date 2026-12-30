@@ -7,7 +7,7 @@
 import { db, nowISO } from './db'
 import { LOCAL_USER_ID } from './seed'
 import { todayLocal } from '../util/date'
-import type { DayType, VersioneTarget } from './schema'
+import type { DayType, NutritionContext, VersioneTarget } from './schema'
 
 type Targets = DayType['targets']
 
@@ -21,6 +21,22 @@ export function targetsAl(tipo: DayType, data: string): Targets {
   let scelti = v[0].targets
   for (const x of v) if (x.dal <= data) scelti = x.targets
   return scelti
+}
+
+/** Gli obiettivi di una giornata del diario: quelli aggiustati quel giorno, se ci sono, se no quelli del piano. */
+export function targetsDelGiorno(tipo: DayType, giorno: NutritionContext | undefined, data: string): Targets {
+  const a = giorno?.obiettivoAggiustato
+  return a && a.tipo === tipo.key && giorno?.dayType === tipo.key ? a.targets : targetsAl(tipo, data)
+}
+
+/**
+ * Dove deve arrivare «Aggiusta la giornata»: l'obiettivo del piano per quel
+ * giorno e, col tuo piano, i grassi della ON (vedi rs/aggiusta.ts).
+ */
+export function traguardoDi(tipi: DayType[], chiave: string | null | undefined, data: string, ep: boolean): { obiettivo: Targets | null; grassiMax: number | null } {
+  const tipo = tipi.find((t) => t.key === chiave)
+  const on = tipo && ep && /^rs_/.test(tipo.key) ? tipi.find((t) => t.key === 'rs_low_on') : undefined
+  return { obiettivo: tipo ? targetsAl(tipo, data) : null, grassiMax: on ? targetsAl(on, data).fat : null }
 }
 
 /**

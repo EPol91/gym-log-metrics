@@ -22,7 +22,7 @@ const DEFAULT_MEALS = ['Colazione', 'Pranzo', 'Cena', 'Spuntini']
  * grammi il piano in uso. Se la sua voce non c'e' piu' nel piano resta scritto
  * quello che c'era: una riga nata dal suo piano non diventa roba tua.
  */
-function prescrizione(it: DayTemplateItem, nomePasto: string, g?: GiornataPianoRs): { nome: string; g: number } {
+export function prescrizione(it: DayTemplateItem, nomePasto: string, g?: GiornataPianoRs): { nome: string; g: number } {
   const suo = it.rsOriginale ? rigaDelCoach(g, nomePasto, it.rsOriginale.nome) : undefined
   if (suo) return { nome: suo.alimento, g: suo.g }
   return it.rsOriginale ?? { nome: it.nameSnapshot ?? '', g: it.grams }
@@ -220,6 +220,7 @@ export async function duplicateMeal(id: string, toDate?: string): Promise<string
 function copyOf(l: FoodLog) {
   return {
     foodId: l.foodId, grams: l.grams,
+    ...(l.alternativa ? { alternativa: { ...l.alternativa } } : {}),
     ...(l.recipeId ? {
       recipeId: l.recipeId, nameSnapshot: l.nameSnapshot, macrosSnapshot: l.macrosSnapshot,
       ...(l.portions != null ? { portions: l.portions } : {}),
@@ -742,6 +743,7 @@ export async function applyDayTemplate(
       // Il confronto col piano guarda quello che prescrive LUI: `rsOriginale`
       // dice quale sua voce e', il piano in uso dice con quanti grammi.
       ...(dalCoach ? { rsPlanned: prescrizione(it, m.name, suaGiornata) } : {}),
+      ...(it.alternativa ? { alternativa: { ...it.alternativa } } : {}),
     }))
     if (righe.length) await db.foodLogs.bulkAdd(righe)
     creati.push(...righe.map((r) => r.id))

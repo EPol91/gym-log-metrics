@@ -9,7 +9,7 @@ import { exportAll, type BackupFile } from './backup'
 import { WORKER, deviceId } from './whoop'
 import { db } from './db'
 import { LOCAL_USER_ID } from './seed'
-import { targetsAl } from './targetStorico'
+import { targetsDelGiorno } from './targetStorico'
 import { tagAuto, autoAttivi } from './noteCorpo'
 import { PASSI_AL_MINUTO } from '../rs/passiEquivalenti'
 import type { CardioType, LivelloFastidio } from './schema'
@@ -131,7 +131,7 @@ export async function riepilogoGiorni(): Promise<GiornoRiepilogo[]> {
     x.tipo = t.name.replace(/^[^\p{L}\p{N}]+/u, '').trim()
     // Con EP sul telefono c'e' un HIGH solo: a giornata finita, senza seduta, era di riposo.
     if (t.key === 'rs_high_on' && n.date < oggi && !conSeduta.has(n.date) && fonteAl(utente, n.date) === 'EP') x.tipo = 'HIGH OFF'
-    const v = targetsAl(t, n.date)
+    const v = targetsDelGiorno(t, n, n.date)
     x.target = { kcal: v.kcal, C: v.carbs, P: v.protein, G: v.fat }
   }
 

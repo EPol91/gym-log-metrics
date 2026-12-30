@@ -2,8 +2,9 @@
 // approvato (macro delle quattro giornate, ciclizzazione, schede).
 //
 // Il telefono legge e propone; cambia qualcosa solo quando tocchi «Applica»,
-// e mai prima della data da cui il piano vale. Non si toccano mai il diario,
-// i pasti delle tue giornate e le sedute gia' fatte.
+// e mai prima della data da cui il piano vale. Non si toccano mai il diario e le
+// sedute gia' fatte; i pasti delle giornate tipo cambiano solo se nel Cockpit li
+// hai scritti (vedi pastiPiano.ts).
 //
 // Le schede si riconoscono dal loro id: una scheda che c'era resta la stessa,
 // con la sua storia; una nuova si aggiunge; quelle che il piano nuovo non ha
@@ -21,6 +22,7 @@ import { todayLocal } from '../util/date'
 import { conNumeri, fonteDi, schedaInPiano, pezziScheda, type Fonte } from './fonte'
 import { conVersione } from '../db/targetStorico'
 import { pianoDi, applicaPiano, confrontaPiano, type ConfrontoGiornata } from './piano'
+import { pastiBuoni, riferimentoDi, cambiPasti, scriviPasti, rimettiPastiRs, type CambioPasto, type PastiPiano } from './pastiPiano'
 import { cicloValido } from './ciclo'
 import { settimaneBuone, programmaBuono, noteCambiate } from './settimane'
 import { NOME_CARDIO } from './passiEquivalenti'
@@ -47,7 +49,7 @@ export interface PianoArrivato {
   dal: string
   at: string
   nota?: string
-  dieta?: { giornate: { key: string; targets: Totali }[]; ciclo: string; passi?: number; cardio?: { tipo: string; volte: number; minuti: number } }
+  dieta?: { giornate: { key: string; targets: Totali }[]; ciclo: string; passi?: number; cardio?: { tipo: string; volte: number; minuti: number }; pasti?: PastiPiano }
   schede?: { nome: string; giorni: number; lista: SchedaPiano[]; settimane?: SettimanePiano }
 }
 
@@ -70,6 +72,7 @@ export function foglioBuono(p: Partial<PianoArrivato> | null): p is PianoArrivat
   if (p.fonte === 'RS') return true
   const g = p.dieta?.giornate, l = p.schede?.lista, w = p.schede?.settimane
   if (w && !settimaneBuone(w)) return false
+  if (p.dieta?.pasti && !pastiBuoni(p.dieta.pasti, CHIAVI)) return false
   return Array.isArray(g) && CHIAVI.every((k) => g.some((x) => x.key === k && ['kcal', 'carbs', 'protein', 'fat'].every((m) => Number(x.targets?.[m as keyof Totali]) > 0)))
     && Array.isArray(l) && l.length > 0 && new Set(l.map((s) => s.uid)).size === l.length && new Set(l.map((s) => s.codice)).size === l.length
     && l.every((s) => !!s.uid && /^D\d+$/.test(s.codice) && !!s.nome?.trim() && Array.isArray(s.righe) && s.righe.length > 0 && s.righe.every((r) => !!r.nome?.trim())
@@ -84,7 +87,10 @@ export function pianoArrivato(): PianoArrivato | null {
 /** Quello ancora da applicare. Un «torna a RS» quando si e' gia' con RS non dice niente. */
 export function daApplicare(u: User | null | undefined, p = pianoArrivato()): PianoArrivato | null {
   if (!p) return null
-  if (p.n <= (u?.pianoFonte?.n ?? 0)) return null
+  const f = u?.pianoFonte
+  // Applicato con una versione dell'app che i pasti non li conosceva: restano da applicare quelli.
+  const soloPasti = p.fonte === 'EP' && f?.fonte === 'EP' && p.n === f.n && !!p.dieta?.pasti && f.pasti !== p.n
+  if (p.n <= (f?.n ?? 0) && !soloPasti) return null
   if (p.fonte === 'RS' && fonteDi(u) === 'RS') return null
   return p
 }
@@ -171,6 +177,9 @@ export interface Anteprima {
   /** Si puo' applicare solo dal giorno da cui vale. */
   pronto: boolean
   dieta: ConfrontoGiornata[]
+  /** I pasti delle giornate tipo che cambiano, e gli alimenti che sul telefono non ci sono ancora. */
+  pasti: CambioPasto[]
+  alimentiNuovi: string[]
   ciclo: { prima: string; dopo: string } | null
   schede: CambioScheda[]
   /** Il nome del ciclo e i giorni di un giro. */
@@ -188,10 +197,10 @@ function contenuto(p: PianoArrivato, u?: User | null): { giornate: GiornataPiano
     const t = u?.pianoRsTenuto
     return { giornate: t?.piano?.giornate ?? [], ...(t?.ciclo ? { ciclo: t.ciclo } : {}), lista: t?.schede ?? [] }
   }
-  // Dal Cockpit arrivano i macro: i pasti di riferimento restano quelli in uso.
+  // Dal Cockpit arrivano i macro; i pasti di riferimento restano quelli in uso, se non li hai scritti.
   const giornate = pianoDi(u).flatMap((g) => {
     const x = p.dieta!.giornate.find((y) => y.key === g.key)
-    return x ? [{ ...g, targets: { ...x.targets } }] : []
+    return x ? [{ ...g, targets: { ...x.targets }, ...(p.dieta!.pasti ? { pasti: riferimentoDi(p.dieta!.pasti, g) } : {}) }] : []
   })
   return { giornate, ciclo: p.dieta!.ciclo, lista: p.schede!.lista }
 }
@@ -226,10 +235,14 @@ export async function anteprimaPiano(p: PianoArrivato): Promise<Anteprima> {
   const vecchie = new Map(adesso.map((s) => [s.uid, s])), nuove = new Set(c.lista.map((s) => s.uid))
   const mov = movimentoDi(p), passiOra = (await getHabit(STEPS))?.target, passiDopo = mov?.passi ?? (p.fonte === 'RS' ? u?.pianoRsTenuto?.passi : undefined)
   const cicloOra = cicloValido(u?.rsCiclo), cicloNuovo = c.ciclo ? cicloValido(c.ciclo) : cicloOra
+  const tuoi = p.fonte === 'EP' && p.dieta?.pasti ? await cambiPasti(p.dieta.pasti, c.giornate) : { pasti: [], nuovi: [] }
+  const stessi = (g: ConfrontoGiornata) => (['kcal', 'carbs', 'protein', 'fat'] as const).every((k) => g.prima[k] === g.dopo[k])
   return {
     piano: p,
     pronto: todayLocal() >= p.dal,
-    dieta: (await confrontaPiano(c.giornate)).filter((g) => g.cambiata),
+    // Coi pasti scritti da te qui restano i macro: gli alimenti stanno in `pasti`, a confronto coi tuoi di adesso.
+    dieta: (await confrontaPiano(c.giornate)).filter((g) => (p.dieta?.pasti ? !stessi(g) : g.cambiata)),
+    pasti: tuoi.pasti, alimentiNuovi: tuoi.nuovi,
     ciclo: cicloOra === cicloNuovo ? null : { prima: cicloOra, dopo: cicloNuovo },
     schede: [
       ...c.lista.map((s): CambioScheda => {
@@ -373,6 +386,9 @@ export async function applicaPianoArrivato(p: PianoArrivato): Promise<void> {
 
     const cambia = (await confrontaPiano(c.giornate)).some((g) => g.cambiata)
     if (cambia) await applicaPiano(c.giornate, p.fonte === 'RS' ? u?.pianoRsTenuto?.piano?.pubblicato : null, oggi)
+    const pasti = p.fonte === 'EP' ? p.dieta?.pasti : undefined
+    if (pasti) await scriviPasti(pasti, c.giornate, p.n, ts)
+    if (p.fonte === 'RS') await rimettiPastiRs(c.giornate, ts)
     const { altroCiclo, foto } = await scriviSchede(c.lista, ts, p.fonte === 'RS' ? u?.pianoRsTenuto?.sciolte : [])
 
     // L'obiettivo passi segue il piano; tornando a RS torna quello di prima.
@@ -388,6 +404,7 @@ export async function applicaPianoArrivato(p: PianoArrivato): Promise<void> {
 
     const passo = { fonte: p.fonte, n: p.n, dal: oggi, ...(p.schede?.nome ? { ciclo: p.schede.nome } : {}), ...(p.nota ? { nota: p.nota } : {}) }
     const cicloDal = altroCiclo ? oggi : u?.pianoFonte?.cicloDal
+    const storia = u?.pianoFonte?.storia ?? []
     await db.users.update(U, {
       ...(c.ciclo ? { rsCiclo: cicloValido(c.ciclo) } : {}),
       ...ciclo,
@@ -399,7 +416,8 @@ export async function applicaPianoArrivato(p: PianoArrivato): Promise<void> {
         ...(p.schede ? { ciclo: p.schede.nome, giorni: p.schede.giorni, ...(p.schede.settimane ? { settimane: p.schede.settimane } : {}) } : {}),
         ...(cicloDal ? { cicloDal } : {}),
         ...(mov ? { movimento: mov } : {}),
-        storia: [...(u?.pianoFonte?.storia ?? []), passo],
+        ...(pasti ? { pasti: p.n } : {}),
+        storia: storia.some((x) => x.n === p.n && x.fonte === p.fonte) ? storia : [...storia, passo],
       },
       updatedAt: ts,
     })

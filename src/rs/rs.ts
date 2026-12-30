@@ -14,7 +14,7 @@ import { LOCAL_USER_ID } from '../db/seed'
 import { todayLocal } from '../util/date'
 import { computeDiary, saleDelDiario, saleDelPiano } from '../db/diet'
 import { getNutrition } from '../db/repo'
-import { targetsAl } from '../db/targetStorico'
+import { targetsDelGiorno } from '../db/targetStorico'
 import { getHabitValue, STEPS } from '../db/habits'
 import { nomeSorgente } from '../util/passi'
 import { whoopDay } from '../db/whoop'
@@ -173,7 +173,7 @@ async function calcolati(date: string): Promise<Partial<Record<RsCampo, string |
   } else if (haCibo && nutri?.dayType) {
     // Giornata tua: la precisione si misura comunque contro i tuoi obiettivi.
     const tipo = (await db.dayTypes.where('userId').equals(U).toArray()).find((d) => d.key === nutri.dayType)
-    if (tipo) out.precisione = num(precisione(t, targetsAl(tipo, date)))
+    if (tipo) out.precisione = num(precisione(t, targetsDelGiorno(tipo, nutri, date)))
   }
 
   // A RS va la camminata piu' i passi equivalenti del cardio: il suo target li

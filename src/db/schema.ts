@@ -522,6 +522,12 @@ export interface NutritionContext extends BaseRecord {
   water?: number
   salt?: number
   status?: NutritionStatus | null // null = deselezionato
+  /**
+   * L'obiettivo di quel giorno dopo «Aggiusta la giornata», quando con due pasti
+   * saltati i grassi si fermano a quelli della ON e il resto diventa carbo. Vale
+   * solo finche' la giornata scelta e' la stessa (`tipo`).
+   */
+  obiettivoAggiustato?: { tipo: string; targets: { kcal: number; protein: number; carbs: number; fat: number } }
 }
 
 // --- Dieta / macro -----------------------------------------------------------
@@ -603,12 +609,18 @@ export interface DayTemplateItem {
    * sostituzione il report direbbe che hai seguito il piano alla lettera.
    */
   rsOriginale?: { nome: string; g: number }
+  /** Al suo posto puo' andare questo, coi suoi grammi (merluzzo o petto di pollo): in Cibo si scambia con un tocco. */
+  alternativa?: { foodId: ID; grams: number }
 }
 
 export interface DayTemplateMeal {
   name: string
   order: number
   items: DayTemplateItem[]
+  /** Come si chiama la versione 1, quella di `items`, quando ce n'e' piu' di una. */
+  nomeVersione?: string
+  /** Lo stesso pasto in altri modi: versione 2, 3… In Cibo si scelgono coi numeri accanto al nome. */
+  versioni?: { nome?: string; items: DayTemplateItem[] }[]
 }
 
 export interface DayTemplate extends BaseRecord {
@@ -623,6 +635,8 @@ export interface DayTemplate extends BaseRecord {
   modificata?: boolean
   /** Copia di una giornata di RS, tenuta quando il piano e' passato a EP (vedi DayType). */
   conservata?: boolean
+  /** I pasti sono arrivati dal Cockpit con questo foglio (il suo numero): tornando a RS lasciano il posto ai suoi. */
+  dalFoglio?: number
 }
 
 export type MealKey = 'colazione' | 'pranzo' | 'cena' | 'spuntino'
@@ -646,6 +660,8 @@ export interface Meal extends BaseRecord {
   aggiustato?: boolean
   /** I macro e gli alimenti che il pasto aveva, tolti dall'aggiusta: un secondo aggiusta riparte dal piano esatto. */
   fuori?: { carbs: number; protein: number; fat: number; cibi: string[] }
+  /** Quale versione della giornata tipo stai mangiando (0 o niente = la prima). */
+  versione?: number
 }
 
 /** Una fascia oraria in cui di solito mangi: «Pranzo 12:30 → 13:30». */
@@ -714,6 +730,8 @@ export interface FoodLog extends BaseRecord {
    * (0 = riga del pasto in piu'). Conta come piano seguito, non come fuori piano.
    */
   aggiusta?: { daG: number }
+  /** Con cosa si puo' scambiare questa riga, e quanti grammi (vedi DayTemplateItem). */
+  alternativa?: { foodId: ID; grams: number }
 }
 
 /**
@@ -968,6 +986,8 @@ export interface PianoFonte {
   settimane?: SettimanePiano
   /** Passi al giorno (sola camminata) e cardio alla settimana, come li hai messi nel Cockpit. */
   movimento?: MovimentoPiano
+  /** L'ultimo foglio di cui hai applicato anche i pasti delle giornate tipo (rs/pastiPiano.ts). */
+  pasti?: number
   storia: { fonte: 'RS' | 'EP'; n: number; dal: ISODate; ciclo?: string; nota?: string }[]
 }
 

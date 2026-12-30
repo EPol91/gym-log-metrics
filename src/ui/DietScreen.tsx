@@ -10,7 +10,8 @@ import {
 } from '../db/diet'
 import { getNutrition, upsertNutrition, getUser, listMeasurements, getCurrentPhase } from '../db/repo'
 import { computeTargets } from '../scores/nutritionTargets'
-import { targetsAl } from '../db/targetStorico'
+import { targetsDelGiorno, traguardoDi } from '../db/targetStorico'
+import { versioniDel, cambiaVersione, scambiaAlternativa, mangiato, nomiCibi } from '../db/versioniPasto'
 import { pushUndo } from '../util/undo'
 import { saveMealAsRecipe } from '../db/recipes'
 import { DietTargets } from './DietTargets'
@@ -88,7 +89,7 @@ const HOLD_MS = 450
  * Riga alimento: tap per aprire la scheda, swipe a sinistra per eliminare,
  * pressione prolungata per sollevarla e spostarla dentro al pasto.
  */
-function EntryRow({ e, selectMode, selected, onToggle, onOpen, onDelete, onPress, lifted, offsetY, rs }: {
+function EntryRow({ e, selectMode, selected, onToggle, onOpen, onDelete, onPress, lifted, offsetY, rs, altra }: {
   e: DiaryEntry
   selectMode: boolean
   selected: boolean
@@ -98,6 +99,8 @@ function EntryRow({ e, selectMode, selected, onToggle, onOpen, onDelete, onPress
   onPress?: (ev: React.PointerEvent<HTMLDivElement>) => void
   lifted?: boolean
   offsetY?: number
+  /** Con cosa si scambia questa riga (merluzzo o petto di pollo). */
+  altra?: { nome: string; scambia: () => void }
   /** Modalita' coach: la spunta dice "mangiato davvero", ed e' l'unica cosa che va a lui. */
   rs?: { spuntata: boolean; dalPiano: boolean; sostituita: boolean; onSpunta: () => void }
 }) {
@@ -169,6 +172,10 @@ function EntryRow({ e, selectMode, selected, onToggle, onOpen, onDelete, onPress
           <span className="muted" style={{ fontSize: 11 }}>
             {e.food.brand ? `${e.food.brand} · ` : ''}{quantita}
           </span>
+          {altra?.nome && !selectMode && (
+            <button className="scambia-riga" onPointerDown={(ev) => ev.stopPropagation()}
+              onClick={(ev) => { ev.stopPropagation(); altra.scambia() }}>⇄ {altra.nome}</button>
+          )}
         </span>
         {/* Calorie e macro incolonnati a destra: i numeri stanno insieme, non sparsi. */}
         <span style={{ flex: 'none', textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
@@ -263,7 +270,13 @@ export function DietScreen() {
     })
     : null
   // Gli obiettivi di quel giorno, non quelli di oggi: il coach li cambia.
-  const delGiorno = activeType ? targetsAl(activeType, date) : null
+  const delGiorno = activeType ? targetsDelGiorno(activeType, nutri, date) : null
+  // «Aggiusta» punta all'obiettivo del piano; con due pasti saltati i grassi si fermano a quelli della ON.
+  const traguardo = traguardoDi(dayTypes, nutri?.dayType, date, conEp())
+  // I pasti in piu' versioni (la cena ON): i numeri stanno accanto al nome.
+  const versioni = useLiveQuery(() => versioniDel(date), [date, nutri?.dayType])
+  const idAltri = (diary?.meals ?? []).flatMap((m) => m.entries).flatMap((e) => (e.log.alternativa ? [e.log.alternativa.foodId] : [])).join('|')
+  const cibiNomi = useLiveQuery(() => nomiCibi(idAltri ? idAltri.split('|') : []), [idAltri])
   const t = delGiorno && delGiorno.kcal > 0 ? delGiorno : suggested
   const totals = diary?.totals ?? { kcal: 0, protein: 0, carbs: 0, fat: 0 }
   const righeDelGiorno = (diary?.meals ?? []).flatMap((m) => m.entries)
@@ -641,7 +654,7 @@ export function DietScreen() {
       )}
 
       {/* Pasto saltato con righe dentro: «Aggiusta la giornata» (rs/aggiusta.ts). */}
-      <RiquadroAggiusta diary={diary} date={date} />
+      <RiquadroAggiusta diary={diary} date={date} {...traguardo} />
 
       {/* Pasti — anche le card si prendono con una pressione prolungata. */}
       {inDragOrder(MEALS, diary?.meals ?? [], (m) => m.meal.id).map((m) => {
@@ -693,6 +706,18 @@ export function DietScreen() {
                 </span>
               )}
             </button>
+            {(versioni?.get(m.meal.name)?.nomi.length ?? 0) > 1 && m.entries.length > 0 && !m.meal.saltato && (
+              <span className="versioni-pasto" role="group" aria-label={`Versione di ${m.meal.name}`}>
+                {versioni!.get(m.meal.name)!.nomi.map((nome, v) => (
+                  <button key={v} aria-pressed={(m.meal.versione ?? 0) === v} aria-label={`${v + 1}: ${nome}`}
+                    disabled={mangiato(m.meal, m.entries.map((e) => e.log)) && (m.meal.versione ?? 0) !== v}
+                    onClick={async () => {
+                      const x = await cambiaVersione(m.meal.id, v)
+                      if (x) pushUndo(`${m.meal.name} ${v + 1} · ${x.nome}`, x.annulla)
+                    }}>{v + 1}</button>
+                ))}
+              </span>
+            )}
             {perPasto.has(m.meal.id) && <ContaPasto voci={perPasto.get(m.meal.id)!} />}
             <button className="ghost small" style={{ padding: '4px 10px', flex: 'none' }} onClick={() => setMenuMeal(menuMeal === m.meal.id ? null : m.meal.id)} aria-label="Menu del pasto">⋮</button>
           </div>
@@ -745,6 +770,13 @@ export function DietScreen() {
                 onToggle={() => setSelected((s) => { const n = new Set(s); n.has(e.log.id) ? n.delete(e.log.id) : n.add(e.log.id); return n })}
                 onOpen={() => { if (skipClick.current) { skipClick.current = false; return } setEditEntry(e) }}
                 onDelete={() => removeEntries([e.log.id])}
+                altra={e.log.alternativa && !mangiato(m.meal, m.entries.map((x) => x.log)) ? {
+                  nome: cibiNomi?.get(e.log.alternativa.foodId) ?? '',
+                  scambia: async () => {
+                    const x = await scambiaAlternativa(e.log.id)
+                    if (x) pushUndo(`${m.meal.name} · ${x.nome}`, x.annulla)
+                  },
+                } : undefined}
                 rs={statoRs?.attiva ? {
                   spuntata: !!e.log.rsDone,
                   dalPiano: !!e.log.rsPlanned,
