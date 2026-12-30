@@ -250,6 +250,26 @@ export async function startFromTemplate(templateId: string, readiness: Readiness
   return sessionId
 }
 
+/** Una scheda di solo cardio, senza esercizi: si va dritti alla maschera del cardio. */
+export const schedaSoloCardio = (t: WorkoutTemplate | undefined): boolean => !!t?.cardio && t.items.length === 0
+
+/** Seduta di solo cardio: nata da quella scheda e senza esercizi aggiunti. */
+export async function sedutaSoloCardio(sessionId: string): Promise<boolean> {
+  const [s, esercizi] = await Promise.all([db.sessions.get(sessionId), db.exerciseEntries.where({ sessionId }).count()])
+  if (!s?.srcTemplateId || esercizi > 0) return false
+  return schedaSoloCardio(await db.templates.get(s.srcTemplateId))
+}
+
+/** Cardio aperto e lasciato senza fare niente: la seduta vuota non resta nel diario ne' fra quelle da riprendere. */
+export async function togliSedutaVuota(sessionId: string): Promise<boolean> {
+  const [s, esercizi, cardio] = await Promise.all([
+    db.sessions.get(sessionId), db.exerciseEntries.where({ sessionId }).count(), db.cardio.where({ sessionId }).count(),
+  ])
+  if (!s || s.finishedAt || esercizi || cardio || s.notes?.trim()) return false
+  await deleteSession(sessionId)
+  return true
+}
+
 export async function deleteTemplate(id: string): Promise<Trash> {
   return snapshotAndDelete('templates', id)
 }

@@ -29,7 +29,7 @@ export interface AvvioCardio { startMs: number; base: number; corre: boolean }
 
 /** Timer cardio: intervalli (work/rest a round), countdown (durata target) o cronometro libero.
  *  onComplete riceve la durata in minuti. */
-export function CardioRunner({ mode, rounds = 8, workSec = 20, restSec = 10, targetSec = 1200, bpm, avgBpm, maxBpm, zone, pct, weightKg, age, sex, avvio, tempo, ridotto, posto, nome, icona, onApri, onRiduci, onPausa, onComplete, onCancel }: {
+export function CardioRunner({ mode, rounds = 8, workSec = 20, restSec = 10, targetSec = 1200, bpm, avgBpm, maxBpm, zone, pct, weightKg, age, sex, avvio, tempo, ridotto, posto, nome, icona, onApri, onRiduci, indietro = '‹ Seduta', onPausa, onComplete, onCancel }: {
   mode: Mode; rounds?: number; workSec?: number; restSec?: number; targetSec?: number
   bpm?: number | null; avgBpm?: number | null; maxBpm?: number | null; zone?: number; pct?: number
   weightKg?: number | null; age?: number; sex?: 'm' | 'f'
@@ -39,7 +39,7 @@ export function CardioRunner({ mode, rounds = 8, workSec = 20, restSec = 10, tar
   tempo?: React.MutableRefObject<(() => number) | null>
   /** Ridotto a barra: dove metterla, e cosa ci sta scritto. */
   ridotto?: boolean; posto?: HTMLElement | null; nome?: string; icona?: ReactNode
-  onApri?: () => void; onRiduci: () => void; onPausa?: (a: AvvioCardio) => void
+  onApri?: () => void; onRiduci: () => void; indietro?: string; onPausa?: (a: AvvioCardio) => void
   /** `fineMs`: quando e' finito davvero, che puo' essere prima di adesso se eri fuori. */
   onComplete: (durationMin: number, fineMs: number) => void; onCancel: () => void
 }) {
@@ -191,7 +191,7 @@ export function CardioRunner({ mode, rounds = 8, workSec = 20, restSec = 10, tar
       padding: '20px 18px calc(20px + env(safe-area-inset-bottom))',
     }}>
       <div className="row spread">
-        <button className="ghost small" onClick={onRiduci}>‹ Seduta</button>
+        <button className="ghost small" onClick={onRiduci}>{indietro}</button>
         <span className="small" style={{ color, fontWeight: 700, letterSpacing: '.06em' }}>
           {label}{mode === 'interval' ? ` · round ${round}/${rounds}` : ''}
         </span>

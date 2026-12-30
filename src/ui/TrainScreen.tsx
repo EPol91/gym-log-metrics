@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { getOngoingSession, listTemplates } from '../db/repo'
+import { getOngoingSession, listTemplates, schedaSoloCardio } from '../db/repo'
 import { db } from '../db/db'
 import { LOCAL_USER_ID } from '../db/seed'
 import { cicloRs } from '../rs/cicloSedute'
@@ -33,7 +33,7 @@ async function inCima() {
     const entries = await db.exerciseEntries.where({ sessionId: ongoing.id }).toArray()
     let serie = 0
     for (const e of entries) serie += (await db.sets.where({ entryId: e.id }).toArray()).filter((s) => !s.isWarmup).length
-    return { ongoing, nome: t ? nomeScheda(t.name) : null, serie, ciclo: null, scheda: null, ultima: null, sett: null }
+    return { ongoing, nome: t ? nomeScheda(t.name) : null, serie, cardio: schedaSoloCardio(t) && !entries.length, ciclo: null, scheda: null, ultima: null, sett: null }
   }
   const ciclo = await cicloRs()
   const tocca = ciclo?.prossima ? ciclo.schede[ciclo.prossima]?.templateId : null
@@ -52,7 +52,7 @@ async function inCima() {
     fondamentale: primo?.ob ? { ob: primo.ob, nome: (await db.exercises.get(primo.exerciseId))?.name ?? '' } : null,
     giorni: await giorniPrevisti(ciclo),
   } : null
-  return { ongoing: null, nome: null, serie: 0, ciclo, scheda, ultima, sett }
+  return { ongoing: null, nome: null, serie: 0, cardio: false, ciclo, scheda, ultima, sett }
 }
 
 /**
@@ -91,7 +91,7 @@ export function TrainScreen({ onStartWorkout, onStartScheda, onResumeWorkout, on
         <div className="card eroe-a">
           <span className="etichetta-p" style={{ color: 'var(--gold)', fontWeight: 600 }}>In corso</span>
           <div className="tit-a">{cima.nome ?? 'Seduta libera'}</div>
-          <div className="muted" style={{ fontSize: 12.5, marginTop: 2 }}>{cima.serie} {cima.serie === 1 ? 'serie fatta' : 'serie fatte'}</div>
+          <div className="muted" style={{ fontSize: 12.5, marginTop: 2 }}>{cima.cardio ? 'solo cardio' : `${cima.serie} ${cima.serie === 1 ? 'serie fatta' : 'serie fatte'}`}</div>
           <div className="row" style={{ gap: 8, marginTop: 12 }}>
             <button className="primary" style={{ flex: 1, height: 48 }} onClick={() => onResumeWorkout(cima.ongoing!.id)}>▶ Riprendi</button>
             <button className="ghost" style={{ flex: '0 0 116px', height: 48, fontSize: 13.5 }} onClick={onStartWorkout}>Nuova seduta</button>

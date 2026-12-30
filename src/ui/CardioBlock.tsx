@@ -11,6 +11,8 @@ import { estimateCalories, kcalCardio, kcalDaWatt, efficienza } from '../util/ca
 import { computeCardioAverages } from '../scores/cardioStats'
 import { parseNum } from '../util/validate'
 import { useHeartRate } from './fascia'
+import { hrStartRecording, hrFlush } from '../util/heartRate'
+import { useWakeLock } from '../util/wakeLock'
 import { useWallTick } from '../util/useWallClock'
 import { useIndietroSe } from './useBloccoScroll'
 import { CardioViz } from './CardioViz'
@@ -191,18 +193,35 @@ function CardioRow({ c, age, restingHr, maxHr, hrSeduta, weightKg, sex }: { c: C
   )
 }
 
+/** Quello che la schermata degli esercizi fa di nascosto, per la seduta di solo cardio: registra il cuore e tiene acceso lo schermo. */
+export function SedutaCardio({ sessionId }: { sessionId: string }) {
+  const seduta = useLiveQuery(() => getSession(sessionId), [sessionId])
+  const user = useLiveQuery(getUser, [])
+  useEffect(() => {
+    if (!seduta) return
+    hrStartRecording(sessionId, seduta.hr)
+    return () => { hrFlush(true) }
+  }, [sessionId, seduta?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  useWakeLock(user?.schermoAcceso !== false)
+  return null
+}
+
 /**
  * Il cardio della seduta. Sta sopra a seduta e Riepilogo, montato una volta sola:
  * cosi' uno partito va avanti mentre passi dall'uno all'altra e torni indietro.
  */
-export function CardioBlock({ sessionId, flushRef, open, onOpenChange, posto, onFine }: {
+export function CardioBlock({ sessionId, flushRef, open, onOpenChange, posto, onFine, onEsci }: {
   sessionId: string; flushRef?: React.MutableRefObject<(() => Promise<void>) | null>
   open: boolean; onOpenChange: (b: boolean) => void
   /** Dove va la barra del cardio ridotto: cambia con la schermata. */
   posto: HTMLElement | null
   /** Chiudere la seduta da qui: senza, per finire dovevi prima uscire dal cardio. */
   onFine?: () => void
+  /** Seduta di solo cardio: sotto non c'e' niente, chiudere e' uscire. `inCorso`: un cardio va avanti o e' da salvare. */
+  onEsci?: (inCorso: boolean) => void
 }) {
+  const solo = !!onEsci
+  const chiudi = () => { if (onEsci) onEsci(!!finito); else onOpenChange(false) }
   const list = useLiveQuery(() => cardioOf(sessionId), [sessionId]) ?? []
   // Le letture stanno sulla seduta: il cardio ci pesca dentro la sua finestra.
   const seduta = useLiveQuery(() => getSession(sessionId), [sessionId])
@@ -219,10 +238,10 @@ export function CardioBlock({ sessionId, flushRef, open, onOpenChange, posto, on
   const [phase, setPhase] = useState<'idle' | 'setup' | 'running'>('idle')
   const [manual, setManual] = useState(false)
   const [dur, setDur] = useState('')
-  useIndietroSe(open && phase !== 'running', () => onOpenChange(false))
+  useIndietroSe(open && phase !== 'running', () => chiudi())
   // Finito e non ancora salvato: chiudere la finestra non lo butta, resta la barra.
   const [finito, setFinito] = useState<{ min: number; at: number } | null>(null)
-  useIndietroSe(open && phase !== 'running' && manual, () => { if (finito) onOpenChange(false); else setManual(false) })
+  useIndietroSe(open && phase !== 'running' && manual, () => { if (finito) chiudi(); else setManual(false) })
   const [bpm, setBpm] = useState('')
   const [watt, setWatt] = useState('')
   const [method, setMethod] = useState<CardioMethod>('hrr') // HRR default (blueprint); fallback a Standard se manca FC riposo
@@ -279,7 +298,7 @@ export function CardioBlock({ sessionId, flushRef, open, onOpenChange, posto, on
   }
   const riduci = (si: boolean) => { setRidotto(si); segnaRun({ ridotto: si }) }
   // Il tasto Cardio con un cardio in corso riapre quello, non le impostazioni.
-  useEffect(() => { if (open && phase === 'running') { riduci(false); onOpenChange(false) } }, [open, phase]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (open && phase === 'running') { riduci(false); if (!solo) onOpenChange(false) } }, [open, phase]) // eslint-disable-line react-hooks/exhaustive-deps
 
   /**
    * Un cardio in corso si riprende sempre, anche dopo che l'app e' stata chiusa.
@@ -405,10 +424,27 @@ export function CardioBlock({ sessionId, flushRef, open, onOpenChange, posto, on
 
   const comune = {
     avvio: avvio ?? undefined, tempo, ridotto, posto, nome: TYPE_LABEL[ctype], icona: TYPE_ICON[ctype],
-    onApri: () => riduci(false), onRiduci: () => riduci(true),
+    onApri: () => riduci(false), onRiduci: () => { if (onEsci) onEsci(true); else riduci(true) }, indietro: solo ? '‹ Allena' : undefined,
     onPausa: (a: AvvioCardio) => segnaRun({ ...a }),
     onComplete: onRunnerComplete, onCancel: () => { clearRun(); setPhase('idle'); onOpenChange(true) },
   }
+
+  const fatti = (
+    <>
+      {list.length > 0 && <label className="fl">In questa seduta</label>}
+      {list.map((c) => <CardioRow key={c.id} c={c} age={age} restingHr={fcRiposo} maxHr={user?.hrMaxMeasured} hrSeduta={seduta?.hr} weightKg={weightKg} sex={user?.sex} />)}
+
+      {/* Finire da qui: prima toccava chiudere il cardio, tornare agli
+          esercizi e cercare il tasto in fondo. Il cardio in sospeso lo
+          salva chi chiude, come fa il tasto dell'altra schermata. */}
+      {onFine && (!solo || list.length > 0) && (
+        <button className="primary" style={{ marginTop: 6, padding: 13 }}
+          onClick={() => { if (!solo) onOpenChange(false); onFine() }}>
+          ✓ Fine allenamento
+        </button>
+      )}
+    </>
+  )
 
   return (
     <>
@@ -437,7 +473,7 @@ export function CardioBlock({ sessionId, flushRef, open, onOpenChange, posto, on
           <div className="col" style={{ maxWidth: 520, margin: '0 auto', padding: '14px 16px calc(20px + env(safe-area-inset-bottom))', gap: 9 }}>
             <div className="row spread">
               <h2 style={{ margin: 0 }}>🏃 Cardio</h2>
-              <button className="ghost small" onClick={() => { if (!finito) setManual(false); onOpenChange(false) }}>✕</button>
+              <button className="ghost small" aria-label="Chiudi" onClick={() => { if (solo && manual && !finito) { setManual(false); return } if (!finito) setManual(false); chiudi() }}>✕</button>
             </div>
 
             {FasciaBar}
@@ -492,6 +528,10 @@ export function CardioBlock({ sessionId, flushRef, open, onOpenChange, posto, on
               </>
             ) : (
               <>
+                {/* Solo cardio e gia' salvato: di solito hai finito, quindi sta in cima. */}
+                {solo && fatti}
+                {solo && list.length > 0 && <p className="muted small" style={{ margin: '4px 0 0' }}>Oppure aggiungi un altro cardio</p>}
+
                 {/* Tipo — griglia di icone compatta */}
                 <label className="fl">Tipo</label>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
@@ -561,18 +601,7 @@ export function CardioBlock({ sessionId, flushRef, open, onOpenChange, posto, on
                   </div>
                 )}
 
-                {list.length > 0 && <label className="fl">In questa seduta</label>}
-                {list.map((c) => <CardioRow key={c.id} c={c} age={age} restingHr={fcRiposo} maxHr={user?.hrMaxMeasured} hrSeduta={seduta?.hr} weightKg={weightKg} sex={user?.sex} />)}
-
-                {/* Finire da qui: prima toccava chiudere il cardio, tornare agli
-                    esercizi e cercare il tasto in fondo. Il cardio in sospeso lo
-                    salva chi chiude, come fa il tasto dell'altra schermata. */}
-                {onFine && (
-                  <button className="primary" style={{ marginTop: 6, padding: 13 }}
-                    onClick={() => { onOpenChange(false); onFine() }}>
-                    ✓ Fine allenamento
-                  </button>
-                )}
+                {!solo && fatti}
               </>
             )}
           </div>

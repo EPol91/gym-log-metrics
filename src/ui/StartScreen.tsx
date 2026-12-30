@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { deleteWithUndo } from '../db/trash'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { listTemplates, deleteTemplate, listGyms, setDefaultGym, addGym, updateTemplate } from '../db/repo'
+import { listTemplates, deleteTemplate, schedaSoloCardio, listGyms, setDefaultGym, addGym, updateTemplate } from '../db/repo'
 import { db } from '../db/db'
 import { LOCAL_USER_ID } from '../db/seed'
 import { cicloRs } from '../rs/cicloSedute'
@@ -40,7 +40,8 @@ export function StartScreen({
   onNext, onTemplate, onCancel,
 }: {
   onNext: (t: WorkoutType) => void
-  onTemplate: (templateId: string) => void
+  /** `soloCardio`: niente esercizi, si apre subito la maschera del cardio. */
+  onTemplate: (templateId: string, soloCardio?: boolean) => void
   onCancel?: () => void
 }) {
   const [editId, setEditId] = useState<string | 'new' | null>(null)
@@ -82,8 +83,8 @@ export function StartScreen({
       <div key={t.id} className={sua ? 'di-rs' : undefined}>
         <div className="riga-s" style={ora ? { background: '#17150f' } : undefined}>
           <button className="play-a" style={{ ...(ora ? { background: 'var(--gold)', color: '#1a1405' } : {}), ...(tipo === 'cardio' ? { color: 'var(--cardio)', background: 'var(--cardio-bg)' } : {}), ...(sua ? { color: 'var(--rs)', background: 'var(--rs-fondo)' } : {}) }}
-            aria-label={`Inizia ${nomeScheda(t.name)}`} onClick={() => onTemplate(t.id)}>{tipo === 'cardio' ? '♥' : '▶'}</button>
-          <button className="nome-a" onClick={() => onTemplate(t.id)}>
+            aria-label={`Inizia ${nomeScheda(t.name)}`} onClick={() => onTemplate(t.id, schedaSoloCardio(t))}>{tipo === 'cardio' ? '♥' : '▶'}</button>
+          <button className="nome-a" onClick={() => onTemplate(t.id, schedaSoloCardio(t))}>
             <b style={{ color: ora ? 'var(--gold)' : sua ? 'var(--rs)' : undefined }}>{schedaInPiano(t) && <SegnoEp />}{sua && '🦠 '}{nomeScheda(t.name)}</b>
             <span className="sotto">{sotto}</span>
           </button>
