@@ -882,9 +882,10 @@ export function allExercises() {
   return db.exercises.where('userId').equals(U).toArray()
 }
 
-/** Imposta il recupero predefinito di un esercizio (ricordato tra le sedute). */
-export async function setExerciseRest(exerciseId: string, restSec: number): Promise<void> {
-  await db.exercises.update(exerciseId, { restSec, updatedAt: nowISO() })
+/** Imposta il recupero di un esercizio (ricordato tra le sedute). `scritto`: il recupero della scheda che sostituisce. */
+export async function setExerciseRest(exerciseId: string, restSec: number, scritto?: string): Promise<void> {
+  const e = scritto ? await db.exercises.get(exerciseId) : undefined
+  await db.exercises.update(exerciseId, { ...(scritto ? { recuperi: { ...e?.recuperi, [scritto]: restSec } } : { restSec }), updatedAt: nowISO() })
 }
 
 /** Regolazioni macchina di un esercizio (sellino, poggiapetto…), testo libero. */

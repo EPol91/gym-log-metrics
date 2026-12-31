@@ -363,6 +363,8 @@ export interface Exercise extends BaseRecord {
   aliases: string[]
   /** recupero predefinito per questo esercizio (secondi), ricordato tra le sedute */
   restSec?: number
+  /** Il tempo scelto da te al posto di quello della scheda, per recupero scritto: «180-240» → 210 (rs/recupero.ts). */
+  recuperi?: Record<string, number>
   /** regolazioni macchina (sellino, poggiapetto, schienale…), testo libero ricordato tra le sedute */
   settings?: string
   /** inclinazione dello schienale in gradi, misurata col telefono: 0 = piano, 90 = verticale */

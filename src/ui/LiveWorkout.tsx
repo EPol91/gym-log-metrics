@@ -29,6 +29,7 @@ import { RigaFastidio, TastoFastidio } from './Fastidio'
 import { fmtRest } from '../util/format'
 import type { ExerciseEntry, SetEntry } from '../db/schema'
 import { conEp, conNumeri, rigaTenuta, schedaDiRs } from '../rs/fonte'
+import { recuperoDelGiorno } from '../rs/recupero'
 import { Nome } from './SegnoPiano'
 import { notaPrima, obiettivoEntry, partenzaObiettivo, pesoPiano, type Obiettivo } from '../rs/settimane'
 import { NotaPrima, RiquadroObiettivo, useObiettivo } from './Settimane'
@@ -1212,6 +1213,7 @@ export function LiveWorkout({ sessionId, onFinish, onHome, onCardio, postoCardio
   const entries = useLiveQuery(() => entriesOf(sessionId), [sessionId]) ?? []
   const exercises = useLiveQuery(allExercises, []) ?? []
   const session = useLiveQuery(() => getSession(sessionId), [sessionId])
+  const scheda = useLiveQuery(async () => (session?.srcTemplateId ? (await getTemplate(session.srcTemplateId)) ?? null : null), [session?.srcTemplateId])
 
   // Il cuore si registra per TUTTA la seduta, non solo nel cardio: un
   // allenamento coi pesi ha un costo cardiaco, e finora spariva. Parte da solo
@@ -1260,7 +1262,13 @@ export function LiveWorkout({ sessionId, onFinish, onHome, onCardio, postoCardio
   const restDefault = user?.restDefaultSec ?? 90
   const restOf = (id: string) => exercises.find((e) => e.id === id)?.restSec ?? restDefault
   // Sostituito: il recupero resta quello prescritto per l'esercizio della scheda.
-  const restOfEntry = (e: ExerciseEntry) => (e.alPostoDi ? exercises.find((x) => x.id === e.alPostoDi)?.restSec : undefined) ?? restOf(e.exerciseId)
+  const scritto = (e: ExerciseEntry) => recuperoDelGiorno(scheda, exercises.find((x) => x.id === (e.alPostoDi ?? e.exerciseId)))
+  // Prima il tempo scelto da te per quel recupero, poi quello della scheda di oggi, poi quello dell'esercizio.
+  const restOfEntry = (e: ExerciseEntry) => {
+    const s = scritto(e)
+    return s ? exercises.find((x) => x.id === e.exerciseId)?.recuperi?.[s.chiave] ?? s.sec : senzaScheda(e)
+  }
+  const senzaScheda = (e: ExerciseEntry) => (e.alPostoDi ? exercises.find((x) => x.id === e.alPostoDi)?.restSec : undefined) ?? restOf(e.exerciseId)
   // Store del timer: vive nel modulo, quindi regge sia il cambio esercizio sia
   // il giro al Riepilogo, che smonta tutta questa schermata.
   const restStore = storeRecupero(sessionId)
@@ -1276,7 +1284,7 @@ export function LiveWorkout({ sessionId, onFinish, onHome, onCardio, postoCardio
   // Un solo timer, mostrato dentro il blocco corrente (singolo o superset).
   const restNode = rest != null ? (
     <RestTimer key={restNonce} defaultSec={rest} presets={restPresets} store={restStore} sessionId={sessionId}
-      onPick={(s) => { if (restExId) setExerciseRest(restExId, s); if (restSetId) updateSet(restSetId, { restSec: s }) }}
+      onPick={(s) => { const e = entries.find((x) => x.exerciseId === restExId); if (restExId) setExerciseRest(restExId, s, e && scritto(e)?.chiave); if (restSetId) updateSet(restSetId, { restSec: s }) }}
       onClose={() => { restStore.current = null; salvaRecupero(sessionId, null); setRest(null) }} />
   ) : null
 
