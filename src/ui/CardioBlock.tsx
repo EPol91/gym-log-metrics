@@ -16,6 +16,7 @@ import { useWakeLock } from '../util/wakeLock'
 import { useWallTick } from '../util/useWallClock'
 import { useIndietroSe } from './useBloccoScroll'
 import { CardioViz } from './CardioViz'
+import { FineAllenamento } from './FineAllenamento'
 import { CardioRunner, type AvvioCardio } from './CardioRunner'
 import type { CardioMethod, CardioType, CardioSession, CardioPreset } from '../db/schema'
 
@@ -438,10 +439,8 @@ export function CardioBlock({ sessionId, flushRef, open, onOpenChange, posto, on
           esercizi e cercare il tasto in fondo. Il cardio in sospeso lo
           salva chi chiude, come fa il tasto dell'altra schermata. */}
       {onFine && (!solo || list.length > 0) && (
-        <button className="primary" style={{ marginTop: 6, padding: 13 }}
-          onClick={() => { if (!solo) onOpenChange(false); onFine() }}>
-          ✓ Fine allenamento
-        </button>
+        <FineAllenamento sessionId={sessionId} style={{ marginTop: 6, padding: 13 }}
+          onFine={() => { if (!solo) onOpenChange(false); onFine() }} />
       )}
     </>
   )

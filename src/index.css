@@ -252,6 +252,11 @@ button.primary {
   box-shadow: 0 4px 14px #d4af3722, inset 0 1px 0 #ffffff55;
 }
 button.ghost { background: transparent; }
+/* Chiude la seduta: rosso appena accennato, per non confonderlo coi tasti oro. */
+button.fine-seduta {
+  display: flex; align-items: center; justify-content: center; gap: 9px;
+  background: #1b1010; color: #d99a94; border-color: #58302d;
+}
 button.sel { border-color: var(--gold); color: var(--gold); }
 button:disabled { opacity: .4; cursor: default; }
 

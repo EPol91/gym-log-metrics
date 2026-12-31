@@ -3,6 +3,7 @@ import { useIndietro, useIndietroSe } from './useBloccoScroll'
 import { hrStartRecording, hrFlush } from '../util/heartRate'
 import { TastoFascia, ChiediFascia } from './fascia'
 import { Inclinometro } from './Inclinometro'
+import { FineAllenamento } from './FineAllenamento'
 import { Dischi } from './Dischi'
 import { fotoRidotta } from '../util/immagine'
 import { deleteWithUndo } from '../db/trash'
@@ -1359,7 +1360,7 @@ export function LiveWorkout({ sessionId, onFinish, onHome, onCardio, postoCardio
         </button>
       )}
 
-      <button className="fab primary" onClick={onFinish}>Fine allenamento</button>
+      <FineAllenamento className="fab" sessionId={sessionId} onFine={onFinish} />
     </div>
   )
 }
