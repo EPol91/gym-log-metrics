@@ -42,8 +42,8 @@ export function FineAllenamento({ sessionId, onFine, className = '', style }: {
               {!conto ? '\u00a0' : conto.tot ? `${conto.fatti} ${conto.fatti === 1 ? 'esercizio' : 'esercizi'} su ${conto.tot} ${conto.fatti === 1 ? 'fatto' : 'fatti'}.` : 'Quello che hai fatto resta salvato.'}
             </p>
             <div className="row" style={{ marginTop: 14 }}>
-              <button className="fine-seduta" style={{ flex: 1 }} onClick={() => { setAperta(false); onFine() }}>Sì, chiudi</button>
-              <button className="primary" style={{ flex: 2 }} onClick={() => setAperta(false)}>Resto in seduta</button>
+              <button className="pieno-rosso" style={{ flex: '1 1 0' }} onClick={() => { setAperta(false); onFine() }}>Sì, chiudi</button>
+              <button className="primary" style={{ flex: '1 1 0' }} onClick={() => setAperta(false)}>Resto in seduta</button>
             </div>
           </div>
         </div>, document.body)}

@@ -257,6 +257,12 @@ button.fine-seduta {
   display: flex; align-items: center; justify-content: center; gap: 9px;
   background: #1b1010; color: #d99a94; border-color: #58302d;
 }
+/* La conferma che chiude: rosso pieno, fatta come il tasto oro. */
+button.pieno-rosso {
+  background: linear-gradient(180deg, #e2574c, #c0342b 55%, #8f211a);
+  color: #fff; border-color: #c0342b; font-weight: 700;
+  box-shadow: 0 4px 14px #c0342b22, inset 0 1px 0 #ffffff55;
+}
 button.sel { border-color: var(--gold); color: var(--gold); }
 button:disabled { opacity: .4; cursor: default; }
 
