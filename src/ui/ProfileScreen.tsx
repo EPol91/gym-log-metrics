@@ -229,7 +229,7 @@ export function ProfileScreen({ onEditTemplate, onNewTemplate }: { onEditTemplat
   const ultima = misure.length ? misure[misure.length - 1] : null
   const eta = user?.birthYear ? new Date().getFullYear() - user.birthYear : null
   const restDefault = user?.restDefaultSec ?? 90
-  const REST_PRESETS = [60, 90, 120, 150, 180]
+  const REST_PRESETS = [60, 90, 120, 150, 180, 210, 240, 270, 300]
 
   // Il fabbisogno, come lo calcola la voce Metabolismo.
   const fattore = activityFactor(user?.weeklyTarget ?? 4, user?.activityLevel)

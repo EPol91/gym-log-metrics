@@ -32,7 +32,7 @@ import { Nome } from './SegnoPiano'
 import { notaPrima, obiettivoEntry, partenzaObiettivo, pesoPiano, type Obiettivo } from '../rs/settimane'
 import { NotaPrima, RiquadroObiettivo, useObiettivo } from './Settimane'
 
-const REST_PRESETS = [60, 90, 120, 150, 180]
+const REST_PRESETS = [60, 90, 120, 150, 180, 210, 240, 270, 300]
 
 /** Il carico all'italiana: 11,25 e non 11.25. Solo da leggere: i campi accettano tutti e due. */
 const kg = (n: number) => String(n).replace('.', ',')
@@ -1269,7 +1269,7 @@ export function LiveWorkout({ sessionId, onFinish, onHome, onCardio, postoCardio
     setRest(sec); setRestExId(exId); setRestSetId(setId ?? null); setRestNonce((n) => n + 1)
   }
   const restPresets = rest != null
-    ? Array.from(new Set([rest, 60, 90, 120, 150, 180])).sort((a, b) => a - b)
+    ? Array.from(new Set([rest, ...REST_PRESETS])).sort((a, b) => a - b)
     : REST_PRESETS
 
   // Un solo timer, mostrato dentro il blocco corrente (singolo o superset).
