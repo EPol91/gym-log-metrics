@@ -54,12 +54,28 @@ export async function listFoodsRanked(): Promise<Food[]> {
  * scansionarlo e' chiederlo, e crearne un doppione sarebbe peggio.
  */
 export async function findFoodByBarcode(barcode: string): Promise<Food | undefined> {
-  const f = await db.foods.where('barcode').equals(barcode).filter((x) => x.userId === U).first()
+  const stessi = await db.foods.where('barcode').equals(barcode).filter((x) => x.userId === U).toArray()
+  const f = stessi.find((x) => !x.nascosto) ?? stessi[0]
   if (f?.nascosto) {
-    await db.foods.update(f.id, { nascosto: false, updatedAt: nowISO() })
-    return { ...f, nascosto: false }
+    // Un doppione unito nel Cockpit non torna: al suo posto c'e' quello che hai tenuto.
+    const tenuto = f.sostituitoDa ? await db.foods.get(f.sostituitoDa) : undefined
+    if (tenuto && !tenuto.nascosto) return tenuto
+    await db.foods.update(f.id, { nascosto: false, sostituitoDa: undefined, updatedAt: nowISO() })
+    return { ...f, nascosto: false, sostituitoDa: undefined }
   }
   return f
+}
+
+/**
+ * Un risultato della ricerca online che hai gia': stesso codice a barre, o stesso
+ * nome, marca e valori. Senza questo controllo ogni tocco creava un doppione.
+ */
+export async function giaInLibreria(o: { name: string; brand?: string; barcode?: string; per100: Macros }): Promise<Food | undefined> {
+  const colCodice = o.barcode ? await findFoodByBarcode(o.barcode) : undefined
+  if (colCodice) return colCodice
+  const n = (s?: string) => (s ?? '').trim().toLowerCase()
+  return (await listFoods()).find((f) => !f.nascosto && n(f.name) === n(o.name) && n(f.brand) === n(o.brand)
+    && (['kcal', 'carbs', 'protein', 'fat'] as const).every((k) => Math.abs((f.per100[k] ?? 0) - (o.per100[k] ?? 0)) < 0.05))
 }
 
 export async function addFood(inp: {

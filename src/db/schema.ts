@@ -588,6 +588,8 @@ export interface Food extends BaseRecord {
    * continuano a funzionare — e l'avvio non lo ricrea, perche' c'e'.
    */
   nascosto?: boolean
+  /** Nascosto perche' nel Cockpit l'hai unito a questo, o corretto in questo (rs/doppioni.ts). */
+  sostituitoDa?: ID
 }
 
 /**
@@ -990,6 +992,8 @@ export interface PianoFonte {
   movimento?: MovimentoPiano
   /** L'ultimo foglio di cui hai applicato anche i pasti delle giornate tipo (rs/pastiPiano.ts). */
   pasti?: number
+  /** L'ultimo foglio di cui hai applicato anche gli alimenti doppi (rs/doppioni.ts). */
+  doppioni?: number
   storia: { fonte: 'RS' | 'EP'; n: number; dal: ISODate; ciclo?: string; nota?: string }[]
 }
 

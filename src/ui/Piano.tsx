@@ -213,6 +213,18 @@ function Arrivo({ piano }: { piano: PianoArrivato }) {
           {a.alimentiNuovi.length > 0 && <p className="muted small" style={{ margin: '6px 0 0' }}>Alimenti nuovi: {a.alimentiNuovi.join(', ')}.</p>}
         </>
       )}
+      {(a.doppioni.uniti.length > 0 || a.doppioni.tornano.length > 0) && (
+        <>
+          <label className="fl" style={{ marginTop: 12 }}>Alimenti doppi</label>
+          {a.doppioni.uniti.map((x) => (
+            <p key={x.resta} className="small" style={{ margin: '4px 0', lineHeight: 1.4 }}>
+              <strong>{x.resta}</strong>{x.stato === 'uguale' ? ': una scheda sola' : x.stato === 'corretto' ? ': valori corretti' : ` al posto di ${x.via.join(', ')}`}
+            </p>
+          ))}
+          {a.doppioni.tornano.length > 0 && <p className="small" style={{ margin: '4px 0' }}>Tornano in elenco: {a.doppioni.tornano.join(', ')}</p>}
+          {a.doppioni.uniti.length > 0 && <p className="muted small" style={{ margin: '6px 0 0' }}>I doppi spariscono da elenco e ricerca. I giorni già scritti restano com'erano.</p>}
+        </>
+      )}
       {a.acquaSale.length > 0 && (
         <>
           <label className="fl" style={{ marginTop: 12 }}>Acqua e sale</label>

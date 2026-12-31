@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useBloccoScroll, useIndietro } from './useBloccoScroll'
 import { createPortal } from 'react-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { listFoodsRanked, addFood, findFoodByBarcode } from '../db/diet'
+import { listFoodsRanked, addFood, findFoodByBarcode, giaInLibreria } from '../db/diet'
 import { searchOFF, fetchByBarcode, type OffFood } from '../util/openFoodFacts'
 import { BarcodeScanner, isScanSupported } from './BarcodeScanner'
 import { FoodForm, MacroDonut } from './FoodSheet'
@@ -57,6 +57,12 @@ export function FoodChooser({ onPick, onPickRecipe, onClose }: {
       setOnline(r)
       if (!r.length) setMsg('Nessun risultato online.')
     } catch { setMsg('Ricerca online non riuscita: sei offline?') } finally { setBusy(false) }
+  }
+
+  /** Se ce l'hai gia' in libreria e' quello, coi tuoi valori: niente doppione. */
+  async function scegliOnline(o: OffFood) {
+    const gia = await giaInLibreria(o)
+    if (gia) onPick(gia); else setDaControllare(o)
   }
 
   async function onScanned(code: string) {
@@ -175,7 +181,7 @@ export function FoodChooser({ onPick, onPickRecipe, onClose }: {
 
           {tab === 'online' && online.map((o) => (
             <div key={o.barcode ?? o.name} className="row spread" style={{ alignItems: 'center', padding: '10px 2px', borderTop: '1px solid var(--line)', cursor: 'pointer' }}
-              onClick={() => setDaControllare(o)}>
+              onClick={() => void scegliOnline(o)}>
               <span style={{ minWidth: 0 }}>
                 <span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{o.name}</span>
                 <span className="muted small">{o.brand ? `${o.brand} · ` : ''}{o.per100.kcal} kcal · C: {o.per100.carbs}, P: {o.per100.protein}, G: {o.per100.fat}</span>

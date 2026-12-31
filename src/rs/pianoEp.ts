@@ -24,6 +24,7 @@ import { conVersione } from '../db/targetStorico'
 import { saleDelPiano } from '../db/diet'
 import { pianoDi, applicaPiano, confrontaPiano, acquaSaleAl, type ConfrontoGiornata } from './piano'
 import { pastiBuoni, riferimentoDi, cambiPasti, scriviPasti, rimettiPastiRs, type CambioPasto, type PastiPiano } from './pastiPiano'
+import { doppioniBuoni, cambiDoppioni, scriviDoppioni, type CambioDoppione, type DoppioniPiano } from './doppioni'
 import { cicloValido } from './ciclo'
 import { settimaneBuone, programmaBuono, noteCambiate } from './settimane'
 import { NOME_CARDIO } from './passiEquivalenti'
@@ -52,6 +53,8 @@ export interface PianoArrivato {
   nota?: string
   dieta?: { giornate: { key: string; targets: Totali }[]; ciclo: string; passi?: number; cardio?: { tipo: string; volte: number; minuti: number }; pasti?: PastiPiano; acqua?: Partial<Record<'ON' | 'OFF' | 'HIGH', { a: number; s: number }>> }
   schede?: { nome: string; giorni: number; lista: SchedaPiano[]; settimane?: SettimanePiano }
+  /** Gli alimenti doppi uniti o corretti nel Cockpit. */
+  doppioni?: DoppioniPiano
 }
 
 const TIPI: WorkoutType[] = ['push', 'pull', 'legs', 'upper', 'lower', 'fullbody', 'brosplit', 'custom']
@@ -88,6 +91,7 @@ export function foglioBuono(p: Partial<PianoArrivato> | null): p is PianoArrivat
   const g = p.dieta?.giornate, l = p.schede?.lista, w = p.schede?.settimane
   if (w && !settimaneBuone(w)) return false
   if (p.dieta?.pasti && !pastiBuoni(p.dieta.pasti, CHIAVI)) return false
+  if (p.doppioni && !doppioniBuoni(p.doppioni)) return false
   return Array.isArray(g) && CHIAVI.every((k) => g.some((x) => x.key === k && ['kcal', 'carbs', 'protein', 'fat'].every((m) => Number(x.targets?.[m as keyof Totali]) > 0)))
     && Array.isArray(l) && l.length > 0 && new Set(l.map((s) => s.uid)).size === l.length && new Set(l.map((s) => s.codice)).size === l.length
     && l.every((s) => !!s.uid && /^D\d+$/.test(s.codice) && !!s.nome?.trim() && Array.isArray(s.righe) && s.righe.length > 0 && s.righe.every((r) => !!r.nome?.trim())
@@ -103,12 +107,15 @@ export function pianoArrivato(): PianoArrivato | null {
 export function daApplicare(u: User | null | undefined, p = pianoArrivato()): PianoArrivato | null {
   if (!p) return null
   const f = u?.pianoFonte
-  // Applicato con una versione dell'app che i pasti non li conosceva: restano da applicare quelli.
-  const soloPasti = p.fonte === 'EP' && f?.fonte === 'EP' && p.n === f.n && !!p.dieta?.pasti && f.pasti !== p.n
-  if (p.n <= (f?.n ?? 0) && !soloPasti) return null
+  // Applicato con una versione dell'app che i pasti o i doppioni non li conosceva: restano da applicare quelli.
+  const resto = p.fonte === 'EP' && f?.fonte === 'EP' && p.n === f.n && ((!!p.dieta?.pasti && f.pasti !== p.n) || (!!p.doppioni && f.doppioni !== p.n))
+  if (p.n <= (f?.n ?? 0) && !resto) return null
   if (p.fonte === 'RS' && fonteDi(u) === 'RS') return null
   return p
 }
+
+/** Gli alimenti che i pasti del foglio usano: quelli non si nascondono. */
+const nelFoglio = (p: PianoArrivato) => new Set((p.dieta?.pasti?.alimenti ?? []).map((a) => a.id))
 
 export type EsitoLettura = 'nuovo' | 'uguale' | 'niente' | 'errore' | 'scollegato' | 'presto'
 
@@ -195,6 +202,8 @@ export interface Anteprima {
   /** I pasti delle giornate tipo che cambiano, e gli alimenti che sul telefono non ci sono ancora. */
   pasti: CambioPasto[]
   alimentiNuovi: string[]
+  /** Gli alimenti doppi che spariscono dall'elenco, e quelli che ci tornano. */
+  doppioni: { uniti: CambioDoppione[]; tornano: string[] }
   /** Acqua e sale delle giornate in cui cambiano. */
   acquaSale: { nome: string; prima: { acqua: number; sale: number | null }; dopo: { acqua: number; sale: number } }[]
   ciclo: { prima: string; dopo: string } | null
@@ -266,6 +275,7 @@ export async function anteprimaPiano(p: PianoArrivato): Promise<Anteprima> {
     // Coi pasti scritti da te qui restano i macro: gli alimenti stanno in `pasti`, a confronto coi tuoi di adesso.
     dieta: (await confrontaPiano(c.giornate)).filter((g) => (p.dieta?.pasti ? !stessi(g) : g.cambiata)),
     pasti: tuoi.pasti, alimentiNuovi: tuoi.nuovi, acquaSale,
+    doppioni: p.fonte === 'EP' && p.doppioni ? await cambiDoppioni(p.doppioni, nelFoglio(p)) : { uniti: [], tornano: [] },
     ciclo: cicloOra === cicloNuovo ? null : { prima: cicloOra, dopo: cicloNuovo },
     schede: [
       ...c.lista.map((s): CambioScheda => {
@@ -413,6 +423,8 @@ export async function applicaPianoArrivato(p: PianoArrivato): Promise<void> {
     if (cambia) await applicaPiano(c.giornate, p.fonte === 'RS' ? u?.pianoRsTenuto?.piano?.pubblicato : null, oggi)
     const pasti = p.fonte === 'EP' ? p.dieta?.pasti : undefined
     if (pasti) await scriviPasti(pasti, c.giornate, p.n, ts)
+    const doppioni = p.fonte === 'EP' ? p.doppioni : undefined
+    if (doppioni) await scriviDoppioni(doppioni, nelFoglio(p), ts)
     if (p.fonte === 'RS') await rimettiPastiRs(c.giornate, ts)
     const { altroCiclo, foto } = await scriviSchede(c.lista, ts, p.fonte === 'RS' ? u?.pianoRsTenuto?.sciolte : [])
 
@@ -442,6 +454,7 @@ export async function applicaPianoArrivato(p: PianoArrivato): Promise<void> {
         ...(cicloDal ? { cicloDal } : {}),
         ...(mov ? { movimento: mov } : {}),
         ...(pasti ? { pasti: p.n } : {}),
+        ...(doppioni ? { doppioni: p.n } : {}),
         storia: storia.some((x) => x.n === p.n && x.fonte === p.fonte) ? storia : [...storia, passo],
       },
       updatedAt: ts,
