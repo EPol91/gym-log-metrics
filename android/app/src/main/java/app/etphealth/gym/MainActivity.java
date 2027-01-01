@@ -27,6 +27,7 @@ public class MainActivity extends BridgeActivity {
     // Va registrato PRIMA di super.onCreate: dopo, il ponte e' gia' costruito e
     // il plugin non esisterebbe per la pagina.
     registerPlugin(SedutaViva.class);
+    registerPlugin(Lucchetto.class);
     super.onCreate(savedInstanceState);
 
     // Barre trasparenti sul nero dell'app, con icone chiare: la barra di stato

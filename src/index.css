@@ -717,3 +717,9 @@ label.fl { font-size: 12px; color: var(--muted); display: block; margin-bottom: 
 .w-ta .sc { color: #8fb4c4; }
 .w-ta .on { background: var(--gold-bg); border-radius: 10px; border-color: transparent; }
 .w-ta .on b, .w-ta .on .k { color: var(--gold-hi); }
+/* Pagina privata chiusa (Lab › Ricostituzione): si apre con l'impronta. */
+.lucchetto { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 34px 18px 28px; text-align: center; color: var(--gold); }
+.lucchetto b { color: var(--text); font-size: 17px; }
+.lucchetto p { margin: 0; color: var(--muted); font-size: 13.5px; line-height: 1.4; }
+.lucchetto p.male { color: #f0a59a; }
+.lucchetto button { min-width: 180px; margin-top: 6px; }

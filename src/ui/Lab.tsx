@@ -11,6 +11,7 @@ import {
 import { elencoKit } from '../db/kit'
 import { FoglioKit } from './Kit'
 import { Ricostituzione } from './Ricostituzione'
+import { Lucchetto } from './Lucchetto'
 import { usePersistedState } from '../util/persist'
 import { pushUndo } from '../util/undo'
 import { shiftDate, todayLocal } from '../util/date'
@@ -50,7 +51,7 @@ export function LabScreen() {
           <button key={k} className={vista === k ? 'chip on' : 'chip'} onClick={() => setVista(k)}>{n}</button>
         ))}
       </div>
-      {vista === 'rico' ? <Ricostituzione /> : l && (vista === 'sonno' ? <Sonno l={l} /> : vista === 'ritenzione' ? <Trattieni r={l.ritenzione} /> : <Prove prove={l.prove} />)}
+      {vista === 'rico' ? <Lucchetto titolo="Ricostituzione"><Ricostituzione /></Lucchetto> : l && (vista === 'sonno' ? <Sonno l={l} /> : vista === 'ritenzione' ? <Trattieni r={l.ritenzione} /> : <Prove prove={l.prove} />)}
     </div>
   )
 }
