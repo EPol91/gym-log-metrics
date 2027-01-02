@@ -40,7 +40,7 @@ export default defineConfig(({ command }) => ({
       },
       workbox: {
         // offline-first: cache dell'app shell
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,webp,woff2}'],
         cleanupOutdatedCaches: true,
       },
     }),

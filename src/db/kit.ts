@@ -16,6 +16,7 @@ import { collegato } from './autogestione'
 import { pianoDi as pianoInUso, giornataDelPiano, acquaSaleAl } from '../rs/piano'
 import { fasceDeiPasti, minuti, orariDi } from '../tempo/orari'
 import { daysBetween, shiftDate, todayLocal } from '../util/date'
+import { SALATI, pesiDi, sereSalate, solitoRientro } from './rientro'
 import type { BodyMeasurement, Kit, KitUso, MisuraKit, SezioneKit, ValoriKit, VoceKit, WhoopDay } from './schema'
 
 const U = LOCAL_USER_ID
@@ -37,7 +38,7 @@ const modello = (n: number, id: string, k: Omit<Kit, 'id' | 'userId' | 'createdA
 
 const MODELLI: Kit[] = [
   modello(0, 'kit-sgonfiante', {
-    nome: 'Sgonfiante', icona: 'goccia', giorniMin: 1, giorniMax: 2, acqua: true, misura: 'peso',
+    nome: 'Sgonfiante / drenante', icona: 'goccia', giorniMin: 2, giorniMax: 2, acqua: true, misura: 'peso', corpo: true,
     voci: [
       v('a1', 'mattino', 'Acqua appena sveglio'),
       v('a2', 'mattino', 'Peso a digiuno', { dato: 'pesata' }),
@@ -134,14 +135,16 @@ async function perche(dal: string): Promise<string | undefined> {
 
 /** Lo avvii tu. Uno alla volta. */
 export async function avviaKit(k: Kit, giorni: number, dal: string): Promise<string> {
-  const motivo = await perche(dal)
+  const [motivo, sere] = await Promise.all([perche(dal), sereSalate()])
+  const cena = sere.filter((s) => s.d < dal && s.d >= shiftDate(dal, -2)).pop()
   return db.transaction('rw', db.kitUsi, async () => {
     if (vivi(await db.kitUsi.toArray()).some((u) => inCorso(u, dal) || inCorso(u))) throw new Error('C’è già un kit in corso.')
     const ora = nowISO(), id = newId()
     await db.kitUsi.add({
       id, userId: U, createdAt: ora, updatedAt: ora, kitId: k.id,
-      kit: { nome: k.nome, icona: k.icona, acqua: k.acqua, voci: k.voci, nota: k.nota, misura: k.misura },
+      kit: { nome: k.nome, icona: k.icona, acqua: k.acqua, voci: k.voci, nota: k.nota, misura: k.misura, ...(k.litri ? { litri: k.litri } : {}), ...(k.corpo ? { corpo: true } : {}) },
       dal, giorni, perche: motivo, segni: {},
+      ...(k.corpo ? { sera: cena?.d ?? shiftDate(dal, -1), sushi: !!cena?.sushi } : {}),
     })
     return id
   })
@@ -178,11 +181,17 @@ export interface StatoVoce {
   no?: boolean
   testo?: string
   perc?: number
+  /** il numero letto dai dati: grammi, passi, minuti */
+  n?: number
 }
 export interface GiornoKit {
   data: string
+  /** ON o OFF; `certo` e' falso finche' non hai scelto la giornata e non c'e' una seduta */
+  tipo: 'ON' | 'OFF'
+  certo: boolean
   voci: StatoVoce[]
-  acqua: { litri: number; obiettivo: number | null } | null
+  acqua: { litri: number; obiettivo: number | null; piano: number | null; fatta: boolean } | null
+  salePiano: number | null
   fatte: number
   totali: number
 }
@@ -194,25 +203,39 @@ const oreMin = (ore: number) => { const m = Math.round(ore * 60); return `${Math
 const sera = (hm: string) => { const m = minuti(hm); return m < 360 ? m + 1440 : m }
 const orario = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(Math.round(m) % 60).padStart(2, '0')}`
 
-/** L'obiettivo d'acqua di quel giorno: quello del piano, se no il tuo. */
-async function obiettivoAcqua(data: string): Promise<number | null> {
-  const [utente, riga, tipi] = await Promise.all([getUser(), db.nutrition.where('date').equals(data).first(), db.dayTypes.toArray()])
-  const tipo = riga?.dayType ? tipi.find((t) => t.key === riga.dayType) : undefined
-  const g = tipo ? giornataDelPiano(pianoInUso(utente), tipo.name) : undefined
-  return acquaSaleAl(g, data)?.acqua ?? g?.acqua ?? utente?.waterTarget ?? null
+/**
+ * Che giorno e': quello scelto in Cibo; se no una seduta di quel giorno; se no
+ * come va di solito quel giorno della settimana nelle ultime quattro. Con
+ * l'acqua e il sale del piano, per dire quanto il kit se ne discosta.
+ */
+async function tipoDelGiorno(data: string): Promise<{ tipo: 'ON' | 'OFF'; certo: boolean; acqua: number | null; sale: number | null }> {
+  const settimane = [1, 2, 3, 4].map((k) => shiftDate(data, -7 * k))
+  const [utente, righe, tipi, sedute] = await Promise.all([getUser(), db.nutrition.where('date').equals(data).toArray(), db.dayTypes.toArray(), db.sessions.where('date').anyOf([data, ...settimane]).toArray()])
+  const chiave = vivi(righe).find((r) => r.dayType)?.dayType
+  const scelta = chiave ? tipi.find((t) => t.key === chiave) : undefined
+  const fatte = new Set(vivi(sedute).map((s) => s.date))
+  const tipo = scelta ? (/off/i.test(scelta.name) ? 'OFF' : 'ON') : fatte.has(data) || settimane.filter((d) => fatte.has(d)).length >= 2 ? 'ON' : 'OFF'
+  const piano = pianoInUso(utente)
+  const g = scelta ? giornataDelPiano(piano, scelta.name) : piano.find((x) => new RegExp(`LOW ${tipo}$`).test(x.nome))
+  const as = acquaSaleAl(g, data)
+  return { tipo, certo: !!scelta || fatte.has(data), acqua: as?.acqua ?? g?.acqua ?? utente?.waterTarget ?? null, sale: as?.sale ?? null }
 }
+
+/** La spunta dell'acqua, per chi non conta i bicchieri. Nel diario non scrive niente. */
+export const ACQUA = 'acqua'
 
 /** Com'e' messo il kit in un giorno: le voci lette dai dati e quelle spuntate da te. */
 export async function giornoKit(u: KitUso, data: string, oggi = todayLocal()): Promise<GiornoKit> {
   const dopo = shiftDate(data, 1)
   // Tutte le letture partono insieme: cosi' la schermata le segue tutte.
-  const [misure, sale, righe, passi, abitudine, notti, voci, pasti, nutri, litriObiettivo, utente] = await Promise.all([
+  const [misure, sale, righe, passi, abitudine, notti, voci, pasti, nutri, giorno, utente, cardio, sedute] = await Promise.all([
     db.bodyMeasurements.where('date').equals(data).toArray(),
     saleDelDiario(data), db.foodLogs.where('date').equals(data).count(),
     db.habitEntries.where('date').equals(data).toArray(), db.habits.where('key').equals(STEPS).first(),
     db.whoopDays.where('date').equals(dopo).toArray(), integratoriDel(data),
     db.meals.where('date').equals(data).toArray(), db.nutrition.where('date').equals(data).first(),
-    obiettivoAcqua(data), getUser(),
+    tipoDelGiorno(data), getUser(),
+    db.cardio.where('date').equals(data).toArray(), db.sessions.where('date').equals(data).toArray(),
   ])
   const peso = vivi(misure).find((m) => m.weight)
   const notte = vivi(notti)[0] as WhoopDay | undefined
@@ -226,12 +249,15 @@ export async function giornoKit(u: KitUso, data: string, oggi = todayLocal()): P
       case 'pesata': return peso ? dati(true, `${virgola(peso.weight)} kg${peso.waist ? ` · ${virgola(peso.waist)} cm` : ''}`) : { ...aMano, testo: 'si segna in Oggi, sul riquadro Corpo' }
       case 'sale': {
         const t = `${passato ? '' : 'finora '}${virgola(sale)} g, da Cibo`
-        return righe && voce.numero != null ? dati(sale <= voce.numero, t) : { ...aMano, testo: righe ? t : undefined }
+        const perc = voce.numero ? Math.min(100, Math.round((sale / voce.numero) * 100)) : undefined
+        // Col corpo la giornata si chiude la sera: prima, «sotto il massimo» non vuol dire ancora fatto.
+        if (righe && voce.numero != null && u.kit.corpo && !passato && sale <= voce.numero) return { voce, fatta: false, daDati: true, testo: t, perc, n: sale }
+        return righe && voce.numero != null ? { ...dati(sale <= voce.numero, t, perc), n: sale } : { ...aMano, testo: righe ? t : undefined }
       }
       case 'passi': {
         const n = vivi(passi).find((x) => x.habitKey === STEPS)?.value, meta = voce.numero ?? abitudine?.target
         if (n == null || !meta) return aMano
-        return dati(n >= meta, `${puntini(n)}${passato ? '' : ' ora'}`, Math.min(100, Math.round((n / meta) * 100)))
+        return { ...dati(n >= meta, `${puntini(n)}${passato ? '' : ' ora'}`, Math.min(100, Math.round((n / meta) * 100))), n }
       }
       case 'integratori': {
         if (!voci?.length) return aMano
@@ -253,15 +279,22 @@ export async function giornoKit(u: KitUso, data: string, oggi = todayLocal()): P
         if (!notte?.sleepHours) return { ...aMano, testo: 'lo dice WHOOP la mattina dopo' }
         return voce.numero ? dati(notte.sleepHours >= voce.numero, oreMin(notte.sleepHours)) : { ...aMano, testo: oreMin(notte.sleepHours) }
       }
+      case 'sudore': {
+        const min = Math.round(vivi(cardio).reduce((a, c) => a + (c.durationMin || 0), 0))
+        if (!min || !voce.numero) return aMano
+        return min >= voce.numero ? dati(true, `${min} min`) : { ...aMano, testo: `finora ${min} min` }
+      }
+      case 'seduta': return vivi(sedute).some((s) => s.finishedAt) ? dati(true, 'fatta') : aMano
       default: return aMano
     }
   }
-  const tutte = u.kit.voci.map(stato)
-  const acqua = u.kit.acqua ? { litri: nutri?.water ?? 0, obiettivo: litriObiettivo } : null
+  const tutte = u.kit.voci.filter((x) => !x.solo || x.solo === giorno.tipo).map(stato)
+  const obiettivo = u.kit.litri?.[giorno.tipo] ?? giorno.acqua, litri = nutri?.water ?? 0
+  const acqua = u.kit.acqua ? { litri, obiettivo, piano: giorno.acqua, fatta: mano.has(ACQUA) || (obiettivo != null && litri >= obiettivo) } : null
   const conAcqua = acqua?.obiettivo != null
   return {
-    data, voci: tutte, acqua,
-    fatte: tutte.filter((x) => x.fatta).length + (conAcqua && acqua!.litri >= acqua!.obiettivo! ? 1 : 0),
+    data, tipo: giorno.tipo, certo: giorno.certo, voci: tutte, acqua, salePiano: giorno.sale,
+    fatte: tutte.filter((x) => x.fatta).length + (conAcqua && acqua!.fatta ? 1 : 0),
     totali: tutte.length + (conAcqua ? 1 : 0),
   }
 }
@@ -272,6 +305,7 @@ export function testoVoce(x: VoceKit, passiDiSempre?: number): string {
     case 'sale': return x.numero != null ? `${x.testo}: massimo ${virgola(x.numero)} g` : x.testo
     case 'passi': { const n = x.numero ?? passiDiSempre; return n ? `${x.testo}: ${puntini(n)}` : x.testo }
     case 'sonno': return x.numero != null ? `${x.testo}: almeno ${virgola(x.numero)}` : x.testo
+    case 'sudore': return x.numero != null ? `${x.testo}: ${puntini(x.numero)} min` : x.testo
     case 'cena': case 'letto': return x.ora ? `${x.testo} entro le ${x.ora}` : x.testo
     default: return x.testo
   }
@@ -321,12 +355,54 @@ export const differenza = (u: KitUso, k: keyof ValoriKit): number | null =>
 /** Quello che dici tu; se non lo dici, il conto. Null = non si sa ancora. */
 export function giudizioDi(u: KitUso): { e: 'si' | 'poco' | 'no'; tuo: boolean } | null {
   if (u.giudizio) return { e: u.giudizio, tuo: true }
+  // Col corpo conta se sei rientrato prima delle altre volte, non se il peso e' sceso: quello scende comunque.
+  if (u.kit.corpo) {
+    if (u.rientro?.solito == null) return null
+    const d = u.rientro.extra - u.rientro.solito
+    return { e: d <= -0.3 ? 'si' : d <= -0.1 ? 'poco' : 'no', tuo: false }
+  }
   const k = u.kit.misura
   const d = k ? differenza(u, k) : null
   if (!k || d == null) return null
   const s = SOGLIE[k], oltre = (x: number) => (s.bene < 0 ? d <= x : d >= x)
   return { e: oltre(s.bene) ? 'si' : oltre(s.poco) ? 'poco' : 'no', tuo: false }
 }
+
+/** Il peso mattina per mattina dalla cena, contro le altre volte senza kit. */
+export interface Andamento {
+  sera: string
+  /** il peso della mattina della cena, o l'ultimo nei tre giorni prima */
+  base: number | null
+  /** chili in piu' a ogni mattina, 0 = quella della cena; null = non ti sei pesato */
+  suo: (number | null)[]
+  pesi: (number | null)[]
+  solito: (number | null)[]
+  volte: number
+}
+export async function andamento(u: KitUso, oggi = todayLocal()): Promise<Andamento> {
+  const sera = u.sera ?? shiftDate(u.dal, -1), n = daysBetween(sera, shiftDate(u.dal, u.giorni))
+  const mattine = Array.from({ length: n + 1 }, (_, k) => shiftDate(sera, k))
+  const [mappa, s] = await Promise.all([pesiDi([...mattine, ...[1, 2, 3].map((k) => shiftDate(sera, -k))]), solitoRientro(!!u.sushi, sera)])
+  const base = [0, 1, 2, 3].map((k) => mappa.get(shiftDate(sera, -k))).find((x) => x) ?? null
+  const pesi = mattine.filter((d) => d <= oggi).map((d) => mappa.get(d) ?? null)
+  return { sera, base, pesi, suo: pesi.map((p) => (p && base ? Math.round((p - base) * 100) / 100 : null)), solito: s.curva, volte: s.volte }
+}
+async function rientroDi(u: KitUso): Promise<{ extra?: number; solito?: number } | null> {
+  if (!u.kit.corpo) return null
+  const a = await andamento(u), k = daysBetween(a.sera, shiftDate(u.dal, u.giorni))
+  return { extra: a.suo[k] ?? undefined, solito: a.solito[k] ?? undefined }
+}
+/** Le volte finite col corpo: quanto meglio (sotto zero) o peggio del solito, in media. */
+export function controIlSolito(usi: KitUso[], kitId: string): { volte: number; media: number } | null {
+  const d = usi.filter((u) => u.kitId === kitId && u.rientro?.solito != null).map((u) => u.rientro!.extra - u.rientro!.solito!)
+  return d.length ? { volte: d.length, media: d.reduce((a, b) => a + b, 0) / d.length } : null
+}
+
+/** Finito da poco e non ancora chiuso: in Oggi resta la riga «com'e' andata». */
+export async function kitDaChiudere(oggi = todayLocal()): Promise<KitUso | null> {
+  return (await elencoUsi()).filter((u) => u.kit.corpo && !u.chiuso && !inCorso(u, oggi) && daysBetween(shiftDate(u.dal, u.giorni), oggi) <= 2).pop() ?? null
+}
+export async function chiudiUso(id: string): Promise<void> { await db.kitUsi.update(id, { chiuso: true, updatedAt: nowISO() }) }
 
 /** Per quanti giorni dopo la fine si ricalcola: poi i dati ci sono tutti, e resta com'e'. */
 const ASSESTA = 3
@@ -339,8 +415,9 @@ export async function aggiornaFiniti(oggi = todayLocal()): Promise<void> {
     const { prima, dopo } = await primaDopo(u)
     let fatte = 0, totali = 0
     for (let k = 0; k < u.giorni; k++) { const g = await giornoKit(u, shiftDate(u.dal, k), oggi); fatte += g.fatte; totali += g.totali }
-    const nuovo = { prima: pulisci(prima), dopo: pulisci(dopo), fatte, totali }
-    if (JSON.stringify(nuovo) === JSON.stringify({ prima: u.prima, dopo: u.dopo, fatte: u.fatte, totali: u.totali })) continue
+    const r = await rientroDi(u)
+    const nuovo = { prima: pulisci(prima), dopo: pulisci(dopo), fatte, totali, ...(r?.extra != null ? { rientro: { extra: r.extra, ...(r.solito != null ? { solito: r.solito } : {}) } } : {}) }
+    if (JSON.stringify(nuovo) === JSON.stringify({ prima: u.prima, dopo: u.dopo, fatte: u.fatte, totali: u.totali, ...(u.rientro ? { rientro: u.rientro } : {}) })) continue
     await db.kitUsi.update(u.id, { ...nuovo, updatedAt: nowISO() })
   }
 }
@@ -369,11 +446,10 @@ export function testoValore(k: keyof ValoriKit, x: number): string {
 
 // ---------- la proposta in Oggi ----------
 
-/** I tag tuoi che spiegano un peso salito per l'acqua. */
-export const SALATI = /salat|sushi|ayce|ristorante|pizza|alcol|pasto libero|serata|piccante/i
+export { SALATI }
 const VIA = 'kit-proposta-via'
 
-export interface Proposta { testo: string; kit: Kit | null; prima: string | null }
+export interface Proposta { kit: Kit | null; su: number; prima: number; adesso: number; cena: string; quando: string; altre: string | null }
 
 /** «Non ora»: per tre giorni non lo richiede. */
 export function rimandaProposta(oggi = todayLocal()): void {
@@ -381,45 +457,31 @@ export function rimandaProposta(oggi = todayLocal()): void {
 }
 
 const GIORNI_NOMI = ['domenica', 'lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato']
-const mediana = (xs: number[]) => { const s = [...xs].sort((a, b) => a - b), k = Math.floor(s.length / 2); return s.length % 2 ? s[k] : (s[k - 1] + s[k]) / 2 }
+/** Da quanto in su una cena salata si vede davvero: sotto e' l'oscillazione di tutti i giorni. */
+const SOGLIA = 0.8
 
 /**
- * Stai trattenendo? Il peso di oggi contro la mediana delle pesate della
- * settimana prima: almeno 0,7 kg in piu' da due mattine, o 1 kg in una con una
- * sera salata alle spalle. Sotto e' l'oscillazione di tutti i giorni.
+ * Stai trattenendo? Il peso di stamattina contro la mattina della cena: almeno
+ * otto etti in piu', e una cena salata segnata coi tag una o due sere fa.
  */
 export async function proposta(oggi = todayLocal()): Promise<Proposta | null> {
   try { if ((localStorage.getItem(VIA) ?? '') > oggi) return null } catch { /* storage assente */ }
-  const [misure, notti, kit, usi] = await Promise.all([
-    db.bodyMeasurements.where('date').between(shiftDate(oggi, -10), oggi, true, true).toArray(),
-    db.whoopDays.where('date').between(shiftDate(oggi, -10), oggi, true, true).toArray(),
-    elencoKit(), elencoUsi(),
-  ])
+  const giorni = [0, 1, 2, 3, 4, 5].map((k) => shiftDate(oggi, -k))
+  const [pesi, sere, kit, usi] = await Promise.all([pesiDi(giorni), sereSalate(), elencoKit(), elencoUsi()])
   // Uno in corso o finito da poco: si lascia lavorare.
   if (usi.some((u) => shiftDate(u.dal, u.giorni + 3) > oggi)) return null
-  const pesi = vivi(misure).filter((m) => m.weight).sort((a, b) => a.date.localeCompare(b.date))
-  const di = (d: string) => pesi.find((m) => m.date === d)
-  const adesso = di(oggi), ieri = di(shiftDate(oggi, -1))
-  const base = pesi.filter((m) => m.date < shiftDate(oggi, -1) && m.date >= shiftDate(oggi, -9)).map((m) => m.weight)
-  if (!adesso || base.length < 4) return null
-  const b = mediana(base), su = adesso.weight - b, suIeri = ieri ? ieri.weight - b : 0
-  const salata = pesi.filter((m) => m.date >= shiftDate(oggi, -2)).reverse()
-    .flatMap((m) => (m.tags ?? []).map((t) => ({ t: t.t, d: t.ieri ? shiftDate(m.date, -1) : m.date }))).find((x) => SALATI.test(x.t))
-  const due = su >= 0.7 && suIeri >= 0.7
-  if (!due && !(su >= 1 && salata)) return null
-
-  const buone = vivi(notti).filter((n) => n.restingHr)
-  const stanotte = buone.find((n) => n.date === oggi)?.restingHr
-  const solito = buone.filter((n) => n.date < shiftDate(oggi, -1)).map((n) => n.restingHr!)
-  const fc = stanotte && solito.length >= 4 ? Math.round(stanotte - mediana(solito)) : 0
-  const suo = kit.find((k) => k.misura === 'peso' && !k.bozza) ?? kit.find((k) => k.misura === 'peso') ?? null
-  const r = suo && !suo.bozza ? riassuntoUsi(usi, suo, oggi) : null
+  const cena = sere.filter((s) => s.tag && s.d < oggi && s.d >= shiftDate(oggi, -2)).pop()
+  const adesso = pesi.get(oggi)
+  if (!cena || !adesso) return null
+  const prima = [0, 1, 2, 3].map((k) => pesi.get(shiftDate(cena.d, -k))).find((x) => x)
+  if (!prima || adesso - prima < SOGLIA - 0.001) return null
+  const delPeso = kit.filter((k) => k.misura === 'peso')
+  const suo = delPeso.find((k) => !k.bozza && k.corpo) ?? delPeso.find((k) => !k.bozza) ?? delPeso[0] ?? null
+  const c = suo ? controIlSolito(usi, suo.id) : null
   return {
-    testo: `${due ? 'Da 2 giorni pesi' : 'Stamattina pesi'} +${virgola(su)} kg rispetto alla tua settimana`
-      + (salata ? `, dopo «${salata.t}» di ${salata.d === oggi ? 'oggi' : salata.d === shiftDate(oggi, -1) ? 'ieri' : GIORNI_NOMI[new Date(salata.d + 'T12:00:00').getDay()]}` : '')
-      + `.${fc >= 3 ? ` Battito a riposo +${fc}.` : ''}`,
-    kit: suo,
-    prima: r && r.volte && r.media != null ? `${r.volte === 1 ? 'L’altra volta' : `Le altre ${r.volte} volte`} il kit ${suo!.nome} ha fatto ${testoDiff('peso', r.media)}${r.volte > 1 ? ' in media' : ''}.` : null,
+    kit: suo, su: adesso - prima, prima, adesso, cena: cena.sushi ? 'sushi' : cena.tag!.toLowerCase(),
+    quando: GIORNI_NOMI[new Date(cena.d + 'T12:00:00').getDay()],
+    altre: c ? `${c.volte === 1 ? 'L’altra volta' : `Le altre ${c.volte} volte, in media,`} col kit ${Math.abs(c.media) < 0.1 ? 'come al solito' : `${virgola(Math.abs(c.media))} kg ${c.media < 0 ? 'meglio' : 'peggio'} del solito`}.` : null,
   }
 }
 

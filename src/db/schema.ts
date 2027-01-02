@@ -208,7 +208,7 @@ export interface IntegPresa extends BaseRecord {
 // --- Kit: giornate pronte per quando serve -------------------------------------
 
 /** Da dove si legge una voce del kit che si spunta da sola. */
-export type DatoKit = 'pesata' | 'sale' | 'passi' | 'integratori' | 'cena' | 'letto' | 'sonno'
+export type DatoKit = 'pesata' | 'sale' | 'passi' | 'integratori' | 'cena' | 'letto' | 'sonno' | 'sudore' | 'seduta'
 export type SezioneKit = 'mattino' | 'pasti' | 'integratori' | 'movimento'
 /** Il numero che dice se il kit ha funzionato. Assente = lo dici tu. */
 export type MisuraKit = 'peso' | 'sonno' | 'hrv'
@@ -222,8 +222,12 @@ export interface VoceKit {
   dato?: DatoKit
   /** il limite scritto da te: grammi di sale (massimo), passi e ore di sonno (minimo) */
   numero?: number
-  /** «entro le 23:00»: per cena e letto */
+  /** «entro le 23:00»: per cena e letto, e accanto alle ore di sonno */
   ora?: string
+  /** vale solo nei giorni ON, o solo negli OFF */
+  solo?: 'ON' | 'OFF'
+  /** perche' c'e': si legge toccando il riquadro */
+  perche?: string
 }
 
 /**
@@ -240,6 +244,12 @@ export interface Kit extends BaseRecord {
   voci: VoceKit[]
   nota?: string
   misura?: MisuraKit
+  /** i litri del kit, se non sono quelli del piano */
+  litri?: { ON?: number; OFF?: number }
+  /** la schermata col corpo che si svuota: per i kit che si giudicano dal peso */
+  corpo?: boolean
+  /** cene salate di prima dei tag: servono a sapere in quanto rientri di solito */
+  sere?: { d: ISODate; sushi?: boolean }[]
   /** un modello ancora da rivedere: non si avvia finche' non lo salvi tu */
   bozza?: boolean
 }
@@ -250,7 +260,10 @@ export interface ValoriKit { peso?: number; vita?: number; fc?: number; hrv?: nu
 export interface KitUso extends BaseRecord {
   kitId: ID
   /** la copia del kit all'avvio: cambiarlo dopo non cambia le volte passate */
-  kit: Pick<Kit, 'nome' | 'icona' | 'acqua' | 'voci' | 'nota' | 'misura'>
+  kit: Pick<Kit, 'nome' | 'icona' | 'acqua' | 'voci' | 'nota' | 'misura' | 'litri' | 'corpo'>
+  /** la cena salata che l'ha fatto partire: le mattine si contano da li' */
+  sera?: ISODate
+  sushi?: boolean
   dal: ISODate
   giorni: number
   /** perche' l'hai avviato: i tag dei giorni prima */
@@ -264,6 +277,10 @@ export interface KitUso extends BaseRecord {
   totali?: number
   /** com'e' andata detto da te: vince sul conto dell'app */
   giudizio?: 'si' | 'poco' | 'no'
+  /** i chili in piu' rimasti alla fine, e quanti ne restano di solito senza kit */
+  rientro?: { extra: number; solito?: number }
+  /** l'hai chiuso tu dopo aver visto com'e' andata */
+  chiuso?: boolean
 }
 
 // --- Lab: esperimenti su di te ---------------------------------------------------

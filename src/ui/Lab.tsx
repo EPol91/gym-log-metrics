@@ -118,8 +118,8 @@ function Trattieni({ r }: { r: Ritenzione }) {
         {basta && (
           <div style={{ fontSize: 13, marginTop: 8, lineHeight: 1.45 }}>
             {picco < 0.2
-              ? <>Finora non si vede un aumento: il giorno dopo <b>{segno(c[1]!)}{uno(c[1]!)} kg</b> in media.</>
-              : <>In media <b className="lab-giu">+{uno(picco)} kg</b> {picco === c[1] ? 'il giorno dopo' : 'due giorni dopo'}{r.rientro ? <>; rientri in <b>{r.rientro} giorni</b>.</> : '; quando rientri non si vede ancora bene.'}</>}
+              ? <>Finora non si vede un aumento: la mattina dopo sei a <b>{segno(c[1]!)}{uno(c[1]!)} kg</b>.</>
+              : <>Di solito <b className="lab-giu">+{uno(picco)} kg</b> {picco === c[1] ? 'la mattina dopo' : 'due mattine dopo'}, contro la mattina della cena{r.rientro ? <>; rientri alla <b>{r.rientro}ª mattina</b>.</> : '; quando rientri non si vede ancora bene.'}</>}
             {r.volte < 8 && <span className="muted" style={{ fontSize: 12 }}> Sono poche volte: prendilo come indizio.</span>}
           </div>
         )}
@@ -163,7 +163,7 @@ function Curva({ r }: { r: Ritenzione }) {
         <polyline points={linea(r.curva)} fill="none" stroke="#d4af37" strokeWidth="2.5" strokeLinejoin="round" />
         {r.curva.map((y, k) => (y == null ? null : <circle key={k} cx={X(k)} cy={Y(y)} r={k === pk ? 4 : 3.5} fill="#d4af37" />))}
         {r.curva[pk] != null && <text x={X(pk)} y={Y(r.curva[pk]!) - 9} fill="#ead27a" fontSize="12.5" fontWeight="600" textAnchor="middle" style={{ fontFamily: 'var(--f-numeri)' }}>{segno(r.curva[pk]!)}{uno(r.curva[pk]!)} kg</text>}
-        <g fill="#8f8a80" fontSize="10.5" textAnchor="middle">{['mattina', '+1 g', '+2 g', '+3 g', '+4 g'].map((t, k) => <text key={t} x={X(k)} y="124">{t}</text>)}</g>
+        <g fill="#8f8a80" fontSize="10.5" textAnchor="middle">{['prima', '1ª mattina', '2ª', '3ª', '4ª'].map((t, k) => <text key={t} x={X(k)} y="124">{t}</text>)}</g>
       </svg>
       <div className="row muted" style={{ gap: 12, fontSize: 11, marginTop: 2 }}>
         <span><i style={{ display: 'inline-block', width: 14, height: 3, background: 'var(--gold)', verticalAlign: 'middle' }} /> dopo una sera salata</span>

@@ -13,6 +13,7 @@ import { getUser } from './repo'
 import { macrosFor } from './diet'
 import { STEPS } from './habits'
 import { SALATI, elencoUsi } from './kit'
+import { MATTINE, RIENTRATO, dopoLaCena, mediana, pesiDi, sereSalate } from './rientro'
 import { POCO_SONNO } from './noteCorpo'
 import { WORKER, deviceId } from './whoop'
 import { collegato } from './autogestione'
@@ -49,7 +50,6 @@ interface Sera {
 }
 
 const media = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length
-const mediana = (xs: number[]) => { const s = [...xs].sort((a, b) => a - b), k = Math.floor(s.length / 2); return s.length % 2 ? s[k] : (s[k - 1] + s[k]) / 2 }
 const quarto = (xs: number[], q: number) => [...xs].sort((a, b) => a - b)[Math.min(xs.length - 1, Math.floor(xs.length * q))]
 const varianza = (xs: number[]) => { const m = media(xs); return xs.reduce((a, b) => a + (b - m) ** 2, 0) / (xs.length - 1) }
 /** Quanto e' netta la differenza fra due gruppi (t di Welch): sotto 1 e' rumore, da 2 in su no. */
@@ -245,7 +245,7 @@ const maiuscola = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
 export interface Causa { nome: string; diff: number; volte: number }
 export interface Ritenzione {
   volte: number
-  /** la mattina della sera salata e le quattro dopo, contro la tua settimana */
+  /** la mattina della sera salata (zero) e le quattro dopo, contro quella mattina: mediane */
   curva: (number | null)[]
   /** da dove a dove vanno le volte di mezzo, per la fascia */
   banda: ([number, number] | null)[]
@@ -257,35 +257,23 @@ export interface Ritenzione {
   conKit: { con: number; senza: number; volte: number } | null
 }
 
-const RIENTRATO = 0.2
-
 async function ritenzione(sere: Sera[], x: Letti, oggi: string): Promise<Ritenzione> {
   const pesi = new Map(x.misure.filter((m) => m.weight).map((m) => [m.date, m.weight]))
-  const base = (d: string) => {
-    const v: number[] = []
-    for (let k = 0; k < 7; k++) { const p = pesi.get(shiftDate(d, -k)); if (p) v.push(p) }
-    return v.length >= 4 ? mediana(v) : null
-  }
-  const salata = new Set(sere.filter((s) => [...s.tag].some((t) => SALATI.test(t))).map((s) => s.data))
-  /** Gli scarti delle mattine dopo, finche' non arriva un'altra sera salata. */
-  const segui = (d: string): (number | null)[] => {
-    const b = base(d); if (b == null) return []
-    const out: (number | null)[] = []
-    for (let k = 0; k <= 4; k++) {
-      if (k > 1 && salata.has(shiftDate(d, k - 1))) break
-      const p = pesi.get(shiftDate(d, k)); out.push(p && shiftDate(d, k) <= oggi ? p - b : null)
-    }
-    return out
-  }
-  const eventi = sere.filter((s) => salata.has(s.data)).map((s) => ({ d: s.data, v: segui(s.data) })).filter((e) => e.v[1] != null)
+  const base = (d: string) => pesi.get(d) ?? null
+  // Tutte le cene salate che si conoscono, non solo quelle dell'ultimo periodo: sono poche.
+  const cene = (await sereSalate()).filter((s) => s.d < oggi)
+  const salata = new Set(cene.map((s) => s.d))
+  const tutti = new Map([...await pesiDi(cene.flatMap((s) => Array.from({ length: MATTINE + 1 }, (_, k) => shiftDate(s.d, k)))), ...pesi])
+  const segui = (d: string) => dopoLaCena(d, tutti, salata, oggi)
+  const eventi = cene.map((s) => ({ d: s.d, v: segui(s.d) })).filter((e) => e.v[1] != null)
   const primoTag = sere.find((s) => s.tag.size)?.data ?? oggi
   const normali = sere.filter((s) => s.data >= primoTag && ![0, 1, 2, 3, 4, -1, -2, -3].some((k) => salata.has(shiftDate(s.data, k)))).map((s) => segui(s.data))
   const colonna = (r: (number | null)[][], k: number) => r.map((v) => v[k]).filter((v): v is number => v != null)
-  const punto = (r: (number | null)[][], k: number, minimo: number) => { const c = colonna(r, k); return c.length >= minimo ? Math.round(media(c) * 100) / 100 : null }
+  const punto = (r: (number | null)[][], k: number, minimo: number) => { const c = colonna(r, k); return c.length >= minimo ? Math.round(mediana(c) * 100) / 100 : null }
   const curva = [0, 1, 2, 3, 4].map((k) => punto(eventi.map((e) => e.v), k, 3))
   const piatta = [0, 1, 2, 3, 4].map((k) => punto(normali, k, 5))
   const banda = [0, 1, 2, 3, 4].map((k): [number, number] | null => { const c = colonna(eventi.map((e) => e.v), k); return c.length >= 4 ? [Math.round(quarto(c, 0.25) * 100) / 100, Math.round(quarto(c, 0.75) * 100) / 100] : null })
-  const rientro = [2, 3, 4].find((k) => curva[k] != null && curva[k]! <= (piatta[k] ?? 0) + RIENTRATO) ?? null
+  const rientro = [2, 3, 4].find((k) => curva[k] != null && curva[k]! <= RIENTRATO) ?? null
 
   // Cosa pesa sulla mattina dopo.
   const righe = sere.map((s) => { const b = base(s.data), p = pesi.get(shiftDate(s.data, 1)); return b != null && p ? { s, dev: p - b } : null }).filter((r): r is { s: Sera; dev: number } => !!r)

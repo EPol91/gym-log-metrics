@@ -9,9 +9,10 @@ import { getUser, upsertNutrition } from '../db/repo'
 import { STEPS } from '../db/habits'
 import {
   SEZIONI, aggiornaFiniti, avviaKit, differenza, elencoKit, elencoUsi, eliminaKit, fermaKit, giornoKit, giudicaUso, giudizioDi,
-  inCorso, kitAttivo, kitNuovo, mettiModelli, pariKit, proposta, riassuntoUsi, rimandaProposta, rimettiKit, rimettiUso, salvaKit,
+  inCorso, kitAttivo, kitDaChiudere, kitNuovo, mettiModelli, pariKit, proposta, riassuntoUsi, rimandaProposta, rimettiKit, rimettiUso, salvaKit,
   segnaVoce, testoDiff, testoValore, testoVoce, ultimoGiorno, voceNuova, type Proposta,
 } from '../db/kit'
+import { GiornataCorpo, Statua } from './KitCorpo'
 import { useBloccoScroll, useIndietro } from './useBloccoScroll'
 import { pushUndo } from '../util/undo'
 import { parseNum } from '../util/validate'
@@ -43,6 +44,7 @@ const gg = (d: string) => `${GG[new Date(d + 'T12:00:00').getDay()]} ${gm(d)}`
 const periodo = (u: KitUso) => (u.giorni === 1 ? gm(u.dal) : `${u.dal.slice(0, 7) === ultimoGiorno(u).slice(0, 7) ? u.dal.slice(8, 10) : gm(u.dal)}–${gm(ultimoGiorno(u))}`)
 const giorniDi = (k: Pick<Kit, 'giorniMin' | 'giorniMax'>) => (k.giorniMin === k.giorniMax ? `${k.giorniMax} ${k.giorniMax === 1 ? 'giorno' : 'giorni'}` : `${k.giorniMin}–${k.giorniMax} giorni`)
 const virgola = (n: number) => String(n).replace('.', ',')
+const unDec = (n: number) => n.toFixed(1).replace('.', ',')
 /** Scendere e' bene per peso, vita e battito; salire per HRV e sonno. */
 const ESITI = { si: 'Ha funzionato', poco: 'Ha funzionato poco', no: 'Non si vede' } as const
 const CAMPI: { k: keyof ValoriKit; nome: string; giu?: boolean }[] = [
@@ -65,12 +67,13 @@ export function TastoKit({ onApri }: { onApri: () => void }) {
 }
 
 /** Sotto il coach: il kit in corso, oppure la proposta coi suoi motivi. */
-export function CardKit({ onApri }: { onApri: (kit?: string) => void }) {
+export function CardKit({ onApri }: { onApri: (kit?: string, uso?: string) => void }) {
   const oggi = todayLocal()
   const attivo = useLiveQuery(() => kitAttivo(), [])
   const g = useLiveQuery(async () => (attivo && attivo.dal <= oggi ? giornoKit(attivo, oggi) : null), [attivo, oggi])
   const [via, setVia] = useState(0)
   const prop = useLiveQuery<Proposta | null>(() => proposta(), [via])
+  const finito = useLiveQuery(() => kitDaChiudere(oggi), [oggi])
 
   if (attivo) {
     const n = daysBetween(attivo.dal, oggi) + 1
@@ -86,17 +89,33 @@ export function CardKit({ onApri }: { onApri: (kit?: string) => void }) {
       </button>
     )
   }
+  if (finito) {
+    return (
+      <button className="card kit-oggi" onClick={() => onApri(undefined, finito.id)}>
+        <span style={{ color: 'var(--gold)' }}><Ico quale={finito.kit.icona} /></span>
+        <span style={{ flex: 1, minWidth: 0 }}><b>{finito.kit.nome}</b><span className="muted"> finito: com’è andata</span></span>
+        <span style={{ color: 'var(--faint)' }}>›</span>
+      </button>
+    )
+  }
   if (!prop) return null
+  const pronto = prop.kit && !prop.kit.bozza && prop.kit.corpo ? prop.kit : null
+  const avvia = () => void avviaKit(pronto!, pronto!.giorniMax, oggi).then((id) => onApri(undefined, id), () => onApri(pronto!.id))
   return (
     <div className="card kit-prop">
-      <span className="eyebrow" style={{ color: 'var(--gold)' }}>◆ Kit · proposta</span>
-      <p style={{ margin: '6px 0 0', fontSize: 13.5, lineHeight: 1.42 }}>
-        {prop.testo.split(/(\+[\d,]+(?: kg)?)/).map((x, i) => (i % 2 ? <b key={i} style={{ color: '#ff8a7f' }}>{x}</b> : x))}
-      </p>
-      {prop.prima && <p className="muted" style={{ margin: '4px 0 0', fontSize: 12 }}>{prop.prima}</p>}
-      <div className="row" style={{ gap: 8, marginTop: 9 }}>
-        <button className="primary" style={{ flex: 1, padding: '9px 12px', fontSize: 14 }} onClick={() => onApri(prop.kit?.id)}>
-          {prop.kit ? `${prop.kit.bozza ? 'Vedi' : 'Apri'} kit ${prop.kit.nome}` : 'Vedi i kit'}
+      <div className="row" style={{ gap: 12, alignItems: 'flex-start' }}>
+        <Statua kg={prop.su} alta={200} />
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <h2 style={{ fontSize: 19, lineHeight: 1.2 }}>Stai trattenendo liquidi</h2>
+          <div className="num" style={{ fontSize: 38, lineHeight: 1, color: '#ead27a', marginTop: 9 }}>+{unDec(prop.su)} <span style={{ fontSize: 19 }}>kg</span></div>
+          <p>{prop.quando.charAt(0).toUpperCase() + prop.quando.slice(1)} sera: <b>{prop.cena}</b>. Eri {unDec(prop.prima)}, stamattina {unDec(prop.adesso)}.</p>
+          {pronto?.nota && <p><b>{pronto.giorniMax === 1 ? 'Un giorno' : pronto.giorniMax === 2 ? 'Due giorni' : `${pronto.giorniMax} giorni`} così:</b> {pronto.nota}</p>}
+          <p>{prop.altre ?? 'Poi torni al piano normale.'}</p>
+        </div>
+      </div>
+      <div className="row" style={{ gap: 8, marginTop: 10 }}>
+        <button className="primary" style={{ flex: 1, padding: '9px 12px', fontSize: 14 }} onClick={() => (pronto ? avvia() : onApri(prop.kit?.id))}>
+          {pronto ? `Avvia ${pronto.nome}` : prop.kit ? `${prop.kit.bozza ? 'Vedi' : 'Apri'} kit ${prop.kit.nome}` : 'Vedi i kit'}
         </button>
         <button style={{ padding: '9px 14px', fontSize: 14 }} onClick={() => { rimandaProposta(); setVia((x) => x + 1) }}>Non ora</button>
       </div>
@@ -111,13 +130,15 @@ export function StrisciaKit({ data }: { data: string }) {
   const g = useLiveQuery(async () => (uso ? giornoKit(uso, data) : null), [uso, data])
   if (!uso || !g) return null
   const pasti = g.voci.filter((x) => x.voce.sezione === 'pasti')
+  const acqua = uso.kit.litri && g.acqua?.obiettivo != null ? [`acqua ${virgola(g.acqua.obiettivo)} L`] : []
+  const righe = [...pasti.map((x) => testoVoce(x.voce).toLowerCase()), ...acqua]
   return (
     <>
       <button className="card kit-oggi" style={{ margin: 0 }} onClick={() => setApri(true)}>
         <span style={{ color: 'var(--gold)' }}><Ico quale={uso.kit.icona} /></span>
         <span style={{ flex: 1, minWidth: 0, fontSize: 12.5, lineHeight: 1.35 }}>
           <b>Kit {uso.kit.nome}</b>
-          <span className="muted">{pasti.length ? ` · ${pasti.map((x) => testoVoce(x.voce).toLowerCase()).join(' · ')}` : ''}</span>
+          <span className="muted">{righe.length ? ` · ${righe.join(' · ')}` : ''}</span>
         </span>
         <span className="num-k">{g.fatte}/{g.totali}</span>
       </button>
@@ -140,18 +161,19 @@ export function FoglioKit({ onClose, kit, uso }: { onClose: () => void; kit?: st
   const indietro = () => (vista.v === 'elenco' || uso ? onClose() : setVista({ v: 'elenco' }))
   useIndietro(indietro)
   useBloccoScroll()
-  const titolo = vista.v === 'modifica' ? (vista.kit.nome || 'Nuovo kit') : vista.v === 'uso' ? 'Kit' : 'I tuoi kit'
+  const corpo = useLiveQuery(async () => (vista.v === 'uso' ? (await elencoUsi()).find((x) => x.id === vista.id && x.kit.corpo) ?? null : null), [vista])
+  const titolo = corpo ? corpo.kit.nome : vista.v === 'modifica' ? (vista.kit.nome || 'Nuovo kit') : vista.v === 'uso' ? 'Kit' : 'I tuoi kit'
   return createPortal(
     <div className="foglio-p slide-up" role="dialog" aria-label={titolo}>
       <div className="foglio-p-barra">
-        <button className="foglio-p-indietro" onClick={indietro}>‹ {vista.v === 'elenco' || uso ? 'Chiudi' : 'Kit'}</button>
-        <span className="foglio-p-titolo">{titolo}</span>
-        <span style={{ width: 86, flex: 'none' }} />
+        <button className="foglio-p-indietro" style={titolo.length > 18 ? { width: 70 } : undefined} onClick={indietro}>‹ {vista.v === 'elenco' || uso ? 'Chiudi' : 'Kit'}</button>
+        <span className="foglio-p-titolo" style={titolo.length > 18 ? { fontSize: 17 } : undefined}>{titolo}</span>
+        <span style={{ width: titolo.length > 18 ? 58 : 86, flex: 'none' }} />
       </div>
-      <div className="foglio-p-corpo" key={vista.v === 'uso' ? vista.id : vista.v}>
+      <div className={corpo ? 'foglio-p-corpo kc-foglio' : 'foglio-p-corpo'} key={vista.v === 'uso' ? vista.id : vista.v}>
         {!pronto ? null
           : vista.v === 'modifica' ? <Modifica iniziale={vista.kit} onFatto={() => setVista({ v: 'elenco' })} />
-            : vista.v === 'uso' ? <Uso id={vista.id} onModifica={(k) => setVista({ v: 'modifica', kit: k })} onApri={(id) => setVista({ v: 'uso', id })} onVia={() => setVista({ v: 'elenco' })} />
+            : vista.v === 'uso' ? <Uso id={vista.id} onModifica={(k) => setVista({ v: 'modifica', kit: k })} onApri={(id) => setVista({ v: 'uso', id })} onVia={() => setVista({ v: 'elenco' })} onChiudi={onClose} />
               : <Elenco scelto={kit} onModifica={(k) => setVista({ v: 'modifica', kit: k })} onUso={(id) => setVista({ v: 'uso', id })} />}
       </div>
     </div>,
@@ -207,8 +229,8 @@ function Elenco({ scelto, onModifica, onUso }: { scelto?: string; onModifica: (k
             {on && (
               <>
                 <div style={{ marginTop: 5 }}>
-                  {k.acqua && <span className="mini-k">acqua del piano</span>}
-                  {k.voci.map((x) => <span key={x.id} className="mini-k">{testoVoce(x, passi?.target)}</span>)}
+                  {k.acqua && <span className="mini-k">{k.litri ? `acqua ${[k.litri.ON != null ? `${virgola(k.litri.ON)} L ON` : '', k.litri.OFF != null ? `${virgola(k.litri.OFF)} L OFF` : ''].filter(Boolean).join(', ')}` : 'acqua del piano'}</span>}
+                  {k.voci.map((x) => <span key={x.id} className="mini-k">{testoVoce(x, passi?.target)}{x.solo ? <b style={{ color: 'var(--gold)' }}> {x.solo}</b> : null}</span>)}
                 </div>
                 {k.nota && <p className="muted" style={{ fontSize: 12.5, margin: '8px 0 0', fontStyle: 'italic' }}>{k.nota}</p>}
                 {!k.bozza && !attivo && (
@@ -219,6 +241,7 @@ function Elenco({ scelto, onModifica, onUso }: { scelto?: string; onModifica: (k
                     {quanti.length > 1 && quanti.map((q) => <button key={q} className={(giorni ?? k.giorniMin) === q ? 'chip on' : 'chip'} onClick={() => setGiorni(q)}>{q}</button>)}
                   </div>
                 )}
+                {k.corpo && <p style={{ color: 'var(--faint)', fontSize: 10.5, margin: '8px 0 0' }}>Corpo: Z-Anatomy / BodyParts3D, CC BY-SA 4.0</p>}
                 {errore && <p style={{ color: '#ff8a7f', fontSize: 12.5, margin: '8px 0 0' }}>{errore}</p>}
                 <div className="row" style={{ gap: 8, marginTop: 10 }}>
                   {k.bozza
@@ -259,12 +282,13 @@ function Elenco({ scelto, onModifica, onUso }: { scelto?: string; onModifica: (k
 
 // ---------- la giornata, e poi il prima/dopo ----------
 
-function Uso({ id, onModifica, onApri, onVia }: { id: string; onModifica: (k: Kit) => void; onApri: (id: string) => void; onVia: () => void }) {
+function Uso({ id, onModifica, onApri, onVia, onChiudi }: { id: string; onModifica: (k: Kit) => void; onApri: (id: string) => void; onVia: () => void; onChiudi: () => void }) {
   const oggi = todayLocal()
   const u = useLiveQuery(async () => (await elencoUsi()).find((x) => x.id === id) ?? null, [id])
   const [guarda, setGuarda] = useState(false)
   if (u === undefined) return null
   if (!u) return <p className="muted">Questo kit non c’è più.</p>
+  if (u.kit.corpo) return <GiornataCorpo u={u} onVia={onVia} onChiudi={onChiudi} />
   if (inCorso(u, oggi) || guarda) return <Giornata u={u} onVia={onVia} onDopo={guarda ? () => setGuarda(false) : undefined} />
   return <Dopo u={u} onModifica={onModifica} onApri={onApri} onGiorni={() => setGuarda(true)} />
 }
@@ -414,6 +438,8 @@ const DATI: { d: DatoKit; testo: string; sezione: SezioneKit; nota: string }[] =
   { d: 'cena', testo: 'Cena', sezione: 'pasti', nota: 'entro le · dall’ora del pasto' },
   { d: 'integratori', testo: 'I tuoi di sempre', sezione: 'integratori', nota: 'da Integrazione' },
   { d: 'passi', testo: 'Passi', sezione: 'movimento', nota: 'almeno · vuoto = il tuo obiettivo' },
+  { d: 'sudore', testo: 'Cardio leggero', sezione: 'movimento', nota: 'almeno minuti · dal cardio registrato, o la spunti tu' },
+  { d: 'seduta', testo: 'La tua seduta', sezione: 'movimento', nota: 'dall’allenamento, o la spunti tu' },
   { d: 'letto', testo: 'A letto', sezione: 'movimento', nota: 'entro le · da WHOOP' },
   { d: 'sonno', testo: 'Ore di sonno', sezione: 'movimento', nota: 'almeno · da WHOOP' },
 ]
@@ -430,7 +456,7 @@ function Modifica({ iniziale, onFatto }: { iniziale: Kit; onFatto: () => void })
     setK((x) => ({ ...x, voci: [...x.voci, { ...voceNuova(sezione), ...(d ? { testo: d.testo, dato: d.d } : {}) }] }))
     setScelta(null)
   }
-  const usati = useMemo(() => new Set(k.voci.map((x) => x.dato).filter(Boolean)), [k.voci])
+  const usati = useMemo(() => new Set(k.voci.filter((x) => !x.solo).map((x) => x.dato).filter(Boolean)), [k.voci])
   const vuoto = !k.nome.trim() || (!k.voci.some((x) => x.testo.trim()) && !k.acqua)
   if (utente === undefined) return null
 
@@ -457,6 +483,13 @@ function Modifica({ iniziale, onFatto }: { iniziale: Kit; onFatto: () => void })
         <span style={{ fontSize: 14 }}>Acqua<span className="muted" style={{ display: 'block', fontSize: 12 }}>il bicchiere di Cibo, con l’obiettivo del tuo piano</span></span>
         <button role="switch" aria-checked={k.acqua} aria-label="Acqua" className={k.acqua ? 'interruttore on' : 'interruttore'} onClick={() => cambia({ acqua: !k.acqua })}><span /></button>
       </div>
+
+      {k.acqua && (
+        <div className="row" style={{ gap: 8 }}>
+          <span className="muted" style={{ fontSize: 12.5, flex: 1 }}>Litri diversi dal piano</span>
+          {(['ON', 'OFF'] as const).map((t) => <Litri key={t} nome={t} n={k.litri?.[t]} onN={(n) => { const l = { ...k.litri, [t]: n }; cambia({ litri: l.ON == null && l.OFF == null ? undefined : l }) }} />)}
+        </div>
+      )}
 
       {SEZIONI.map((s) => (
         <div key={s.k}>
@@ -498,20 +531,34 @@ function Passo({ n, onN, nome }: { n: number; onN: (n: number) => void; nome: st
   )
 }
 
+function Litri({ nome, n, onN }: { nome: string; n?: number; onN: (n: number | undefined) => void }) {
+  const [t, setT] = useState(n != null ? virgola(n) : '')
+  return (
+    <label className="voce-k row" style={{ gap: 6, border: 0, padding: 0, fontSize: 12.5 }}>{nome}
+      <input className="n" style={{ flex: '0 0 62px' }} inputMode="decimal" placeholder="piano" value={t} aria-label={`Litri nei giorni ${nome}`} onChange={(e) => { setT(e.target.value); onN(parseNum(e.target.value, { min: 0.5, max: 12 }) ?? undefined) }} />
+    </label>
+  )
+}
+
 function RigaVoce({ x, onCambia, onVia }: { x: VoceKit; onCambia: (p: Partial<VoceKit>) => void; onVia: () => void }) {
   const d = DATI.find((y) => y.d === x.dato)
   const [num, setNum] = useState(x.numero != null ? virgola(x.numero) : '')
-  const limiti = x.dato === 'sale' ? { min: 0, max: 30 } : x.dato === 'passi' ? { min: 500, max: 60000, int: true } : { min: 3, max: 14 }
+  const limiti = x.dato === 'sale' ? { min: 0, max: 30 } : x.dato === 'passi' ? { min: 500, max: 60000, int: true } : x.dato === 'sudore' ? { min: 5, max: 180, int: true } : { min: 3, max: 14 }
   return (
     <div className="voce-k">
       <div className="row" style={{ gap: 7 }}>
         <input value={x.testo} maxLength={80} placeholder="cosa fare" aria-label="Voce" onChange={(e) => onCambia({ testo: e.target.value })} />
-        {(x.dato === 'sale' || x.dato === 'passi' || x.dato === 'sonno') && (
-          <input className="n" inputMode="decimal" value={num} placeholder={x.dato === 'sale' ? 'g' : x.dato === 'passi' ? 'passi' : 'ore'} aria-label={d?.nota}
+        {(x.dato === 'sale' || x.dato === 'passi' || x.dato === 'sonno' || x.dato === 'sudore') && (
+          <input className="n" inputMode="decimal" value={num} placeholder={x.dato === 'sale' ? 'g' : x.dato === 'passi' ? 'passi' : x.dato === 'sudore' ? 'min' : 'ore'} aria-label={d?.nota}
             onChange={(e) => { setNum(e.target.value); onCambia({ numero: parseNum(e.target.value, limiti) ?? undefined }) }} />
         )}
         {(x.dato === 'cena' || x.dato === 'letto') && <input className="n" type="time" value={x.ora ?? ''} aria-label={d?.nota} onChange={(e) => onCambia({ ora: e.target.value || undefined })} />}
         <button className="via-k" aria-label={`Togli ${x.testo || 'voce'}`} onClick={onVia}>✕</button>
+      </div>
+      <div className="row" style={{ gap: 6, marginTop: 5 }}>
+        <span className="muted" style={{ fontSize: 11.5 }}>{x.solo ? 'solo nei giorni' : 'tutti i giorni, o solo'}</span>
+        {(['ON', 'OFF'] as const).map((t) => <button key={t} className={x.solo === t ? 'chip on' : 'chip'} style={{ padding: '3px 10px', fontSize: 11.5 }} aria-pressed={x.solo === t} onClick={() => onCambia({ solo: x.solo === t ? undefined : t })}>{t}</button>)}
+        {x.dato === 'sonno' && <><span className="muted" style={{ fontSize: 11.5, marginLeft: 'auto' }}>a letto alle</span><input className="n" type="time" value={x.ora ?? ''} aria-label="A letto alle" onChange={(e) => onCambia({ ora: e.target.value || undefined })} /></>}
       </div>
       {d ? <div className="muted" style={{ fontSize: 11.5, marginTop: 3 }}>si spunta da sola: {d.nota}</div>
         : <input className="sotto" value={x.sotto ?? ''} maxLength={120} placeholder="dettagli (facoltativi)" aria-label="Dettagli" onChange={(e) => onCambia({ sotto: e.target.value })} />}

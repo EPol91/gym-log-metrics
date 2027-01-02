@@ -147,7 +147,7 @@ export function TodayScreen({ onStartWorkout, onResumeWorkout, onOpenCheck, onGo
       <PianoPronto onApri={onPiano} />
 
       {/* Il kit in corso; se no la proposta, solo quando i dati la spiegano. */}
-      <CardKit onApri={(id) => void kitAttivo().then((u) => setKit({ id, uso: u?.id }))} />
+      <CardKit onApri={(id, uso) => void kitAttivo().then((u) => setKit({ id, uso: uso ?? u?.id }))} />
 
       {home && <CoachCard home={home} />}
 
